@@ -22,7 +22,19 @@ export interface SettingsEdit {
   editTeam?: { id: string; name?: string; repo?: string; kind?: string; test?: string; api_contract?: boolean };
   /** A team removed by its id. */
   removeTeam?: string;
+  /** MCP servers by id: set one (the whole entry), or null to remove it. */
+  mcp?: Record<string, McpEdit | null>;
 }
+
+export interface McpEdit {
+  url?: string;
+  command?: string;
+  args?: string[];
+  roles: string[];
+  steps?: string[];
+  purpose?: string;
+}
+const MCP_KEYS = ["url", "command", "args", "roles", "steps", "purpose"];
 
 /** A team id from its name, as setup makes it: "Desktop App" is desktop-app. */
 export const teamIdOf = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "team";
@@ -42,7 +54,22 @@ const bools = (x: unknown, keys: readonly string[], what: string): string | unde
 /** Checks an edit that came from the site; the error says what is wrong. */
 export function settingsEdit(x: unknown): SettingsEdit | string {
   if (!isObj(x)) return "Send the settings to change";
-  for (const k of Object.keys(x)) if (!["headless", "assistants", "links", "guard", "addTeam", "editTeam", "removeTeam", "prices"].includes(k)) return `${k} is not changed in Settings`;
+  for (const k of Object.keys(x)) if (!["headless", "assistants", "links", "guard", "addTeam", "editTeam", "removeTeam", "prices", "mcp"].includes(k)) return `${k} is not changed in Settings`;
+  if (x["mcp"] !== undefined) {
+    if (!isObj(x["mcp"])) return "mcp must name servers";
+    for (const [id, m] of Object.entries(x["mcp"])) {
+      if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(id)) return `"${id}" is not a server name: lower-case words joined by hyphens`;
+      if (m === null) continue;
+      if (!isObj(m)) return `The server ${id} is not valid`;
+      for (const k of Object.keys(m)) if (!MCP_KEYS.includes(k)) return `An MCP server has no ${k}: only its address or command, the roles and steps, and what it is for. Each person signs in from their assistant, so no header or token goes here`;
+      if (!Array.isArray(m["roles"]) || !m["roles"].length || !m["roles"].every((r) => typeof r === "string")) return `Name the roles that use ${id}`;
+      if (m["steps"] !== undefined && (!Array.isArray(m["steps"]) || !m["steps"].every((r) => typeof r === "string"))) return `The steps of ${id} are a list of step ids`;
+      if (m["args"] !== undefined && (!Array.isArray(m["args"]) || !m["args"].every((r) => typeof r === "string"))) return `The args of ${id} are a list of words`;
+      if ((typeof m["url"] === "string") === (typeof m["command"] === "string")) return `Give ${id} either an address or a command`;
+      if (typeof m["url"] === "string" && !/^https:\/\/\S+$/.test(m["url"])) return `The address of ${id} must start with https://`;
+      if (m["purpose"] !== undefined && typeof m["purpose"] !== "string") return `What ${id} is for is a few words`;
+    }
+  }
   if (x["removeTeam"] !== undefined && typeof x["removeTeam"] !== "string") return "Name the team to remove by its id";
   if (x["editTeam"] !== undefined) {
     const t = x["editTeam"];
@@ -123,6 +150,17 @@ export function settingsChange(base: string, edit: SettingsEdit): Change | strin
       doc.setIn(["prices", model], node);
     } else if (doc.hasIn(["prices", model])) doc.deleteIn(["prices", model]);
   }
+  for (const [id, m] of Object.entries(edit.mcp ?? {})) {
+    if (m) {
+      const entry = Object.fromEntries(MCP_KEYS.filter((k) => (m as unknown as Record<string, unknown>)[k] !== undefined).map((k) => [k, (m as unknown as Record<string, unknown>)[k]]));
+      const node = doc.createNode(entry);
+      // One line per server, its lists in brackets.
+      if (isMap(node)) node.flow = true;
+      doc.setIn(["mcp", id], node);
+    } else if (doc.hasIn(["mcp", id])) doc.deleteIn(["mcp", id]);
+  }
+  const mcp = doc.get("mcp");
+  if (isMap(mcp) && !mcp.items.length) doc.delete("mcp");
   const prices = doc.get("prices");
   if (isMap(prices) && !prices.items.length) doc.delete("prices");
   if (edit.editTeam || edit.removeTeam) {

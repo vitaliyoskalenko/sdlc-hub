@@ -8,6 +8,10 @@ invoke:
   claude: "/sdd:{stage} {slug}"
   codex: "$sdd-{stage} {slug}"
   cursor: "/sdd-{stage} {slug}"
+requires:
+  claude: { check: "plugin:sdd@sdd", install: [claude, plugin, install, sdd@sdd, --scope, local] }
+  codex:  { check: "skill:sdd-specify", hint: "Run install.sh codex from https://github.com/genkovich/sdd in this checkout" }
+  cursor: { check: "skill:sdd-specify", hint: "Run install.sh cursor from https://github.com/genkovich/sdd in this checkout" }
 steps:
   specify:     { stage: specify, in: specs, done_when: ["file:spec.md", "file:.size", "file:.route"] }
   clarify:     { stage: clarify, in: specs, skippable_on: [quick, standard], done_when: ["signoff:clarify"] }

@@ -17,6 +17,31 @@ const team = z.strictObject({
   test: z.string().min(1).optional(),
 });
 
+/**
+ * An MCP server people's assistants use beside the hub's own (Figma, Jira and Confluence, the git host, a browser),
+ * for the roles that need it. Only its address or its command: each person signs in from their own assistant, so no
+ * header, environment or token is ever written here.
+ */
+const mcpServer = z
+  .strictObject({
+    /** A remote server (streamable HTTP), https only. */
+    url: z.string().regex(/^https:\/\/\S+$/, "An MCP server's address starts with https://").optional(),
+    /** A local server the assistant starts, such as npx @playwright/mcp@latest. */
+    command: z.string().min(1).optional(),
+    args: z.array(z.string()).optional(),
+    /** The roles whose assistants get it. */
+    roles: z.array(z.string()).min(1, "Name the roles that use this server"),
+    /** The steps whose prompt tells the assistant about it; every step of those roles when left out. */
+    steps: z.array(kebab).optional(),
+    /** What it is for, in a few words, for the person and the stage. */
+    purpose: z.string().optional(),
+  })
+  .superRefine((m, ctx) => {
+    if ((m.url === undefined) === (m.command === undefined)) ctx.addIssue({ code: "custom", message: "Give an MCP server either a url or a command" });
+    if (m.args && !m.command) ctx.addIssue({ code: "custom", path: ["args"], message: "Only a command takes args" });
+  });
+export type McpServerConfig = z.output<typeof mcpServer>;
+
 export const configSchema = z
   .strictObject({
     schema_version: schemaVersion,
@@ -59,6 +84,8 @@ export const configSchema = z
     }),
     links: z.strictObject({ confluence: z.string().optional(), figma: z.string().optional() }).optional(),
     assistants: z.array(z.enum(["claude", "codex", "cursor"])).min(1),
+    /** The MCP servers of the project, by the name each assistant gives them. */
+    mcp: z.record(kebab, mcpServer).optional(),
     engine: kebab,
     headless: z.strictObject({ enabled: z.boolean() }),
     /** USD per million tokens, by model id prefix; overrides the hub's default table for those models. */
@@ -241,12 +268,27 @@ const engineStep = z
   })
   .transform(({ stage, stages, ...rest }) => ({ ...rest, stages: stages ?? (stage ? [stage] : []) }));
 
+/**
+ * What an assistant needs before it can run the engine's stages, and how to get it: `plugin:<id>` (a Claude Code
+ * plugin), `skill:<name>` (a skill folder of Codex or Cursor) or `file:<path>` (in the checkout). The hub checks it in
+ * hub doctor, hub setup and before the console starts a stage, so the engine stays replaceable.
+ */
+const engineRequirement = z.strictObject({
+  check: z.string().regex(/^(plugin|skill|file):\S+$/, "Write the check as plugin:<id>, skill:<name> or file:<path>"),
+  /** The command that installs it, as an argument list; setup runs it, and the site offers it as a fix. */
+  install: z.array(z.string().min(1)).min(1).optional(),
+  /** What to do by hand, when no command installs it. */
+  hint: z.string().optional(),
+});
+export type EngineRequirement = z.output<typeof engineRequirement>;
+
 export const engineSchema = z.strictObject({
   id: kebab,
   source: z.string(),
   version: z.string(),
   artifacts: z.string(),
   invoke: z.strictObject({ claude: z.string(), codex: z.string(), cursor: z.string() }),
+  requires: z.strictObject({ claude: engineRequirement.optional(), codex: engineRequirement.optional(), cursor: engineRequirement.optional() }).optional(),
   steps: z.record(z.string().regex(KEBAB), engineStep),
   returns: z
     .record(

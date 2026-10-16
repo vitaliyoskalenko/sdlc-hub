@@ -71,3 +71,22 @@ describe("Settings: edits to .hub/config.yaml", () => {
     expect(settingsEdit({ guard: { checks: { files: false } } })).toEqual({ guard: { checks: { files: false } } });
   });
 });
+
+describe("Settings: the MCP servers of the project", () => {
+  it("adds a server on one line, changes it and removes it", () => {
+    const c = settingsChange(CONFIG, { mcp: { figma: { url: "https://mcp.figma.com/mcp", roles: ["designer", "dev"], steps: ["screens"] } } });
+    if (typeof c === "string") throw new Error(c);
+    expect(c.next).toMatch(/^mcp:\n  figma: \{ url: https:\/\/mcp.figma.com\/mcp, roles: \[ designer, dev \], steps: \[ screens \] \}$/m);
+    expect(parseConfig(c.next!, "c").value!.mcp).toEqual({ figma: { url: "https://mcp.figma.com/mcp", roles: ["designer", "dev"], steps: ["screens"] } });
+    const gone = settingsChange(c.next!, { mcp: { figma: null } });
+    if (typeof gone === "string") throw new Error(gone);
+    expect(gone.next).not.toMatch(/mcp/);
+  });
+
+  it("refuses a header, a token or a plain http address", () => {
+    expect(settingsEdit({ mcp: { x: { url: "https://x/mcp", roles: ["po"], headers: { a: "b" } } } })).toMatch(/no header or token/);
+    expect(settingsEdit({ mcp: { x: { url: "http://x/mcp", roles: ["po"] } } })).toMatch(/https/);
+    expect(settingsEdit({ mcp: { x: { url: "https://x/mcp", roles: [] } } })).toMatch(/roles/);
+    expect(settingsEdit({ mcp: { X: null } })).toMatch(/not a server name/);
+  });
+});

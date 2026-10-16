@@ -38,3 +38,5 @@ export * from "./version.ts";
 export * from "./fanout.ts";
 export * from "./waits.ts";
 export * from "./uninstall.ts";
+export * from "./mcp.ts";
+export * from "./adopt.ts";

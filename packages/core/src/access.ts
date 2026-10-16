@@ -41,16 +41,19 @@ export const DEFAULT_ROLE_RULES: Record<BuiltinRole, string[]> = {
     `${F}/hub/validation/**`,
     `${F}/sad.md#front:feature_size`,
     `${F}/hub/signoffs.yaml`,
+    "docs/adopt/jira.*",
+    "docs/adopt/confluence.*",
   ],
-  pm: ["docs/roadmap.md", `${F}/hub/feature.yaml`, `${F}/hub/release.yaml#keys:go`, `${F}/hub/signoffs.yaml`],
-  designer: ["docs/design-system.md", `${F}/ux-flows.md`, `${F}/screens.md`, `${F}/hub/signoffs.yaml`],
+  pm: ["docs/roadmap.md", `${F}/hub/feature.yaml`, `${F}/hub/release.yaml#keys:go`, `${F}/hub/signoffs.yaml`, "docs/adopt/jira.*", "docs/adopt/confluence.*"],
+  // The designer keeps the feature's Figma page in feature.yaml, and nothing else in it.
+  designer: ["docs/design-system.md", `${F}/ux-flows.md`, `${F}/screens.md`, `${F}/hub/feature.yaml#keys:links.figma`, `${F}/hub/signoffs.yaml`, "docs/adopt/figma.*"],
   dev: [`${F}/hub/bugs/*.md#front:status`, `${F}/hub/signoffs.yaml`],
   qa: [`${F}/test-plan.md`, `${F}/spec.md#Test plan`, `${F}/hub/bugs/**`, `${F}/hub/verification.yaml`, `${F}/hub/signoffs.yaml`],
   ops: [`${F}/hub/release.yaml#keys:!go`, `${F}/hub/signoffs.yaml`],
 };
 
-/** Every lead: validation reports. */
-export const LEAD_RULES = [`${F}/hub/validation/**`];
+/** Every lead: validation reports, and what /hub:adopt read from the team repositories. */
+export const LEAD_RULES = [`${F}/hub/validation/**`, "docs/adopt/repos.*"];
 /** The contract team's lead: the only files of steps 5 to 7 that live in product-specs. */
 export const CONTRACT_LEAD_RULES = [`${F}/sad.md`, `${F}/data-model.md`, `${F}/contracts/**`];
 
@@ -58,7 +61,10 @@ interface Rule {
   source: string;
   match: (path: string) => boolean;
   region?: Region;
-  /** For a YAML data file: the top-level keys the rule allows (`#keys:go`), or all but these (`#keys:!go`). */
+  /**
+   * For a YAML data file: the keys the rule allows (`#keys:go`, or a nested one such as `#keys:links.figma`), or all
+   * top-level keys but these (`#keys:!go`).
+   */
   keys?: { only: string[] } | { except: string[] };
 }
 
@@ -153,10 +159,34 @@ function checkKeys(base: string | undefined, next: string | undefined, keys: Non
   } catch {
     return "The file is not valid YAML";
   }
+  if ("only" in keys) {
+    // Everything but the allowed keys must stay as it is; a key's parent that only held it may come or go with it.
+    const x = without(a, keys.only);
+    const y = without(b, keys.only);
+    const bad = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((k) => !isDeepStrictEqual(x[k], y[k]));
+    return bad.length ? `Your role may change only ${keys.only.join(", ")} in this file, not ${bad.join(", ")}` : true;
+  }
   const changed = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !isDeepStrictEqual(a[k], b[k]));
-  const allowed = (k: string) => ("only" in keys ? keys.only.includes(k) : !keys.except.includes(k));
-  const bad = changed.filter((k) => !allowed(k));
+  const bad = changed.filter((k) => keys.except.includes(k));
   return bad.length ? `Your role may not change ${bad.join(", ")} in this file` : true;
+}
+
+/** A copy of a YAML document without these keys (dotted for nested ones), and without a map they leave empty. */
+function without(doc: Record<string, unknown>, paths: string[]): Record<string, unknown> {
+  const copy = structuredClone(doc);
+  for (const path of paths) {
+    const parts = path.split(".");
+    const chain: Record<string, unknown>[] = [copy];
+    for (const p of parts.slice(0, -1)) {
+      const next = chain.at(-1)![p];
+      if (!next || typeof next !== "object" || Array.isArray(next)) break;
+      chain.push(next as Record<string, unknown>);
+    }
+    if (chain.length !== parts.length) continue;
+    delete chain.at(-1)![parts.at(-1)!];
+    for (let i = chain.length - 1; i > 0; i--) if (!Object.keys(chain[i]!).length) delete chain[i - 1]![parts[i - 1]!];
+  }
+  return copy;
 }
 
 function ownKeyFile(person: Person, path: string): boolean {
