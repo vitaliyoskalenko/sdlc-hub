@@ -539,7 +539,7 @@ svg.look-status .node.recheck rect.b{fill:color-mix(in srgb,var(--warn) 12%,var(
 .specdiff .sd-was{color:var(--muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--bad) 55%,transparent)}
 .specdiff .sd-was .k,.specdiff .sd-now .k{text-decoration:none;display:inline-block;min-width:3em}
 /* The notifications bell in the top bar: struck through when off, filled in the accent when on. */
-.iconbtn{display:inline-grid;place-items:center;width:32px;height:30px;padding:0}
+.btn.iconbtn{display:inline-grid;place-items:center;width:32px;height:30px;padding:0}
 .notify{color:var(--muted)}
 .notify:hover{color:var(--ink)}
 .notify.on{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
