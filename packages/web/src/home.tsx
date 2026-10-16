@@ -118,7 +118,7 @@ function NextMove({ f }: { f: Summary }) {
           return (
             <span class="who" key={u}>
               <b>{personName(project, u)}</b>
-              {p && <RoleChip role={p.roles[0]!} />}
+              {p && <RoleChip role={f.role && p.roles.includes(f.role) ? f.role : p.roles[0]!} />}
               <span class="muted">{doing[f.status] ?? ""}</span>
             </span>
           );

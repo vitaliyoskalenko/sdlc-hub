@@ -237,6 +237,8 @@ mcp:
 export function demoFixture(): Fixture {
   const main: Files = base();
   main[".hub/config.yaml"] += DEMO_TOOLS;
+  // A small team's admin is often its PM too: one person with two roles.
+  main[".hub/roles.yaml"] = main[".hub/roles.yaml"]!.replace("name: Nazar T., role: admin", "name: Nazar T., roles: [admin, pm]");
   const hubState: Files = {};
   const teams: Record<string, Files> = { android: {} };
   const authors: Record<string, string> = {};

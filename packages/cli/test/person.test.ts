@@ -67,9 +67,11 @@ describe("hub setup", () => {
     expect(hubUser(root)).toBeUndefined();
     expect((await personSetup({ pushOptions: () => [], root, user: "ghost", roles: ["qa"], assistant: "claude", run })).lines[0]!.text).toMatch(/not in .hub\/roles.yaml/);
   });
-  it("gives the admin no local path rules", async () => {
+  it("gives the admin no local path rules, whatever other roles they hold, in any order", async () => {
     const { root, run } = clone();
-    await personSetup({ pushOptions: () => [], root, user: "nazar.t", roles: ["admin"], assistant: "claude", run });
+    // In the demo the admin is the PM too.
+    const r = await personSetup({ pushOptions: () => [], root, user: "nazar.t", roles: ["pm", "admin"], assistant: "claude", run });
+    expect(r.ok).toBe(true);
     expect(JSON.parse(readFileSync(join(root, ".claude/settings.local.json"), "utf8")).permissions.deny).toEqual([]);
   });
 });

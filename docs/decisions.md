@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-16: Revision 74, one person in several roles
+
+### A person may hold adjacent roles, and does all of them
+- **Decision:** A small team gives one person several roles in `roles.yaml` (`roles: [admin, pm]`). What they may change, sign and run is the union of their roles; Working as only sets which role Home and Your guide are about. Their usage records count under the role of the session's step when they hold it, else their first role; before, every record went under the first role. Home's "who is next" shows the person in the role the step waits on. The demo's admin, `nazar.t`, is also the PM.
+- **Why:** The owner asked that one person can do adjacent work in a small team. The rules already took a list of roles; spend by role and the role shown beside a name still assumed one.
+- **By:** Owner; proposed (spend by the step's role, the demo admin as PM).
+
 ## 2026-10-16: Revision 73, the assistant's tools: readiness, the MCP servers of each role, Figma pages, adopting a project under way
 
 ### The hub checks the person's assistant before it runs anything

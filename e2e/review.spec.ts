@@ -47,9 +47,12 @@ test.describe("Home tells each role what is expected", () => {
     expect((await actions(page)).join("\n")).toMatch(/Your T3 waits for Backend T2/);
   });
 
-  test("the admin sees that nothing waits for him", async ({ page }) => {
+  test("an admin who is the PM too sees the PM's work, and chooses which role Home is about", async ({ page }) => {
     await open(page, `${DEMO}/?as=nazar.t`);
-    await expect(page.locator(".lockbox")).toContainText("Nothing is waiting for you");
+    await expect(page.locator("#workas option")).toHaveText(["Admin", "Project manager"]);
+    expect((await actions(page)).join("\n")).toMatch(/Web, Android and iOS wait for Backend T2/);
+    await page.selectOption("#workas", "pm");
+    await expect(page.locator("#main")).toContainText("At epic or sprint");
   });
 
   test("project statistics count the teams blocked by another team", async ({ page }) => {

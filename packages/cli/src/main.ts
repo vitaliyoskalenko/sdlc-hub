@@ -468,7 +468,8 @@ async function hook(f: Record<string, string>, event: string | undefined) {
       if (event === "stop" && assistant !== "cursor") {
         const opened = openProject(root);
         const person = opened.project?.roles.people.find((p) => p.user === personOf(root, opened.project?.roles));
-        if (person) await collectUsage({ store, payload, person: { role: person.roles[0] ?? "unknown", ...(person.team ? { team: person.team } : {}) }, assistant, now });
+        const steps = opened.project?.flow.steps ?? [];
+        if (person) await collectUsage({ store, payload, person: { roles: person.roles, ...(person.team ? { team: person.team } : {}) }, roleOfStep: (id) => steps.find((x) => x.id === id)?.role, assistant, now });
       }
     }
   } catch {

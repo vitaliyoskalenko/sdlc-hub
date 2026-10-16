@@ -167,7 +167,10 @@ export async function readCodexRollout(path: string): Promise<{ total: Tokens; m
 export interface CollectInput {
   store: Store;
   payload: Record<string, unknown>;
-  person: { role: string; team?: string };
+  /** The person's roles: a person with several is counted under the role of the session's step when they hold it. */
+  person: { roles: string[]; team?: string };
+  /** The role a step belongs to, from flow.yaml. */
+  roleOfStep?: (step: string) => string | undefined;
   assistant: "claude" | "codex" | "cursor";
   now: string;
 }
@@ -204,6 +207,8 @@ export async function collectUsage(i: CollectInput): Promise<UsageRecord[]> {
     }
   writeJson(marksFile, marks);
   const ctx = readJson<Record<string, Context>>(join(i.store.dir, "sessions.json"), {})[session];
+  const stepRole = ctx?.step ? i.roleOfStep?.(ctx.step) : undefined;
+  const role = stepRole && i.person.roles.includes(stepRole) ? stepRole : (i.person.roles[0] ?? "unknown");
   const byModel = new Map<string, { tokens: Tokens; messages: number }>();
   for (const m of messages) {
     const cur = byModel.get(m.model) ?? { tokens: ZERO, messages: 0 };
@@ -214,7 +219,7 @@ export async function collectUsage(i: CollectInput): Promise<UsageRecord[]> {
     session,
     assistant: i.assistant,
     model,
-    role: i.person.role,
+    role,
     ...(i.person.team ? { team: i.person.team } : {}),
     ...(ctx ? { slug: ctx.slug, ...(ctx.step ? { step: ctx.step } : {}) } : {}),
     messages: v.messages,

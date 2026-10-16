@@ -91,7 +91,7 @@ You need Node.js 22 or newer and git.
 
 | Person | Role |
 |---|---|
-| `nazar.t` | Admin |
+| `nazar.t` | Admin and project manager (two roles) |
 | `olena.k` | PO / analyst |
 | `maksym.d` | Project manager |
 | `daria.l` | Designer |

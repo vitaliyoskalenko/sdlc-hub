@@ -57,14 +57,31 @@ describe("usage from a Claude Code transcript", () => {
     const t = join(dir, "t.jsonl");
     writeFileSync(t, line("m1", "claude-opus-5-5", usage(2, 100, 1000, 50)));
     noteContext(store, { session_id: "s1", prompt: "/hub:next returns-portal clarify" }, "2026-10-08T10:00:00Z");
-    const first = await collectUsage({ store, payload: { session_id: "s1", transcript_path: t }, person: { role: "po" }, assistant: "claude", now: "2026-10-08T10:05:00Z" });
+    const first = await collectUsage({ store, payload: { session_id: "s1", transcript_path: t }, person: { roles: ["po"] }, assistant: "claude", now: "2026-10-08T10:05:00Z" });
     expect(first).toEqual([{ at: "2026-10-08T10:05:00Z", session: "s1", assistant: "claude", model: "claude-opus-5-5", role: "po", slug: "returns-portal", step: "clarify", messages: 1, tokens: { input: 2, cache_write_5m: 0, cache_write_1h: 100, cache_read: 1000, output: 50 } }]);
     appendFileSync(t, line("m2", "claude-opus-5-5", usage(1, 0, 1100, 30)) + line("m3", "claude-opus-5-5", usage(1, 0, 1200, 40)));
-    const second = await collectUsage({ store, payload: { session_id: "s1", transcript_path: t }, person: { role: "po" }, assistant: "claude", now: "2026-10-08T10:09:00Z" });
+    const second = await collectUsage({ store, payload: { session_id: "s1", transcript_path: t }, person: { roles: ["po"] }, assistant: "claude", now: "2026-10-08T10:09:00Z" });
     expect(second.map((r) => [r.messages, r.tokens.output])).toEqual([[2, 70]]);
     expect(localMonth(store, "2026-10")).toHaveLength(2);
     // Nothing new: no record.
-    expect(await collectUsage({ store, payload: { session_id: "s1", transcript_path: t }, person: { role: "po" }, assistant: "claude", now: "2026-10-08T10:10:00Z" })).toEqual([]);
+    expect(await collectUsage({ store, payload: { session_id: "s1", transcript_path: t }, person: { roles: ["po"] }, assistant: "claude", now: "2026-10-08T10:10:00Z" })).toEqual([]);
+  });
+
+  it("puts a person with several roles under the role of the session's step, else their first role", async () => {
+    const dir = tmp();
+    const store = { dir: join(dir, "usage") };
+    const t = join(dir, "t.jsonl");
+    const roleOfStep = (s: string) => ({ epic: "pm", clarify: "po" })[s];
+    const person = { roles: ["admin", "pm"] };
+    writeFileSync(t, line("m1", "claude-opus-5-5", usage(1, 0, 0, 10)));
+    noteContext(store, { session_id: "s1", prompt: "/hub:run epic returns-portal" }, "2026-10-08T10:00:00Z");
+    expect((await collectUsage({ store, payload: { session_id: "s1", transcript_path: t }, person, roleOfStep, assistant: "claude", now: "2026-10-08T10:01:00Z" }))[0]?.role).toBe("pm");
+    // A step of a role the person does not hold, or no step at all: their first role.
+    appendFileSync(t, line("m2", "claude-opus-5-5", usage(1, 0, 0, 10)));
+    noteContext(store, { session_id: "s1", prompt: "/hub:next returns-portal clarify" }, "2026-10-08T10:02:00Z");
+    expect((await collectUsage({ store, payload: { session_id: "s1", transcript_path: t }, person, roleOfStep, assistant: "claude", now: "2026-10-08T10:03:00Z" }))[0]?.role).toBe("admin");
+    appendFileSync(t, line("m3", "claude-opus-5-5", usage(1, 0, 0, 10)));
+    expect((await collectUsage({ store, payload: { session_id: "s2", transcript_path: t }, person, roleOfStep, assistant: "claude", now: "2026-10-08T10:04:00Z" }))[0]?.role).toBe("admin");
   });
 
   it("counts the session's subagents too: their transcripts sit beside it, each with its own mark", async () => {
@@ -74,10 +91,10 @@ describe("usage from a Claude Code transcript", () => {
     writeFileSync(t, line("m1", "claude-opus-5-5", usage(1, 0, 0, 100)));
     mkdirSync(join(dir, "s1", "subagents"), { recursive: true });
     writeFileSync(join(dir, "s1", "subagents", "agent-a.jsonl"), line("x1", "claude-haiku-4-5-20251001", usage(5, 0, 0, 7)));
-    const r = await collectUsage({ store, payload: { session_id: "s1", transcript_path: t }, person: { role: "dev" }, assistant: "claude", now: "2026-10-08T10:00:00Z" });
+    const r = await collectUsage({ store, payload: { session_id: "s1", transcript_path: t }, person: { roles: ["dev"] }, assistant: "claude", now: "2026-10-08T10:00:00Z" });
     expect(Object.fromEntries(r.map((x) => [x.model, x.tokens.output]))).toEqual({ "claude-opus-5-5": 100, "claude-haiku-4-5-20251001": 7 });
     appendFileSync(join(dir, "s1", "subagents", "agent-a.jsonl"), line("x2", "claude-haiku-4-5-20251001", usage(5, 0, 0, 3)));
-    const again = await collectUsage({ store, payload: { session_id: "s1", transcript_path: t }, person: { role: "dev" }, assistant: "claude", now: "2026-10-08T10:01:00Z" });
+    const again = await collectUsage({ store, payload: { session_id: "s1", transcript_path: t }, person: { roles: ["dev"] }, assistant: "claude", now: "2026-10-08T10:01:00Z" });
     expect(again.map((x) => [x.model, x.tokens.output])).toEqual([["claude-haiku-4-5-20251001", 3]]);
   });
 
@@ -98,10 +115,10 @@ describe("Codex and Cursor sessions", () => {
     const t = join(dir, "rollout.jsonl");
     const total = (input: number, cached: number, output: number) => JSON.stringify({ type: "event_msg", payload: { type: "token_count", info: { total_token_usage: { input_tokens: input, cached_input_tokens: cached, output_tokens: output, reasoning_output_tokens: 0, total_tokens: input + output } } } }) + "\n";
     writeFileSync(t, JSON.stringify({ type: "turn_context", payload: { model: "gpt-5-codex" } }) + "\n" + total(1000, 800, 50));
-    const one = await collectUsage({ store, payload: { session_id: "x1", transcript_path: t }, person: { role: "dev" }, assistant: "codex", now: "2026-10-09T10:00:00Z" });
+    const one = await collectUsage({ store, payload: { session_id: "x1", transcript_path: t }, person: { roles: ["dev"] }, assistant: "codex", now: "2026-10-09T10:00:00Z" });
     expect(one.map((r) => [r.model, r.tokens])).toEqual([["gpt-5-codex", { input: 200, cache_write_5m: 0, cache_write_1h: 0, cache_read: 800, output: 50 }]]);
     appendFileSync(t, total(1500, 1200, 80));
-    const two = await collectUsage({ store, payload: { session_id: "x1", transcript_path: t }, person: { role: "dev" }, assistant: "codex", now: "2026-10-09T10:05:00Z" });
+    const two = await collectUsage({ store, payload: { session_id: "x1", transcript_path: t }, person: { roles: ["dev"] }, assistant: "codex", now: "2026-10-09T10:05:00Z" });
     expect(two.map((r) => r.tokens)).toEqual([{ input: 100, cache_write_5m: 0, cache_write_1h: 0, cache_read: 400, output: 30 }]);
   });
 });

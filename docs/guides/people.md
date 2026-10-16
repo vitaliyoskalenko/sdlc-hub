@@ -10,7 +10,7 @@ For the admin who adds people to the hub, and for each person who sets it up on 
 2. Open the hub's site, **Team**, then **Add a person**:
    - the username on the git host;
    - the name;
-   - the roles (PO, PM, designer, Engineering, QA, Ops, admin);
+   - the roles (PO, PM, designer, Engineering, QA, Ops, admin). In a small team one person can hold several, such as admin and PM: they may do everything each role may, and choose under **Working as** which role Home and Your guide are about;
    - for Engineering, the team, and whether they lead it;
    - the assistant they use (Claude Code, Codex or Cursor);
    - their system (macOS, Linux or Windows).

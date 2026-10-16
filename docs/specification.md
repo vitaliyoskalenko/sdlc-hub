@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Oct 16, 2026 · @Vitaliy · revision 73
+Oct 16, 2026 · @Vitaliy · revision 74
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -561,7 +561,7 @@ The admin assigns roles in `roles.yaml`, and a CI job on protected `main` is wha
 | QA | `test-plan.md`, the `## Test plan` section of `spec.md`, `hub/bugs/**`, `hub/verification.yaml`; sign-offs and returns at plan-tests and verify, and the decision at `qa-final` |
 | Ops | `hub/release.yaml` except the go or no-go and, by merge request to the admin, the `hub-ci` project |
 
-Everyone can read everything in the repository. The rules restrict writing only. A person may hold several roles; `roles.yaml` takes `role` for one and `roles` for a list.
+Everyone can read everything in the repository. The rules restrict writing only. A person may hold several roles, for a small team where one person does adjacent work: an admin who is also the PM, a QA engineer who also releases. `roles.yaml` takes `role` for one and `roles` for a list. What the person may change, sign and run is the union of their roles, in the guard, the plugin and the site. Working as, at the top of the site, only sets which role Home and Your guide are about.
 
 ```yaml
 # .hub/roles.yaml (excerpt)
@@ -757,7 +757,7 @@ Token counts come from the assistant's own session data on each machine. Cost is
 | Codex | A `Stop` hook with `transcript_path`, and session files under `~/.codex/sessions` | `turn.completed.usage` in the JSON events | Fair. The session file layout is not officially documented |
 | Cursor | No token data on the machine | An optional `usage` object in the JSON result | Weak. Team totals come from Cursor's Admin API |
 
-Each record is tagged with the feature and step of the last `hub` command in that session, plus role, team, model and assistant.
+Each record is tagged with the feature and step of the last `hub` command in that session, plus role, team, model and assistant. For a person with several roles, the role is the one the step belongs to when they hold it, else the first in `roles.yaml`, so the totals by role follow the work.
 
 ### What the site calculates
 
@@ -915,7 +915,7 @@ guard:
 | A role changes | The admin edits the role and the person runs the setup script again, so the local path rules match. Open merge requests are judged by the new role |
 | A person leaves | The admin removes them from `roles.yaml` and from the group. Their sign-offs stay as history |
 | A second machine | The same setup script. A new key pair is added beside the first |
-| A person holds two roles | `roles.yaml` takes a list of roles, and the site asks which role to work in |
+| A person holds two roles | `roles.yaml` takes a list of roles. They may do everything either role may; the site asks which role Home and Your guide are about, and their spend counts under the role of each step |
 | A team is added later | Settings, Add a team: a save adds it to `config.yaml`. Then the admin runs `hub connect-teams`, which runs install's team steps with the admin's setup token: the `hub-report` merge request and the fan-out token on GitLab; the deploy key's secret and the workflows on GitHub. Teams already connected are skipped. Features already running are not changed |
 | The hub is upgraded | The admin runs the newer hub's `hub upgrade` in their clone. It proposes `hub/cli.js`, `hub/package.json` with the version, the plugin, the assistants' files and, on GitHub, the `hub-guard` workflow, as one merge request in the admin's name; `.hub/` stays as it is. It never goes back to an older version. A site whose hub is older than the one in the checkout or on `main` turns read only and says to sync and start it again. A change of `schema_version` comes with a migration in the release that needs it; none does yet |
 | Uninstall | The admin's `hub uninstall` proposes one merge request that removes `hub/`, `.hub/`, the plugin marketplace, the hub's skills, Codex and Cursor files and workflows, the hub's section of `CLAUDE.md` and `AGENTS.md`, and its plugin in `.claude/settings.json`. The documents stay. It then lists what install set up on the host, for the admin to lift by hand: protection, CI configuration, tokens, secrets, `hub-ci`, and the team repositories' jobs |
