@@ -502,9 +502,18 @@ test("the guide on rechecks opens from Help and from a recheck, with its diagram
   await expect(page.locator("#guide h1")).toHaveText("When something changes under your step");
 });
 
+/** The demo server's console sessions are shared by the tests: each console test starts with none. */
+async function noConsoles(page: Page) {
+  const { sessions } = (await (await page.request.get("/api/console")).json()) as { sessions: { id: string }[] };
+  for (const s of sessions) await page.request.post(`/api/console/${s.id}/close`, { data: {} });
+}
+
 test("a command runs in the console: the assistant gets it, takes input, minimizes to the top bar, lights up when it waits, and closes", async ({ page }) => {
   page.on("dialog", (d) => void d.accept());
   await page.goto("/features/returns-portal?as=olena.k");
+  await ready(page);
+  await noConsoles(page);
+  await page.reload();
   await ready(page);
   const term = page.locator("#console .xterm-rows");
   // The stand-in assistant in e2e/bin says what it was asked, in a terminal of the window's size.
@@ -531,7 +540,33 @@ test("a command runs in the console: the assistant gets it, takes input, minimiz
   await page.click("header #consolebtn");
   await expect(term).toContainText("you said: hello");
   await expect(icon).not.toHaveClass(/attention/);
-  // Closing the session stops the assistant; with none left, the icon goes.
+  // It ends; Continue opens its last conversation in a new tab.
+  await page.locator("#console .xterm-helper-textarea").focus();
+  await page.keyboard.type("exit");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#console-ended")).toContainText("Claude Code ended");
+  await page.click("#console-continue");
+  await expect(page.locator("#console .cw-tab.on")).toContainText("continued");
+  await expect(term).toContainText("asked: --continue");
+  // Closing each session stops it; with none left, the icon goes.
+  await page.click("#console-close");
+  await page.click("#console-close");
+  await expect(page.locator("header #consolebtn")).toHaveCount(0);
+});
+
+test("the task page's first step runs in the assistant with one labelled button", async ({ page }) => {
+  page.on("dialog", (d) => void d.accept());
+  await page.goto("/?as=olena.k");
+  await ready(page);
+  await noConsoles(page);
+  await page.reload();
+  await ready(page);
+  await page.locator("[data-task]").first().click();
+  const run = page.locator("#todo-run .runlabel");
+  await expect(run).toHaveText("Run in Claude Code");
+  await expect(page.locator("#todo-run .runbtn")).toHaveCount(0);
+  await run.click();
+  await expect(page.locator("#console .xterm-rows")).toContainText("asked: /hub:next returns-portal");
   await page.click("#console-close");
   await expect(page.locator("header #consolebtn")).toHaveCount(0);
 });

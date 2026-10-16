@@ -28,7 +28,7 @@ One feature (`order-notes`, size M, standard route, a backend and a web team) we
 
 - **Windows is not exercised.** The ▸ opens Windows Terminal (`wt.exe -d <checkout> <assistant> "<command>"`), or `cmd /c start` without it; neither ran on a Windows machine yet.
 - **Real assistants in the console.** Claude Code 2.1 drew its interface in the console's pseudo-terminal on macOS (the folder trust question, at the window's width); the stage commands themselves, Codex and Cursor CLI (`cursor-agent`, the binary name assumed) were not run there yet. The Linux pseudo-terminal was checked in a `node:22` container.
-- **"Waits for you" is a guess.** A session counts as waiting when its output stays quiet for 4 seconds (or it rings the terminal bell): every assistant goes quiet when it asks or ends its turn. Claude Code's Notification and Stop hooks could say it exactly.
+- **"Waits for you" needs the new hooks.** The hub's hooks (Claude Code's UserPromptSubmit, Stop and Notification; Codex's UserPromptSubmit and Stop; Cursor's beforeSubmitPrompt and stop) say when a console session works and waits. A checkout whose hub is older than revision 72 sends nothing until `hub upgrade`, and its console guesses from 4 seconds of quiet output. Cursor's `stop` hook is used on its documentation's word; it was not run.
 
 ## Documents built on an older spec
 

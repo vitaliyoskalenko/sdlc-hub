@@ -17,7 +17,8 @@ function fakeAssistant(): { root: string; env: NodeJS.ProcessEnv } {
   writeFileSync(
     join(bin, "claude"),
     `#!/bin/sh
-echo "asked: $1"
+echo "asked: $*"
+echo "hub: $HUB_CONSOLE_URL $HUB_CONSOLE_TOKEN"
 [ -t 0 ] && echo "a terminal, $(tput cols)x$(tput lines)"
 trap 'echo "resized to $(tput cols)x$(tput lines)"' WINCH
 while read -r line; do echo "you said: $line"; [ "$line" = bye ] && exit 3; done
@@ -56,7 +57,7 @@ describe.skipIf(process.platform === "win32")("a console session", () => {
     expect(c.mode()).toEqual({ kind: "pty" });
     const states: ConsoleSession[][] = [];
     c.onChange((all) => states.push(all));
-    const r = c.start("claude", "/hub:next returns-portal", { cols: 90, rows: 25 });
+    const r = c.start("claude", "/hub:next returns-portal", { size: { cols: 90, rows: 25 }, serverUrl: "http://127.0.0.1:1" });
     if ("error" in r) throw new Error(r.error);
     let out = "";
     c.subscribe(r.session.id, (chunk) => (out += chunk));
@@ -84,13 +85,44 @@ describe.skipIf(process.platform === "win32")("a console session", () => {
     expect(c.list()).toEqual([]);
   });
 
+  it("takes the assistant's hooks at their word, with the session's secret, and continues the last conversation", async () => {
+    const { root, env } = fakeAssistant();
+    const c = consoleHandler({ root, assistants: () => ["claude"], env, quietMs: 200, claudePluginDirs: ["/x/hub/plugin"] });
+    const r = c.start("claude", "/hub:next returns-portal", { serverUrl: "http://127.0.0.1:4173" });
+    if ("error" in r) throw new Error(r.error);
+    let out = "";
+    c.subscribe(r.session.id, (chunk) => (out += chunk));
+    // The plugin folder comes first, then the command; the hooks get where to send and the session's secret.
+    await until(() => /hub: http:\/\/127\.0\.0\.1:4173 [0-9a-f]{48}/.test(out));
+    expect(out).toContain("asked: --plugin-dir /x/hub/plugin /hub:next returns-portal");
+    const token = /hub: \S+ ([0-9a-f]{48})/.exec(out)![1]!;
+    expect(c.signal(r.session.id, "0".repeat(48), "waiting")).toBe(false);
+    expect(c.signal(r.session.id, token, "waiting")).toBe(true);
+    expect(c.list()[0]).toMatchObject({ status: "waiting", attention: true });
+    // Working again by its word, the output's quiet no longer makes it "waiting".
+    expect(c.signal(r.session.id, token, "working")).toBe(true);
+    c.input(r.session.id, "hi\r");
+    await until(() => out.includes("you said: hi"));
+    await new Promise((res) => setTimeout(res, 500));
+    expect(c.list()[0]).toMatchObject({ status: "running", attention: false });
+    c.close(r.session.id);
+    // Continue: the last conversation instead of the command.
+    const again = c.start("claude", "/hub:next returns-portal", { resume: true, serverUrl: "http://127.0.0.1:4173" });
+    if ("error" in again) throw new Error(again.error);
+    expect(again.session.resumed).toBe(true);
+    let more = "";
+    c.subscribe(again.session.id, (chunk) => (more += chunk));
+    await until(() => more.includes("asked: --plugin-dir /x/hub/plugin --continue"));
+    c.close(again.session.id);
+  });
+
   it("refuses another command, an assistant the project has off, and one that is not installed", () => {
     const { root, env } = fakeAssistant();
     const c = consoleHandler({ root, assistants: () => ["claude"], env });
-    expect(c.start("claude", "rm -rf /")).toEqual({ error: `The console runs the hub's own commands only, not "rm -rf /"` });
-    expect(c.start("codex", "$hub-next x")).toEqual({ error: "Codex is not turned on for this project (assistants in .hub/config.yaml)" });
+    expect(c.start("claude", "rm -rf /", { serverUrl: "http://127.0.0.1:1" })).toEqual({ error: `The console runs the hub's own commands only, not "rm -rf /"` });
+    expect(c.start("codex", "$hub-next x", { serverUrl: "http://127.0.0.1:1" })).toEqual({ error: "Codex is not turned on for this project (assistants in .hub/config.yaml)" });
     const none = consoleHandler({ root, assistants: () => ["cursor"], env });
-    expect(none.start("cursor", "/hub-next x")).toEqual({ error: "Cursor CLI is not on this machine's PATH (cursor-agent): install it, or copy the command" });
+    expect(none.start("cursor", "/hub-next x", { serverUrl: "http://127.0.0.1:1" })).toEqual({ error: "Cursor CLI is not on this machine's PATH (cursor-agent): install it, or copy the command" });
   });
 
   it("without python3, says where it opens instead, and why it cannot when there is no terminal either", () => {
@@ -98,6 +130,35 @@ describe.skipIf(process.platform === "win32")("a console session", () => {
     const bin = env["PATH"]!.split(":")[0]!;
     const c = consoleHandler({ root, assistants: () => ["claude"], env: { PATH: bin }, platform: "linux" });
     expect(c.mode()).toEqual({ kind: "external", where: "your terminal" });
-    expect(c.start("claude", "/hub:next x")).toEqual({ error: "No terminal program found (x-terminal-emulator, gnome-terminal or konsole), and no python3 for the console here." });
+    expect(c.start("claude", "/hub:next x", { serverUrl: "http://127.0.0.1:1" })).toEqual({ error: "No terminal program found (x-terminal-emulator, gnome-terminal or konsole), and no python3 for the console here." });
+  });
+});
+
+describe.skipIf(process.platform === "win32")("the assistant's hooks reach the server", () => {
+  it("with the session's secret, and are refused without it", async () => {
+    const { startServer } = await import("@sdlc-hub/server");
+    const { root, env } = fakeAssistant();
+    const c = consoleHandler({ root, assistants: () => ["claude"], env, quietMs: 60_000 });
+    const server = await startServer({ open: () => ({ root, view: null as never, issues: [] }), user: "olena.k", port: 0, console: c });
+    try {
+      const url = `http://127.0.0.1:${server.port}`;
+      const r = c.start("claude", "/hub:next returns-portal", { serverUrl: url });
+      if ("error" in r) throw new Error(r.error);
+      let out = "";
+      c.subscribe(r.session.id, (chunk) => (out += chunk));
+      await until(() => /hub: \S+ [0-9a-f]{48}/.test(out));
+      const [, sent, token] = /hub: (\S+) ([0-9a-f]{48})/.exec(out)!;
+      expect(sent).toBe(url);
+      const post = (secret: string | undefined) =>
+        fetch(`${url}/api/console/${r.session.id}/signal`, { method: "POST", headers: { "content-type": "application/json", ...(secret ? { "x-hub-console-token": secret } : {}) }, body: JSON.stringify({ state: "waiting" }) });
+      expect((await post(undefined)).status).toBe(403);
+      expect((await post("f".repeat(48))).status).toBe(403);
+      expect(c.list()[0]!.status).toBe("running");
+      expect((await post(token)).status).toBe(200);
+      expect(c.list()[0]).toMatchObject({ status: "waiting", attention: true });
+      c.close(r.session.id);
+    } finally {
+      await server.close();
+    }
   });
 });

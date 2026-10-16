@@ -243,6 +243,8 @@ export function pluginFiles(base = "0.2.0"): Record<string, string> {
         UserPromptSubmit: [{ hooks: [{ type: "command", command: 'node "${CLAUDE_PROJECT_DIR}/hub/cli.js" hook prompt', timeout: 10 }] }],
         PostToolUse: [{ matcher: "mcp__plugin_hub_hub__.*", hooks: [{ type: "command", command: 'node "${CLAUDE_PROJECT_DIR}/hub/cli.js" hook tool', timeout: 10 }] }],
         Stop: [{ hooks: [{ type: "command", command: 'node "${CLAUDE_PROJECT_DIR}/hub/cli.js" hook stop', timeout: 30 }] }],
+        // Claude Code asks for a permission or waits for input: the site's console lights up.
+        Notification: [{ hooks: [{ type: "command", command: 'node "${CLAUDE_PROJECT_DIR}/hub/cli.js" hook notify', timeout: 10 }] }],
       },
     }),
   };
@@ -333,6 +335,6 @@ export function cursorFiles(): Record<string, string> {
   const hook = (event: string) => ({ type: "command", command: `node hub/cli.js hook ${event} --assistant cursor` });
   return {
     ".cursor/mcp.json": json({ mcpServers: { hub: { type: "stdio", command: "node", args: ["${workspaceFolder}/hub/cli.js", "mcp", "--assistant", "cursor"] } } }),
-    ".cursor/hooks.json": json({ version: 1, hooks: { sessionStart: [hook("session-start")], beforeSubmitPrompt: [hook("prompt")], afterMCPExecution: [hook("tool")] } }),
+    ".cursor/hooks.json": json({ version: 1, hooks: { sessionStart: [hook("session-start")], beforeSubmitPrompt: [hook("prompt")], afterMCPExecution: [hook("tool")], stop: [hook("stop")] } }),
   };
 }

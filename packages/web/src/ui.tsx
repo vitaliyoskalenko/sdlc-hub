@@ -222,12 +222,13 @@ export function CopyButton({ text, label = "copy" }: { text: string; label?: str
 }
 
 /** A command to copy, with the "i" button that opens its help. */
-export function Cmd({ text }: { text: string }) {
+/** A command to copy, with its help and, for the hub's own commands, the console's ▸ (unless a labelled one is beside it). */
+export function Cmd({ text, run = true }: { text: string; run?: boolean }) {
   const { help, assistant } = useApp();
   const hasHelp = /^(\/hub:|\$hub-|\/hub-|node hub\/cli\.js )/.test(text);
   return (
     <div class="cmd">
-      <RunButton text={text} assistant={assistant} />
+      {run && <RunButton text={text} assistant={assistant} />}
       <code>{text}</code>
       {hasHelp && (
         <button type="button" class="ibtn" data-info={text} aria-label="How to use this command" title="How to use this command" onClick={() => help(text)}>

@@ -42,6 +42,8 @@ export interface ConsoleSession {
   exitCode?: number | null;
   /** It waits for the person or ended, and nobody looked since. */
   attention: boolean;
+  /** It continues the assistant's last conversation instead of starting on the command. */
+  resumed?: boolean;
 }
 
 /** The console: the site starts the person's assistant interactively and shows it (see packages/cli/src/console.ts). */
@@ -49,7 +51,10 @@ export interface ConsoleHandler {
   mode(): { kind: "pty" } | { kind: "external"; where: string };
   list(): ConsoleSession[];
   onChange(f: (all: ConsoleSession[]) => void): () => void;
-  start(assistant: string, command: string, size?: { cols: number; rows: number }): { session: ConsoleSession } | { error: string };
+  /** With resume, the assistant continues its last conversation in the checkout instead of starting on the command. */
+  start(assistant: string, command: string, opts: { size?: { cols: number; rows: number }; resume?: boolean; serverUrl: string }): { session: ConsoleSession } | { error: string };
+  /** The assistant's own hooks say it works or waits, with the session's secret; true when it was that session's. */
+  signal(id: string, token: string, state: string): boolean;
   input(id: string, text: string): boolean;
   resize(id: string, cols: number, rows: number): boolean;
   seen(id: string): boolean;
@@ -151,6 +156,16 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
       // A form on another site cannot send JSON without a preflight; together with the Origin check this stops CSRF.
       if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return send(res, 415, { error: "Send JSON" });
       return readJson(req, res, (body) => setupCall("POST", url.pathname.slice("/api/setup".length), body, res));
+    }
+    // The assistant's hooks in a console session: no browser, so no cookie; the session's secret instead.
+    const sig = /^\/api\/console\/([0-9a-f]{12})\/signal$/.exec(url.pathname);
+    if (opts.console && !opts.setup && sig && req.method === "POST") {
+      const secret = String(req.headers["x-hub-console-token"] ?? "");
+      return readJson(req, res, (body) => {
+        const state = (body as Record<string, unknown> | null)?.["state"];
+        const ok = typeof state === "string" && opts.console!.signal(sig[1]!, secret, state);
+        send(res, ok ? 200 : 403, ok ? { ok } : { error: "Not this session's secret" });
+      });
     }
     if (opts.console && !opts.setup && url.pathname.startsWith("/api/console/") && req.method === "POST") {
       if (!hasSession(req)) return send(res, 401, { error: "Open the site first: the session cookie is missing" });
@@ -394,7 +409,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (parts.length === 1 && parts[0] === "start") {
       if (typeof body["command"] !== "string" || typeof body["assistant"] !== "string") return send(res, 400, { error: "Give the command and the assistant" });
       const cols = num(body["cols"]), rows = num(body["rows"]);
-      const r = c.start(body["assistant"], body["command"], cols && rows ? { cols, rows } : undefined);
+      const r = c.start(body["assistant"], body["command"], { ...(cols && rows ? { size: { cols, rows } } : {}), resume: body["resume"] === true, serverUrl: `http://${HOST}:${port}` });
       return "error" in r ? send(res, 400, r) : send(res, 200, r);
     }
     const [id, what] = parts as [string, string];

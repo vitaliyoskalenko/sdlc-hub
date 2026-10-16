@@ -90,7 +90,7 @@ const HELP = `SDLC Hub
   hub doctor
       Checks Node.js, .hub/, who you are, the git host and your assistant's hub plugin.
 
-  hub serve [--port <n>] [--as <user>] [--open <path>]
+  hub serve [--port <n>] [--as <user>] [--open <path>] [--plugin-dir <dir>[,<dir>]]
       Serve the site for the product-specs checkout you are in.
       You are the person in .hub/roles.yaml that matches your git identity, or --as.
 
@@ -173,7 +173,8 @@ async function serve(f: Record<string, string>) {
     }
   };
   // The console starts the person's own assistant with the command they clicked, in this checkout.
-  const console_ = consoleHandler({ root, assistants: () => first.project!.config.assistants });
+  // --plugin-dir: Claude Code in the console loads these plugin folders, for a machine without the hub's plugin installed.
+  const console_ = consoleHandler({ root, assistants: () => first.project!.config.assistants, ...(f["plugin-dir"] ? { claudePluginDirs: f["plugin-dir"].split(",").map((d) => resolve(d)) } : {}) });
   const server = await listen(() => openProject(root), user, Number(f["port"] ?? 4173), false, { ...(actions ? { actions } : {}), usageKey, console: console_ });
   watchFiles([root], server);
   console.log(`SDLC Hub · ${first.project.config.project.name} · ${user}\nServing http://127.0.0.1:${server.port} (this machine only)\nCtrl+C stops the server.`);
@@ -341,8 +342,21 @@ async function mcp(f: Record<string, string>) {
  * The assistant's hooks. They never fail the session: a problem is swallowed. Each assistant wants its own answer:
  * Claude Code and Codex take plain text at session start, Cursor JSON; Codex's Stop must print nothing.
  */
+/** Tells the local server that a console session works or waits; nothing when the session did not start there. */
+async function consoleSignal(state: "working" | "waiting") {
+  const id = process.env["HUB_CONSOLE"], token = process.env["HUB_CONSOLE_TOKEN"], url = process.env["HUB_CONSOLE_URL"];
+  if (!id || !token || !url?.startsWith("http://127.0.0.1:")) return;
+  try {
+    await fetch(`${url}/api/console/${id}/signal`, { method: "POST", headers: { "content-type": "application/json", "x-hub-console-token": token }, body: JSON.stringify({ state }), signal: AbortSignal.timeout(1500) });
+  } catch {
+    /* the server went away; the console guesses from the output instead */
+  }
+}
+
 async function hook(f: Record<string, string>, event: string | undefined) {
   const assistant = f["assistant"] === "codex" || f["assistant"] === "cursor" ? f["assistant"] : "claude";
+  // Started from the site's console: say exactly when the assistant waits for the person and when it works again.
+  if (event === "prompt" || event === "stop" || event === "notify") await consoleSignal(event === "prompt" ? "working" : "waiting");
   if (event === "session-start") {
     let text: string;
     try {

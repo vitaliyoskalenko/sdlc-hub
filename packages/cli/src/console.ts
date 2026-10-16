@@ -7,16 +7,16 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { ConsoleHandler, ConsoleSession } from "@sdlc-hub/server";
 
 export type Assistant = "claude" | "codex" | "cursor";
 
 /** The assistant's program and how it writes the hub's commands. */
-const ASSISTANT: Record<Assistant, { bin: string; name: string; prefix: string }> = {
-  claude: { bin: "claude", name: "Claude Code", prefix: "/hub:" },
-  codex: { bin: "codex", name: "Codex", prefix: "$hub-" },
-  cursor: { bin: "cursor-agent", name: "Cursor CLI", prefix: "/hub-" },
+const ASSISTANT: Record<Assistant, { bin: string; name: string; prefix: string; resume: string[] }> = {
+  claude: { bin: "claude", name: "Claude Code", prefix: "/hub:", resume: ["--continue"] },
+  codex: { bin: "codex", name: "Codex", prefix: "$hub-", resume: ["resume", "--last"] },
+  cursor: { bin: "cursor-agent", name: "Cursor CLI", prefix: "/hub-", resume: ["--continue"] },
 };
 
 /** The hub's commands, with their arguments: a slug, a step id, nothing typed in by hand (no "<reason>"). */
@@ -102,6 +102,10 @@ const KEEP = 256 * 1024;
 
 interface Live {
   s: ConsoleSession;
+  /** The secret the assistant's hooks send back with a signal. */
+  token: string;
+  /** Its hooks said when it works and waits: the output's quiet no longer counts. */
+  signalled?: boolean;
   proc?: ChildProcess;
   out: string;
   listeners: Set<(chunk: string) => void>;
@@ -117,6 +121,9 @@ export interface ConsoleOptions {
   platform?: NodeJS.Platform;
   /** How long quiet output means "waiting for you"; for tests. */
   quietMs?: number;
+  /** Plugin folders Claude Code loads with --plugin-dir, as `hub serve --plugin-dir` names them; for a checkout whose
+   * Claude Code does not have the hub's plugin installed (the e2e cycle). */
+  claudePluginDirs?: string[];
 }
 
 export function consoleHandler(o: ConsoleOptions): ConsoleHandler {
@@ -164,7 +171,7 @@ export function consoleHandler(o: ConsoleOptions): ConsoleHandler {
       changed.add(f);
       return () => changed.delete(f);
     },
-    start(assistantName, command, size) {
+    start(assistantName, command, { size, resume, serverUrl }) {
       const assistant = assistantName as Assistant;
       if (!ASSISTANT[assistant]) return { error: `There is no assistant ${assistantName}` };
       if (!o.assistants().includes(assistant)) return { error: `${ASSISTANT[assistant].name} is not turned on for this project (assistants in .hub/config.yaml)` };
@@ -174,7 +181,7 @@ export function consoleHandler(o: ConsoleOptions): ConsoleHandler {
       const bin = onPath(a.bin, env);
       if (!bin) return { error: `${a.name} is not on this machine's PATH (${a.bin}): install it, or copy the command` };
       const id = randomBytes(6).toString("hex");
-      const l: Live = { s: { id, assistant, command: cmd, startedAt: new Date().toISOString(), status: "running", attention: false }, out: "", listeners: new Set() };
+      const l: Live = { s: { id, assistant, command: cmd, startedAt: new Date().toISOString(), status: "running", attention: false, ...(resume ? { resumed: true } : {}) }, token: randomBytes(24).toString("hex"), out: "", listeners: new Set() };
       sessions.set(id, l);
       if (!python) {
         const why = external(l, a.bin, cmd);
@@ -187,23 +194,29 @@ export function consoleHandler(o: ConsoleOptions): ConsoleHandler {
       }
       const cols = Math.max(20, Math.min(400, Math.round(size?.cols ?? 100)));
       const rows = Math.max(5, Math.min(200, Math.round(size?.rows ?? 30)));
-      const proc = spawn(python, ["-c", PTY, String(cols), String(rows), bin, cmd], {
+      // A new conversation on the command, or the last one continued.
+      const plugins = assistant === "claude" ? (o.claudePluginDirs ?? []).flatMap((d) => ["--plugin-dir", d]) : [];
+      const args = [...plugins, ...(resume ? a.resume : [cmd])];
+      const proc = spawn(python, ["-c", PTY, String(cols), String(rows), bin, ...args], {
         cwd: o.root,
-        env: { ...env, TERM: "xterm-256color", COLORTERM: "truecolor", HUB_CONSOLE: id },
+        // The assistant's hooks (hub hook prompt, stop, notify) tell this server when it works and when it waits.
+        env: { ...env, TERM: "xterm-256color", COLORTERM: "truecolor", HUB_CONSOLE: id, HUB_CONSOLE_TOKEN: l.token, HUB_CONSOLE_URL: serverUrl },
         stdio: ["pipe", "pipe", "pipe", "pipe"],
       });
       l.proc = proc;
       const quietAgain = () => {
         clearTimeout(l.quiet);
         // Quiet after output: the assistant finished its turn or asks something. Either way it waits for the person.
+        // Once its hooks spoke, they say it exactly.
+        if (l.signalled) return;
         l.quiet = setTimeout(() => l.s.status === "running" && set(l, { status: "waiting", attention: true }), o.quietMs ?? QUIET_MS);
       };
       const data = (b: Buffer) => {
         const chunk = b.toString("utf8");
         l.out = (l.out + chunk).slice(-KEEP);
         l.listeners.forEach((f) => f(chunk));
-        if (chunk.includes("\x07") && !l.s.attention) set(l, { attention: true });
-        if (l.s.status === "waiting") set(l, { status: "running" });
+        if (chunk.includes("\x07") && !l.s.attention && !l.signalled) set(l, { attention: true });
+        if (l.s.status === "waiting" && !l.signalled) set(l, { status: "running" });
         quietAgain();
       };
       proc.stdout!.on("data", data);
@@ -231,6 +244,16 @@ export function consoleHandler(o: ConsoleOptions): ConsoleHandler {
       const ctl = l?.proc?.stdio[3] as NodeJS.WritableStream | undefined;
       if (!ctl) return false;
       ctl.write(`r ${Math.max(20, Math.min(400, Math.round(cols)))} ${Math.max(5, Math.min(200, Math.round(rows)))}\n`);
+      return true;
+    },
+    signal(id, token, state) {
+      const l = sessions.get(id);
+      if (!l || token.length !== l.token.length || !timingSafeEqual(Buffer.from(token), Buffer.from(l.token))) return false;
+      if (l.s.status === "exited") return true;
+      l.signalled = true;
+      clearTimeout(l.quiet);
+      if (state === "waiting") set(l, { status: "waiting", attention: true });
+      else if (state === "working") set(l, { status: "running", attention: false });
       return true;
     },
     seen(id) {

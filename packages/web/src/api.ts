@@ -400,6 +400,7 @@ export interface ConsoleSession {
   status: "running" | "waiting" | "exited" | "external";
   exitCode?: number | null;
   attention: boolean;
+  resumed?: boolean;
 }
 
 /** pty: shown on the site; external: opened in the system's own terminal; null: no console here. */
@@ -413,7 +414,7 @@ const consolePost = async (path: string, body: unknown): Promise<{ ok: true; dat
 
 export const consoleApi = {
   state: () => (SAMPLE ? Promise.resolve({ mode: null as ConsoleMode, sessions: [] as ConsoleSession[] }) : get<{ mode: ConsoleMode; sessions: ConsoleSession[] }>("/api/console")),
-  start: (assistant: Assistant, command: string, cols: number, rows: number) => consolePost("start", { assistant, command, cols, rows }),
+  start: (assistant: Assistant, command: string, cols: number, rows: number, resume = false) => consolePost("start", { assistant, command, cols, rows, resume }),
   input: (id: string, text: string) => consolePost(`${id}/input`, { text }),
   resize: (id: string, cols: number, rows: number) => consolePost(`${id}/resize`, { cols, rows }),
   seen: (id: string) => consolePost(`${id}/seen`, {}),

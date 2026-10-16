@@ -6,6 +6,7 @@ import { api, type FeatureDetail, type TestRun } from "./api.ts";
 import { RecheckCard } from "./recheck.tsx";
 import { collectTasks, SCREEN, stagePrompt, stepCommand, TASK_LABEL, waitsOf } from "./feature.tsx";
 import { SignoffBox } from "./saves.tsx";
+import { RunButton } from "./console.tsx";
 import type { Action } from "./home.tsx";
 import { hubCmd, STEP } from "./text.ts";
 import { Cmd, jiraKey, names, Pill, roleLabel, StatusPill, taskLabel, teamName, useApp, WaitMark } from "./ui.tsx";
@@ -295,7 +296,10 @@ function WhatToDo({ detail, id }: { detail: FeatureDetail; id: string }) {
           <li id="todo-run">
             <b>{s.llm ? `Run ${id} in your assistant` : `Record ${id} in your assistant`}</b>
             {text?.what && <span class="muted">{text.what}</span>}
-            <Cmd text={cmd} />
+            <div class="row">
+              <RunButton text={cmd} assistant={assistant} labeled />
+            </div>
+            <Cmd text={cmd} run={false} />
             <span class="muted">
               {engine.length ? `The hub checks that the step is yours, then hands it to ${engine.join(" and ")}. ` : ""}The result shows here after the next sync.
             </span>

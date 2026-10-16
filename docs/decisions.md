@@ -2,6 +2,12 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-16: The console knows when the assistant waits, continues an ended session, and runs a task's step
+
+- **Decision:** A console session's assistant gets the server's address and a secret of its own (`HUB_CONSOLE_URL`, `HUB_CONSOLE_TOKEN`); the hub's hooks send "working" on a prompt and "waiting" on stop and on Claude Code's Notification, and from then on the output's quiet no longer counts. The signal route takes the session's secret instead of the browser's cookie. An ended session offers Continue the conversation: `claude --continue`, `codex resume --last`, `cursor-agent --continue`, in a new tab. A task's first step has a Run in … button, and its command no second ▸. `hub serve --plugin-dir` loads plugin folders for Claude Code in the console.
+- **Why:** The three proposals that followed the console: quiet output was a guess, an ended conversation could not be picked up, and the task page asked to copy what it could run.
+- **By:** Owner.
+
 ## 2026-10-16: The console runs the person's assistant from the site
 
 - **Decision:** A ▸ before each of the hub's commands starts the person's own assistant with that command, interactively, in the product-specs checkout: in a pseudo-terminal from Python's standard `pty` module on macOS and Linux, shown with xterm.js (loaded only when a console opens) in a window over any page, with a tab per session, minimize to an icon in the top bar, full size and close; in the system's terminal on Windows and where there is no `python3`. Sessions live while the local server does. A quiet session waits for the person; it and an ended one light the icon, with a browser notification while the site is in the background. Only the hub's own commands for an assistant the project turned on start it. `CLAUDE.md`'s "LLM from the site" now includes the console; headless stays the admin's switch.

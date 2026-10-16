@@ -588,3 +588,6 @@ svg.look-status .node.recheck rect.b{fill:color-mix(in srgb,var(--warn) 12%,var(
 .cw-empty{padding:18px;color:#94a2b1}
 .cw-empty code{color:#e4eaf0}
 @media (max-width:760px){.consolewin{right:8px;left:8px;bottom:8px;width:auto;height:min(70vh,520px)}}
+.cw-ended{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid #2b3644;background:#171e27;font-size:.86rem}
+.cw-ended .cw-muted{color:#94a2b1;font-size:.8rem}
+.runlabel{display:inline-flex;align-items:center;gap:7px}
