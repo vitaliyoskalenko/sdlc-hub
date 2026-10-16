@@ -329,7 +329,6 @@ function Root() {
                 {n !== null && <span class="cnt">{n}</span>}
               </a>
             ))}
-            <div class="grp">Project</div>
             <a class="nb" data-page="people" href={href("/people")} aria-current={r.page === "people" || r.page === "script" ? "page" : undefined} onClick={(e) => (e.preventDefault(), go("/people"))}>
               <span>Team</span>
             </a>
