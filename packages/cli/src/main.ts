@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { gitIdentity, openProject, personOf, refSource, topLevel } from "@sdlc-hub/git";
-import { startServer, type RunningServer, type ServerOptions } from "@sdlc-hub/server";
+import { startServer, type ReadinessHandler, type RunningServer, type ServerOptions } from "@sdlc-hub/server";
 import { GitHub, GitLab } from "@sdlc-hub/host";
 import { isSaveBranch, setupScript } from "@sdlc-hub/core";
 import { baseTime, formatFindings, guardRepo, mergeRequestPeople, pullRequestPeople, recordRefusal } from "./guard.ts";
@@ -31,7 +31,8 @@ import { claudeHeadless } from "./headless.ts";
 import { seedDemoUsage } from "./demo-usage.ts";
 import { keyStore } from "@sdlc-hub/usage";
 import { doctor, personSetup, print, remoteUrl } from "./person.ts";
-import { applyFix, readiness, readinessLines } from "./readiness.ts";
+import { applyFix, readiness, readinessLines, type Readiness } from "./readiness.ts";
+import { clonesOf, teamRun } from "./team-run.ts";
 import { report, reportTests } from "./report.ts";
 import { createHubMcp, sessionContext, type ToolContext } from "@sdlc-hub/plugin";
 import { createSaver, flushEvents, queueEvent } from "@sdlc-hub/save";
@@ -180,10 +181,20 @@ async function serve(f: Record<string, string>) {
   };
   // The console starts the person's own assistant with the command they clicked, in this checkout.
   // --plugin-dir: Claude Code in the console loads these plugin folders, for a machine without the hub's plugin installed.
-  const console_ = consoleHandler({ root, assistants: () => first.project!.config.assistants, ...(f["plugin-dir"] ? { claudePluginDirs: f["plugin-dir"].split(",").map((d) => resolve(d)) } : {}) });
-  const server = await listen(() => openProject(root), user, Number(f["port"] ?? 4173), false, { ...(actions ? { actions } : {}), usageKey, console: console_ });
+  // A stage of a team repository runs in the person's clone of it, when the hub hands it to them.
+  const console_ = consoleHandler({
+    root,
+    assistants: () => first.project!.config.assistants,
+    engineRun: teamRun({ root, open: () => openProject(root), user, record: eventRecorder(root) }),
+    clones: clonesOf(() => openProject(root)),
+    ...(f["plugin-dir"] ? { claudePluginDirs: f["plugin-dir"].split(",").map((d) => resolve(d)) } : {}),
+  });
+  // Readiness of the person's assistant, for the console's buttons and Your guide.
+  const ready = readinessHandler(root);
+  const server = await listen(() => openProject(root), user, Number(f["port"] ?? 4173), false, { ...(actions ? { actions } : {}), usageKey, console: console_, readiness: ready });
   watchFiles([root], server);
   console.log(`SDLC Hub · ${first.project.config.project.name} · ${user}\nServing http://127.0.0.1:${server.port} (this machine only)\nCtrl+C stops the server.`);
+  stopWithSessions(console_, () => process.exit(0));
   // --open /guide: the setup script ends on Your guide.
   if (f["open"]) openBrowser(`http://127.0.0.1:${server.port}${f["open"] === "true" ? "/" : f["open"].startsWith("/") ? f["open"] : `/${f["open"]}`}`);
 }
@@ -233,8 +244,8 @@ async function demo(f: Record<string, string>) {
   // The demo project has a month of made-up usage, encrypted with a key made now, for the Costs screen.
   const usageKey = name === "demo" ? await seedDemoUsage(root, remote, fixture.now) : undefined;
   // In the demo the console runs the assistant in the demo's folder: a place to try it, nothing more.
-  const console_ = consoleHandler({ root, assistants: () => opened.project?.config.assistants ?? ["claude"] });
-  server = await listen(() => openProject(root, { now: clock().toISOString() }), user, Number(f["port"] ?? 4173), true, { actions, ...(usageKey ? { usageKey: () => usageKey } : {}), console: console_ });
+  const console_ = consoleHandler({ root, assistants: () => opened.project?.config.assistants ?? ["claude"], engineRun: teamRun({ root, open: () => openProject(root, { now: clock().toISOString() }), user }), clones: clonesOf(() => openProject(root)) });
+  server = await listen(() => openProject(root, { now: clock().toISOString() }), user, Number(f["port"] ?? 4173), true, { actions, ...(usageKey ? { usageKey: () => usageKey } : {}), console: console_, readiness: readinessHandler(root, () => clock().toISOString()) });
   watchFiles([dir], server);
   const people = opened.project?.roles.people.map((p) => `${p.user} (${p.roles.join(", ")})`).join(", ") ?? "";
   console.log(
@@ -311,6 +322,59 @@ async function guardCommand(f: Record<string, string>) {
 }
 
 /** The plugin's view of the product-specs checkout the assistant works in. */
+/** Records a stage event: queued on this machine, pushed to hub-state at once when the host answers, else at hub sync. */
+function eventRecorder(root: string) {
+  return (slug: string, e: Parameters<NonNullable<ToolContext["record"]>>[1]) => {
+    queueEvent(root, { slug, ...e });
+    try {
+      const id = gitIdentity(root);
+      flushEvents(root, { url: remoteUrl(root), author: { name: id.name || "hub", email: id.email || "hub@localhost" } });
+    } catch {
+      /* queued */
+    }
+  };
+}
+
+/**
+ * Ctrl+C with a console session still open: the sessions end with the server, so the first press says so and a
+ * second within five seconds stops it.
+ */
+function stopWithSessions(c: ReturnType<typeof consoleHandler>, stop: () => void) {
+  let armed = 0;
+  process.on("SIGINT", () => {
+    const live = c.list().filter((s) => s.status === "running" || s.status === "waiting");
+    if (!live.length || Date.now() - armed < 5000) return stop();
+    armed = Date.now();
+    console.log(`\n${live.length} console session${live.length === 1 ? " is" : "s are"} still open (${live.map((s) => s.command).join(", ")}). They end with the server: press Ctrl+C again within 5 seconds to stop.`);
+  });
+}
+
+/** The readiness of this person's assistant, for the site: cached for a minute, as the checks take a few seconds. */
+function readinessHandler(root: string, now?: () => string): ReadinessHandler {
+  let cache: { at: number; key: string; value: Promise<Readiness> } | undefined;
+  const opts = (user: string, assistant?: string) => {
+    const open = openProject(root, now ? { now: now() } : {});
+    const person = open.project?.roles.people.find((p) => p.user === user);
+    if (!person) return undefined;
+    return { root, open, person, ...(assistant === "claude" || assistant === "codex" || assistant === "cursor" ? { assistant: assistant as "claude" | "codex" | "cursor" } : {}) };
+  };
+  return {
+    async get(user, assistant, fresh) {
+      const o = opts(user, assistant);
+      if (!o) return { error: `${user} is not in roles.yaml` };
+      const key = `${user} ${o.assistant ?? ""}`;
+      if (!cache || fresh || cache.key !== key || Date.now() - cache.at > 60_000) cache = { at: Date.now(), key, value: readiness(o) };
+      return cache.value;
+    },
+    async fix(user, id, assistant) {
+      const o = opts(user, assistant);
+      if (!o) return { ok: false, text: `${user} is not in roles.yaml` };
+      cache = undefined;
+      return applyFix(o, id);
+    },
+  };
+}
+
 function pluginContext(f: Record<string, string>): ToolContext {
   // The assistant starts the hub in the project, or passes the project folder in CLAUDE_PROJECT_DIR.
   const root = topLevel(process.env["CLAUDE_PROJECT_DIR"] ?? process.cwd());
@@ -320,16 +384,7 @@ function pluginContext(f: Record<string, string>): ToolContext {
     open: () => openProject(root),
     user: () => personOf(root, openProject(root).project?.roles),
     assistant,
-    record: (slug, e) => {
-      queueEvent(root, { slug, ...e });
-      // Pushed at once when the host answers; otherwise hub sync sends it later.
-      try {
-        const id = gitIdentity(root);
-        flushEvents(root, { url: remoteUrl(root), author: { name: id.name || "hub", email: id.email || "hub@localhost" } });
-      } catch {
-        /* queued */
-      }
-    },
+    record: eventRecorder(root),
     saver: () => createSaver({ root, identity: gitIdentity(root), ...(() => {
       const config = openProject(root).project?.config;
       return config ? hostSaves(config) : {};
@@ -349,11 +404,12 @@ async function mcp(f: Record<string, string>) {
  * Claude Code and Codex take plain text at session start, Cursor JSON; Codex's Stop must print nothing.
  */
 /** Tells the local server that a console session works or waits; nothing when the session did not start there. */
-async function consoleSignal(state: "working" | "waiting") {
+async function consoleSignal(state: "working" | "waiting", conversation?: string) {
   const id = process.env["HUB_CONSOLE"], token = process.env["HUB_CONSOLE_TOKEN"], url = process.env["HUB_CONSOLE_URL"];
   if (!id || !token || !url?.startsWith("http://127.0.0.1:")) return;
   try {
-    await fetch(`${url}/api/console/${id}/signal`, { method: "POST", headers: { "content-type": "application/json", "x-hub-console-token": token }, body: JSON.stringify({ state }), signal: AbortSignal.timeout(1500) });
+    // With the assistant's id of the conversation, so Continue on the site picks this one.
+    await fetch(`${url}/api/console/${id}/signal`, { method: "POST", headers: { "content-type": "application/json", "x-hub-console-token": token }, body: JSON.stringify({ state, ...(conversation ? { conversation } : {}) }), signal: AbortSignal.timeout(1500) });
   } catch {
     /* the server went away; the console guesses from the output instead */
   }
@@ -361,8 +417,6 @@ async function consoleSignal(state: "working" | "waiting") {
 
 async function hook(f: Record<string, string>, event: string | undefined) {
   const assistant = f["assistant"] === "codex" || f["assistant"] === "cursor" ? f["assistant"] : "claude";
-  // Started from the site's console: say exactly when the assistant waits for the person and when it works again.
-  if (event === "prompt" || event === "stop" || event === "notify") await consoleSignal(event === "prompt" ? "working" : "waiting");
   if (event === "session-start") {
     let text: string;
     try {
@@ -373,8 +427,18 @@ async function hook(f: Record<string, string>, event: string | undefined) {
     console.log(assistant === "cursor" ? JSON.stringify({ additional_context: text }) : text);
     return;
   }
+  let payload: Record<string, unknown> = {};
   try {
-    const payload = JSON.parse(await stdinText()) as Record<string, unknown>;
+    payload = JSON.parse(await stdinText()) as Record<string, unknown>;
+  } catch {
+    /* no payload: the hook still signals the console */
+  }
+  // Started from the site's console: say exactly when the assistant waits for the person and when it works again.
+  if (event === "prompt" || event === "stop" || event === "notify") {
+    const conv = payload["session_id"] ?? payload["conversation_id"];
+    await consoleSignal(event === "prompt" ? "working" : "waiting", typeof conv === "string" ? conv : undefined);
+  }
+  try {
     const roots = payload["workspace_roots"];
     const where = process.env["CLAUDE_PROJECT_DIR"] ?? process.env["CURSOR_PROJECT_DIR"] ?? (Array.isArray(roots) && typeof roots[0] === "string" ? roots[0] : String(payload["cwd"] ?? process.cwd()));
     const root = topLevel(where);

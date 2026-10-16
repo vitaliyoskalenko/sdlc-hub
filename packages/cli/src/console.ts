@@ -2,25 +2,41 @@
 // they clicked, in the product-specs checkout, interactively, as if they had typed it. On macOS and Linux it runs in a
 // pseudo-terminal that Python's standard pty module opens, so the hub stays one file without native modules; the page
 // shows it with xterm.js. On Windows, and where there is no python3, it opens in the system's own terminal instead.
-// Only the hub's own commands start it, and a session lives as long as the server, whether a page shows it or not.
+// Only the hub's own commands start it, or an engine stage the hub hands this person in their clone of a team
+// repository (engineRun says which), and a session lives as long as the server, whether a page shows it or not.
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { ASSISTANT_INFO } from "@sdlc-hub/core";
 import type { ConsoleHandler, ConsoleSession } from "@sdlc-hub/server";
 
 export type Assistant = "claude" | "codex" | "cursor";
 
-/** The assistant's program and how it writes the hub's commands. */
-const ASSISTANT: Record<Assistant, { bin: string; name: string; prefix: string; resume: string[] }> = {
-  claude: { bin: "claude", name: "Claude Code", prefix: "/hub:", resume: ["--continue"] },
-  codex: { bin: "codex", name: "Codex", prefix: "$hub-", resume: ["resume", "--last"] },
-  cursor: { bin: "cursor-agent", name: "Cursor CLI", prefix: "/hub-", resume: ["--continue"] },
+/**
+ * The assistant's programs and how it writes the hub's commands; how it continues its last conversation in a folder,
+ * and one it names (the id its hooks send).
+ */
+const ASSISTANT: Record<Assistant, { bins: string[]; name: string; prefix: string; resume: string[]; resumeId: (id: string) => string[] }> = {
+  claude: { bins: ASSISTANT_INFO.claude.bins, name: "Claude Code", prefix: "/hub:", resume: ["--continue"], resumeId: (id) => ["--resume", id] },
+  codex: { bins: ASSISTANT_INFO.codex.bins, name: "Codex", prefix: "$hub-", resume: ["resume", "--last"], resumeId: (id) => ["resume", id] },
+  cursor: { bins: ASSISTANT_INFO.cursor.bins, name: "Cursor CLI", prefix: "/hub-", resume: ["--continue"], resumeId: (id) => ["--resume", id] },
 };
 
 /** The hub's commands, with their arguments: a slug, a step id, nothing typed in by hand (no "<reason>"). */
-const VERBS = new Set(["start", "status", "next", "run", "new", "validate", "signoff", "return", "bug", "verify", "test", "decide", "release", "sync", "doctor"]);
+const VERBS = new Set(["start", "status", "next", "run", "new", "validate", "signoff", "return", "bug", "verify", "test", "decide", "release", "sync", "doctor", "connect", "adopt"]);
+
+/** The feature a hub command is about, for the way back to it once the session ends. */
+export function commandSlug(command: string): string | undefined {
+  const [verb, ...args] = command.replace(/^(\/hub:|\$hub-|\/hub-)/, "").split(" ");
+  if (!verb || !args.length) return undefined;
+  // run, signoff, return: the step, then the slug; the others name the slug first.
+  return ["run", "signoff", "return"].includes(verb) ? args[1] : ["next", "new", "validate", "bug", "verify", "test", "decide", "release", "status"].includes(verb) ? args[0] : undefined;
+}
+
+/** An engine stage the hub hands this person, in their clone of a team repository; or why not. */
+export type EngineRun = (assistant: Assistant, command: string) => { cwd: string; slug: string; where: string } | { error: string } | undefined;
 const ARGS = /^[a-z0-9][a-z0-9 -]*$/;
 
 /** Whether a command is one of the hub's for this assistant, and fit to run as it is. */
@@ -83,6 +99,9 @@ _,s=os.waitpid(pid,0)
 sys.exit(os.waitstatus_to_exitcode(s) if hasattr(os,"waitstatus_to_exitcode") else s>>8)
 `;
 
+/** The first of these programs on PATH. */
+const firstOnPath = (bins: string[], env: NodeJS.ProcessEnv) => bins.map((b) => onPath(b, env)).find(Boolean);
+
 /** A program on PATH, as the shell would find it. */
 function onPath(bin: string, env: NodeJS.ProcessEnv): string | undefined {
   const exts = process.platform === "win32" ? (env["PATHEXT"] ?? ".EXE;.CMD;.BAT").split(";") : [""];
@@ -107,6 +126,8 @@ interface Live {
   /** Its hooks said when it works and waits: the output's quiet no longer counts. */
   signalled?: boolean;
   proc?: ChildProcess;
+  /** Where the assistant runs: product-specs, or the clone of a team repository. */
+  cwd: string;
   out: string;
   listeners: Set<(chunk: string) => void>;
   quiet?: NodeJS.Timeout;
@@ -124,6 +145,10 @@ export interface ConsoleOptions {
   /** Plugin folders Claude Code loads with --plugin-dir, as `hub serve --plugin-dir` names them; for a checkout whose
    * Claude Code does not have the hub's plugin installed (the e2e cycle). */
   claudePluginDirs?: string[];
+  /** An engine stage in a team's clone: checked against the gate and the person's role, by the caller. */
+  engineRun?: EngineRun;
+  /** The team repositories with a clone beside product-specs. */
+  clones?: () => Record<string, boolean>;
 }
 
 export function consoleHandler(o: ConsoleOptions): ConsoleHandler {
@@ -139,23 +164,23 @@ export function consoleHandler(o: ConsoleOptions): ConsoleHandler {
     tell();
   };
 
-  const external = (l: Live, bin: string, command: string): string | undefined => {
+  const external = (l: Live, bin: string, command: string, cwd: string): string | undefined => {
     // The system's own terminal, in the checkout, with the assistant and the command.
     const quoted = `"${command}"`;
     try {
       if (platform === "win32") {
         const wt = onPath("wt", env);
         const child = wt
-          ? spawn(wt, ["-d", o.root, bin, command], { detached: true, stdio: "ignore", env })
-          : spawn("cmd.exe", ["/c", "start", "SDLC Hub", "/D", o.root, "cmd", "/k", bin, quoted], { detached: true, stdio: "ignore", env, windowsVerbatimArguments: true });
+          ? spawn(wt, ["-d", cwd, bin, command], { detached: true, stdio: "ignore", env })
+          : spawn("cmd.exe", ["/c", "start", "SDLC Hub", "/D", cwd, "cmd", "/k", bin, quoted], { detached: true, stdio: "ignore", env, windowsVerbatimArguments: true });
         child.unref();
       } else if (platform === "darwin") {
-        const script = `tell application "Terminal" to do script "cd ${JSON.stringify(o.root).slice(1, -1)} && ${bin} '${command}'"`;
+        const script = `tell application "Terminal" to do script "cd ${JSON.stringify(cwd).slice(1, -1)} && ${bin} '${command}'"`;
         spawn("osascript", ["-e", script, "-e", 'tell application "Terminal" to activate'], { detached: true, stdio: "ignore" }).unref();
       } else {
         const term = onPath("x-terminal-emulator", env) ?? onPath("gnome-terminal", env) ?? onPath("konsole", env);
         if (!term) return "No terminal program found (x-terminal-emulator, gnome-terminal or konsole), and no python3 for the console here.";
-        spawn(term, term.endsWith("gnome-terminal") ? ["--working-directory", o.root, "--", bin, command] : ["-e", bin, command], { cwd: o.root, detached: true, stdio: "ignore", env }).unref();
+        spawn(term, term.endsWith("gnome-terminal") ? ["--working-directory", cwd, "--", bin, command] : ["-e", bin, command], { cwd, detached: true, stdio: "ignore", env }).unref();
       }
     } catch (e) {
       return `The system terminal did not start: ${e instanceof Error ? e.message : e}`;
@@ -167,24 +192,49 @@ export function consoleHandler(o: ConsoleOptions): ConsoleHandler {
   return {
     mode: () => (python ? { kind: "pty" } : { kind: "external", where: platform === "win32" ? "Windows Terminal" : platform === "darwin" ? "Terminal" : "your terminal" }),
     list,
+    ...(o.clones ? { clones: o.clones } : {}),
     onChange(f) {
       changed.add(f);
       return () => changed.delete(f);
     },
-    start(assistantName, command, { size, resume, serverUrl }) {
+    start(assistantName, command, { size, resume, resumeOf, serverUrl }) {
       const assistant = assistantName as Assistant;
       if (!ASSISTANT[assistant]) return { error: `There is no assistant ${assistantName}` };
       if (!o.assistants().includes(assistant)) return { error: `${ASSISTANT[assistant].name} is not turned on for this project (assistants in .hub/config.yaml)` };
-      const cmd = consoleCommand(assistant, command);
-      if (!cmd) return { error: `The console runs the hub's own commands only, not "${command}"` };
       const a = ASSISTANT[assistant];
-      const bin = onPath(a.bin, env);
-      if (!bin) return { error: `${a.name} is not on this machine's PATH (${a.bin}): install it, or copy the command` };
+      // The session it continues: the same folder, and its conversation when the hooks named it.
+      const before = resume && resumeOf ? sessions.get(resumeOf) : undefined;
+      let cmd = consoleCommand(assistant, command);
+      let cwd = o.root;
+      let slug = cmd ? commandSlug(cmd) : undefined;
+      let where: string | undefined;
+      if (before) {
+        cmd = before.s.command;
+        cwd = before.cwd;
+        slug = before.s.slug;
+        where = before.s.where;
+      } else if (!cmd) {
+        const engine = o.engineRun?.(assistant, command);
+        if (engine && "error" in engine) return engine;
+        if (!engine) return { error: `The console runs the hub's own commands only, not "${command}"` };
+        cmd = command;
+        cwd = engine.cwd;
+        slug = engine.slug;
+        where = engine.where;
+      }
+      const bin = firstOnPath(a.bins, env);
+      if (!bin) return { error: `${a.name} is not on this machine's PATH (${a.bins.join(" or ")}): install it, or copy the command` };
       const id = randomBytes(6).toString("hex");
-      const l: Live = { s: { id, assistant, command: cmd, startedAt: new Date().toISOString(), status: "running", attention: false, ...(resume ? { resumed: true } : {}) }, token: randomBytes(24).toString("hex"), out: "", listeners: new Set() };
+      const l: Live = {
+        s: { id, assistant, command: cmd, startedAt: new Date().toISOString(), status: "running", attention: false, ...(resume ? { resumed: true } : {}), ...(slug ? { slug } : {}), ...(where ? { where } : {}), ...(before?.s.conversation ? { conversation: before.s.conversation } : {}) },
+        token: randomBytes(24).toString("hex"),
+        out: "",
+        listeners: new Set(),
+        cwd,
+      };
       sessions.set(id, l);
       if (!python) {
-        const why = external(l, a.bin, cmd);
+        const why = external(l, bin, cmd, cwd);
         if (why) {
           sessions.delete(id);
           return { error: why };
@@ -194,11 +244,11 @@ export function consoleHandler(o: ConsoleOptions): ConsoleHandler {
       }
       const cols = Math.max(20, Math.min(400, Math.round(size?.cols ?? 100)));
       const rows = Math.max(5, Math.min(200, Math.round(size?.rows ?? 30)));
-      // A new conversation on the command, or the last one continued.
-      const plugins = assistant === "claude" ? (o.claudePluginDirs ?? []).flatMap((d) => ["--plugin-dir", d]) : [];
-      const args = [...plugins, ...(resume ? a.resume : [cmd])];
+      // A new conversation on the command, or one continued: the session's own when its hooks named it.
+      const plugins = assistant === "claude" && cwd === o.root ? (o.claudePluginDirs ?? []).flatMap((d) => ["--plugin-dir", d]) : [];
+      const args = [...plugins, ...(resume ? (before?.s.conversation ? a.resumeId(before.s.conversation) : a.resume) : [cmd])];
       const proc = spawn(python, ["-c", PTY, String(cols), String(rows), bin, ...args], {
-        cwd: o.root,
+        cwd,
         // The assistant's hooks (hub hook prompt, stop, notify) tell this server when it works and when it waits.
         env: { ...env, TERM: "xterm-256color", COLORTERM: "truecolor", HUB_CONSOLE: id, HUB_CONSOLE_TOKEN: l.token, HUB_CONSOLE_URL: serverUrl },
         stdio: ["pipe", "pipe", "pipe", "pipe"],
@@ -246,9 +296,13 @@ export function consoleHandler(o: ConsoleOptions): ConsoleHandler {
       ctl.write(`r ${Math.max(20, Math.min(400, Math.round(cols)))} ${Math.max(5, Math.min(200, Math.round(rows)))}\n`);
       return true;
     },
-    signal(id, token, state) {
+    signal(id, token, state, conversation) {
       const l = sessions.get(id);
       if (!l || token.length !== l.token.length || !timingSafeEqual(Buffer.from(token), Buffer.from(l.token))) return false;
+      if (conversation && l.s.conversation !== conversation) {
+        l.s.conversation = conversation;
+        if (state !== "waiting" && state !== "working") tell();
+      }
       if (l.s.status === "exited") return true;
       l.signalled = true;
       clearTimeout(l.quiet);

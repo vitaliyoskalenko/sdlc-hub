@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { afterAll, describe, expect, it } from "vitest";
-import { consoleCommand, consoleHandler } from "../src/console.ts";
+import { commandSlug, consoleCommand, consoleHandler } from "../src/console.ts";
 import type { ConsoleSession } from "@sdlc-hub/server";
 
 const dirs: string[] = [];
@@ -47,6 +47,16 @@ describe("the console's commands", () => {
     expect(consoleCommand("claude", '/hub:return clarify x "<reason>"')).toBeUndefined();
     expect(consoleCommand("claude", "/hub:next x; rm -rf ~")).toBeUndefined();
     expect(consoleCommand("claude", "/sdd:clarify returns-portal")).toBeUndefined();
+    expect(consoleCommand("claude", "/hub:connect figma")).toBe("/hub:connect figma");
+    expect(consoleCommand("codex", "$hub-adopt figma")).toBe("$hub-adopt figma");
+  });
+
+  it("knows the feature a command is about, for the way back once it ends", () => {
+    expect(commandSlug("/hub:next returns-portal")).toBe("returns-portal");
+    expect(commandSlug("/hub:run tasks bulk-order-export")).toBe("bulk-order-export");
+    expect(commandSlug("$hub-signoff clarify returns-portal")).toBe("returns-portal");
+    expect(commandSlug("/hub:connect figma")).toBeUndefined();
+    expect(commandSlug("/hub:status")).toBeUndefined();
   });
 });
 
@@ -116,13 +126,52 @@ describe.skipIf(process.platform === "win32")("a console session", () => {
     c.close(again.session.id);
   });
 
+  it("continues the conversation its hooks named, not merely the last one in the folder", async () => {
+    const { root, env } = fakeAssistant();
+    const c = consoleHandler({ root, assistants: () => ["claude"], env, quietMs: 60_000 });
+    const r = c.start("claude", "/hub:next returns-portal", { serverUrl: "http://127.0.0.1:4173" });
+    if ("error" in r) throw new Error(r.error);
+    let out = "";
+    c.subscribe(r.session.id, (chunk) => (out += chunk));
+    await until(() => /hub: \S+ [0-9a-f]{48}/.test(out));
+    const token = /hub: \S+ ([0-9a-f]{48})/.exec(out)![1]!;
+    expect(c.signal(r.session.id, token, "waiting", "0f1e2d3c-conv")).toBe(true);
+    expect(c.list()[0]).toMatchObject({ conversation: "0f1e2d3c-conv", slug: "returns-portal" });
+    c.input(r.session.id, "bye\r");
+    await until(() => c.list()[0]!.status === "exited");
+    const again = c.start("claude", "/hub:anything", { resume: true, resumeOf: r.session.id, serverUrl: "http://127.0.0.1:4173" });
+    if ("error" in again) throw new Error(again.error);
+    expect(again.session).toMatchObject({ command: "/hub:next returns-portal", resumed: true, conversation: "0f1e2d3c-conv" });
+    let more = "";
+    c.subscribe(again.session.id, (chunk) => (more += chunk));
+    await until(() => more.includes("asked: --resume 0f1e2d3c-conv"));
+    c.close(again.session.id);
+  });
+
+  it("runs an engine stage only where engineRun says, in that folder", async () => {
+    const { root, env } = fakeAssistant();
+    const team = mkdtempSync(join(tmpdir(), "hub-console-team-"));
+    dirs.push(team);
+    const c = consoleHandler({
+      root,
+      assistants: () => ["claude"],
+      env,
+      engineRun: (_a, command) => (command === "/sdd:review order-notes" ? { cwd: team, slug: "order-notes", where: "Web's repository" } : command.startsWith("/sdd:") ? { error: "review of x is not yours to run now" } : undefined),
+    });
+    expect(c.start("claude", "/sdd:review x", { serverUrl: "http://127.0.0.1:1" })).toEqual({ error: "review of x is not yours to run now" });
+    const r = c.start("claude", "/sdd:review order-notes", { serverUrl: "http://127.0.0.1:1" });
+    if ("error" in r) throw new Error(r.error);
+    expect(r.session).toMatchObject({ slug: "order-notes", where: "Web's repository" });
+    c.close(r.session.id);
+  });
+
   it("refuses another command, an assistant the project has off, and one that is not installed", () => {
     const { root, env } = fakeAssistant();
     const c = consoleHandler({ root, assistants: () => ["claude"], env });
     expect(c.start("claude", "rm -rf /", { serverUrl: "http://127.0.0.1:1" })).toEqual({ error: `The console runs the hub's own commands only, not "rm -rf /"` });
     expect(c.start("codex", "$hub-next x", { serverUrl: "http://127.0.0.1:1" })).toEqual({ error: "Codex is not turned on for this project (assistants in .hub/config.yaml)" });
     const none = consoleHandler({ root, assistants: () => ["cursor"], env });
-    expect(none.start("cursor", "/hub-next x", { serverUrl: "http://127.0.0.1:1" })).toEqual({ error: "Cursor CLI is not on this machine's PATH (cursor-agent): install it, or copy the command" });
+    expect(none.start("cursor", "/hub-next x", { serverUrl: "http://127.0.0.1:1" })).toEqual({ error: "Cursor CLI is not on this machine's PATH (cursor-agent or agent): install it, or copy the command" });
   });
 
   it("without python3, says where it opens instead, and why it cannot when there is no terminal either", () => {

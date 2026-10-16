@@ -44,6 +44,12 @@ export interface ConsoleSession {
   attention: boolean;
   /** It continues the assistant's last conversation instead of starting on the command. */
   resumed?: boolean;
+  /** The feature the command is about, for the way back to it when the session ends. */
+  slug?: string;
+  /** A stage run in a team's clone: which repository, in words. */
+  where?: string;
+  /** The assistant's own id of the conversation, from its hooks, so continuing picks this one. */
+  conversation?: string;
 }
 
 /** The console: the site starts the person's assistant interactively and shows it (see packages/cli/src/console.ts). */
@@ -51,10 +57,15 @@ export interface ConsoleHandler {
   mode(): { kind: "pty" } | { kind: "external"; where: string };
   list(): ConsoleSession[];
   onChange(f: (all: ConsoleSession[]) => void): () => void;
-  /** With resume, the assistant continues its last conversation in the checkout instead of starting on the command. */
-  start(assistant: string, command: string, opts: { size?: { cols: number; rows: number }; resume?: boolean; serverUrl: string }): { session: ConsoleSession } | { error: string };
+  /**
+   * With resume, the assistant continues a conversation instead of starting on the command: the one of the session
+   * resumeOf names, when its hooks said which, or else its last one in that folder.
+   */
+  start(assistant: string, command: string, opts: { size?: { cols: number; rows: number }; resume?: boolean; resumeOf?: string; serverUrl: string }): { session: ConsoleSession } | { error: string };
   /** The assistant's own hooks say it works or waits, with the session's secret; true when it was that session's. */
-  signal(id: string, token: string, state: string): boolean;
+  signal(id: string, token: string, state: string, conversation?: string): boolean;
+  /** The team repositories with a clone beside product-specs, where the console can run their stages. */
+  clones?(): Record<string, boolean>;
   input(id: string, text: string): boolean;
   resize(id: string, cols: number, rows: number): boolean;
   seen(id: string): boolean;
@@ -62,6 +73,15 @@ export interface ConsoleHandler {
   /** The output so far, then each new chunk; undefined when there is no such session. */
   subscribe(id: string, f: (chunk: string) => void): (() => void) | undefined;
   stopAll(): void;
+}
+
+/**
+ * Whether the person's assistant is ready for the hub: its CLI and sign-in, the hub's plugin, the engine and the MCP
+ * servers of their roles (see packages/cli/src/readiness.ts). fix runs the hub's own fix of one check.
+ */
+export interface ReadinessHandler {
+  get(user: string, assistant: string | undefined, fresh: boolean): Promise<unknown>;
+  fix(user: string, id: string, assistant: string | undefined): Promise<{ ok: boolean; text: string }>;
 }
 
 /** The first-install site's API. */
@@ -80,6 +100,8 @@ export interface ServerOptions {
   actions?: ActionHandler;
   /** The console. Without it the site only offers commands to copy. */
   console?: ConsoleHandler;
+  /** The person's assistant and its tools. Without it Your guide lists them without their state. */
+  readiness?: ReadinessHandler;
   /** The roles.yaml user this site is for. */
   user: string;
   /** Demo mode: the page may view as any person with ?as=<user>. */
@@ -163,7 +185,8 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
       const secret = String(req.headers["x-hub-console-token"] ?? "");
       return readJson(req, res, (body) => {
         const state = (body as Record<string, unknown> | null)?.["state"];
-        const ok = typeof state === "string" && opts.console!.signal(sig[1]!, secret, state);
+        const conv = (body as Record<string, unknown> | null)?.["conversation"];
+        const ok = typeof state === "string" && opts.console!.signal(sig[1]!, secret, state, typeof conv === "string" && /^[\w.:-]{1,128}$/.test(conv) ? conv : undefined);
         send(res, ok ? 200 : 403, ok ? { ok } : { error: "Not this session's secret" });
       });
     }
@@ -171,6 +194,18 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
       if (!hasSession(req)) return send(res, 401, { error: "Open the site first: the session cookie is missing" });
       if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return send(res, 415, { error: "Send JSON" });
       return readJson(req, res, (body) => consoleCall(url.pathname.slice("/api/console/".length).split("/"), body as Record<string, unknown>, res));
+    }
+    if (opts.readiness && !opts.setup && url.pathname === "/api/readiness/fix" && req.method === "POST") {
+      if (!hasSession(req)) return send(res, 401, { error: "Open the site first: the session cookie is missing" });
+      if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return send(res, 415, { error: "Send JSON" });
+      return readJson(req, res, (body) => {
+        const b = (body ?? {}) as Record<string, unknown>;
+        if (typeof b["id"] !== "string") return send(res, 400, { error: "Name the check to fix" });
+        opts.readiness!.fix(actor(url), b["id"], typeof b["assistant"] === "string" ? b["assistant"] : undefined).then(
+          (r) => send(res, r.ok ? 200 : 409, r),
+          (e) => send(res, 500, { error: String(e instanceof Error ? e.message : e) }),
+        );
+      });
     }
     if (opts.actions && !opts.setup && url.pathname.startsWith("/api/actions/") && req.method === "POST") {
       if (!hasSession(req)) return send(res, 401, { error: "Open the site first: the session cookie is missing" });
@@ -244,9 +279,18 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
 
     if (parts[0] === "console") {
       if (!opts.console) return send(res, 200, { mode: null, sessions: [] });
-      if (parts.length === 1) return send(res, 200, { mode: opts.console.mode(), sessions: opts.console.list() });
+      if (parts.length === 1) return send(res, 200, { mode: opts.console.mode(), sessions: opts.console.list(), clones: opts.console.clones?.() ?? {} });
       if (parts.length === 3 && parts[2] === "stream") return consoleStream(parts[1]!, res);
       return send(res, 404, { error: "No such console call" });
+    }
+
+    if (parts[0] === "readiness" && parts.length === 1) {
+      if (!opts.readiness) return send(res, 200, { readiness: null });
+      opts.readiness.get(actor(url), url.searchParams.get("assistant") ?? undefined, url.searchParams.get("fresh") === "1").then(
+        (r) => send(res, 200, { readiness: r }),
+        (e) => send(res, 500, { error: String(e instanceof Error ? e.message : e) }),
+      );
+      return;
     }
 
     if (parts[0] === "session" && parts.length === 1) {
@@ -409,7 +453,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (parts.length === 1 && parts[0] === "start") {
       if (typeof body["command"] !== "string" || typeof body["assistant"] !== "string") return send(res, 400, { error: "Give the command and the assistant" });
       const cols = num(body["cols"]), rows = num(body["rows"]);
-      const r = c.start(body["assistant"], body["command"], { ...(cols && rows ? { size: { cols, rows } } : {}), resume: body["resume"] === true, serverUrl: `http://${HOST}:${port}` });
+      const r = c.start(body["assistant"], body["command"], { ...(cols && rows ? { size: { cols, rows } } : {}), resume: body["resume"] === true, ...(typeof body["resumeOf"] === "string" ? { resumeOf: body["resumeOf"] } : {}), serverUrl: `http://${HOST}:${port}` });
       return "error" in r ? send(res, 400, r) : send(res, 200, r);
     }
     const [id, what] = parts as [string, string];
