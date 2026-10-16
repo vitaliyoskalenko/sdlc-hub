@@ -10,7 +10,8 @@ export default defineConfig({
   reporter: [["list"]],
   use: { baseURL: "http://127.0.0.1:4198", browserName: "chromium" },
   webServer: [
-    { command: "node packages/cli/dist/cli.mjs demo --port 4198", url: "http://127.0.0.1:4198/", reuseExistingServer: false, timeout: 60_000 },
+    // The console starts the stand-in assistant in e2e/bin, never a real one.
+    { command: "node packages/cli/dist/cli.mjs demo --port 4198", url: "http://127.0.0.1:4198/", reuseExistingServer: false, timeout: 60_000, env: { PATH: `${process.cwd()}/e2e/bin:${process.env["PATH"] ?? ""}` } },
     { command: "node packages/cli/dist/cli.mjs demo --port 4190", url: "http://127.0.0.1:4190/", reuseExistingServer: false, timeout: 60_000 },
     { command: "node packages/cli/dist/cli.mjs demo --fixture release-walk --port 4189", url: "http://127.0.0.1:4189/", reuseExistingServer: false, timeout: 60_000 },
     { command: "node packages/cli/dist/cli.mjs demo --fixture quick-route --port 4195", url: "http://127.0.0.1:4195/", reuseExistingServer: false, timeout: 60_000 },

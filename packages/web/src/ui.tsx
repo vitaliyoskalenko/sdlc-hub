@@ -6,6 +6,7 @@ import type { Assistant, Person, ProjectInfo, Save, Session, StepStatus, Summary
 import type { Seen } from "./attention.tsx";
 import type { Action } from "./home.tsx";
 import { roleOf, STATUS } from "./text.ts";
+import { RunButton } from "./console.tsx";
 import { hereQuery, toAddress } from "./where.ts";
 
 export interface AppState {
@@ -222,10 +223,11 @@ export function CopyButton({ text, label = "copy" }: { text: string; label?: str
 
 /** A command to copy, with the "i" button that opens its help. */
 export function Cmd({ text }: { text: string }) {
-  const { help } = useApp();
+  const { help, assistant } = useApp();
   const hasHelp = /^(\/hub:|\$hub-|\/hub-|node hub\/cli\.js )/.test(text);
   return (
     <div class="cmd">
+      <RunButton text={text} assistant={assistant} />
       <code>{text}</code>
       {hasHelp && (
         <button type="button" class="ibtn" data-info={text} aria-label="How to use this command" title="How to use this command" onClick={() => help(text)}>

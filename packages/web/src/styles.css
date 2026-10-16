@@ -554,3 +554,37 @@ svg.look-status .node.recheck rect.b{fill:color-mix(in srgb,var(--warn) 12%,var(
 .todo-steps .savebox{margin:0}
 .choices{margin:8px 0 2px;padding-left:1.1em;display:flex;flex-direction:column;gap:3px;font-size:.88rem}
 .muted.small{font-size:.8rem}
+/* The console: a ▸ before each command it can run, an icon in the top bar, and a window over any page. */
+.cmd .runbtn{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;margin-right:2px;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--accent);cursor:pointer}
+.cmd .runbtn:hover{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.consolebtn{position:relative;color:var(--muted)}
+.consolebtn:hover,.consolebtn[aria-pressed="true"]{color:var(--ink)}
+.consolebtn .cbadge{position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--ink);color:var(--bg);font:700 .64rem/16px var(--f-body);text-align:center}
+.consolebtn.running .cbadge{background:var(--accent)}
+.consolebtn.attention{color:var(--warn);border-color:var(--warn)}
+.consolebtn.attention .cbadge{background:var(--warn)}
+@media (prefers-reduced-motion:no-preference){.consolebtn.attention{animation:cglow 1.6s ease-in-out infinite}}
+@keyframes cglow{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--warn) 55%,transparent)}50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--warn) 0%,transparent)}}
+.consolewin{position:fixed;z-index:60;right:16px;bottom:16px;width:min(960px,calc(100vw - 32px));height:min(520px,calc(100vh - 32px));display:flex;flex-direction:column;background:#11161c;color:#e4eaf0;border:1px solid #2b3644;border-radius:12px;box-shadow:0 18px 48px rgba(0,0,0,.35);overflow:hidden}
+.consolewin.full{inset:8px;width:auto;height:auto}
+.cw-bar{display:flex;align-items:center;gap:8px;padding:6px 6px 0 8px;background:#171e27;border-bottom:1px solid #2b3644}
+.cw-tabs{display:flex;gap:2px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:thin}
+.cw-tab{display:flex;align-items:center;border-radius:8px 8px 0 0;background:transparent;flex:none}
+.cw-tab.on{background:#11161c}
+.cw-tab button{background:none;border:0;color:#94a2b1;font:500 .8rem var(--f-mono);cursor:pointer;padding:7px 4px 7px 10px}
+.cw-tab.on button{color:#e4eaf0}
+.cw-tab .cw-x{padding:7px 9px 7px 4px;font-size:.72rem;opacity:.6}
+.cw-tab .cw-x:hover{opacity:1}
+.cw-name{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.cw-dot{width:8px;height:8px;border-radius:50%;background:#6c7a8a;display:inline-block}
+.cw-dot.running{background:#56c5ce}
+.cw-dot.attention,.cw-dot.waiting{background:#f0b95a}
+.cw-dot.exited{background:#6c7a8a}
+.cw-ctl{display:flex;gap:2px;padding-bottom:6px}
+.cw-btn{display:inline-grid;place-items:center;width:28px;height:26px;border:0;border-radius:6px;background:transparent;color:#94a2b1;cursor:pointer}
+.cw-btn:hover{background:#2b3644;color:#e4eaf0}
+.cw-term{flex:1;min-height:0;padding:6px 4px 4px 8px}
+.cw-term .xterm{height:100%}
+.cw-empty{padding:18px;color:#94a2b1}
+.cw-empty code{color:#e4eaf0}
+@media (max-width:760px){.consolewin{right:8px;left:8px;bottom:8px;width:auto;height:min(70vh,520px)}}

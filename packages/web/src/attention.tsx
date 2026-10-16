@@ -81,6 +81,17 @@ const notifyKey = (user: string) => `hub.notify.${user}`;
 const actionKey = (a: Action) => `${a.slug}|${a.step}|${a.kind}|${a.title}`;
 const canNotify = () => typeof Notification !== "undefined";
 
+/** A browser notification, when the person turned them on with the bell and the browser allows them. */
+export function notifyIfOn(user: string, title: string, body: string, onClick: () => void) {
+  if (!canNotify() || Notification.permission !== "granted" || read(notifyKey(user)) !== "on") return;
+  const n = new Notification(title, { body, tag: `${title}|${body}` });
+  n.onclick = () => {
+    focus();
+    onClick();
+    n.close();
+  };
+}
+
 /** A notification for each new action, while the site is in the background and the person turned them on. */
 export function useActionNotifications(acts: Action[] | null, user: string | undefined, open: (a: Action) => void) {
   const before = useRef<{ user: string; keys: Set<string> } | null>(null);

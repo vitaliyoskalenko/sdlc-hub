@@ -1,5 +1,6 @@
 // The hub command line. Phase 1a: `serve` on a product-specs checkout, and `demo` on a fixture repository.
 
+import { consoleHandler } from "./console.ts";
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, watch } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -171,7 +172,9 @@ async function serve(f: Record<string, string>) {
       return undefined;
     }
   };
-  const server = await listen(() => openProject(root), user, Number(f["port"] ?? 4173), false, { ...(actions ? { actions } : {}), usageKey });
+  // The console starts the person's own assistant with the command they clicked, in this checkout.
+  const console_ = consoleHandler({ root, assistants: () => first.project!.config.assistants });
+  const server = await listen(() => openProject(root), user, Number(f["port"] ?? 4173), false, { ...(actions ? { actions } : {}), usageKey, console: console_ });
   watchFiles([root], server);
   console.log(`SDLC Hub · ${first.project.config.project.name} · ${user}\nServing http://127.0.0.1:${server.port} (this machine only)\nCtrl+C stops the server.`);
   // --open /guide: the setup script ends on Your guide.
@@ -222,7 +225,9 @@ async function demo(f: Record<string, string>) {
   });
   // The demo project has a month of made-up usage, encrypted with a key made now, for the Costs screen.
   const usageKey = name === "demo" ? await seedDemoUsage(root, remote, fixture.now) : undefined;
-  server = await listen(() => openProject(root, { now: clock().toISOString() }), user, Number(f["port"] ?? 4173), true, { actions, ...(usageKey ? { usageKey: () => usageKey } : {}) });
+  // In the demo the console runs the assistant in the demo's folder: a place to try it, nothing more.
+  const console_ = consoleHandler({ root, assistants: () => opened.project?.config.assistants ?? ["claude"] });
+  server = await listen(() => openProject(root, { now: clock().toISOString() }), user, Number(f["port"] ?? 4173), true, { actions, ...(usageKey ? { usageKey: () => usageKey } : {}), console: console_ });
   watchFiles([dir], server);
   const people = opened.project?.roles.people.map((p) => `${p.user} (${p.roles.join(", ")})`).join(", ") ?? "";
   console.log(

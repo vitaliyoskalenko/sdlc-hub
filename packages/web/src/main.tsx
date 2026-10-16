@@ -2,6 +2,7 @@
 
 import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { ConsoleIcon, ConsoleProvider, ConsoleWindow } from "./console.tsx";
 import { NotifyToggle, useActionNotifications, useSeen } from "./attention.tsx";
 import { api, onChanges, type Assistant, type ProjectInfo, type Save, type Session, type Summary } from "./api.ts";
 import { Feature } from "./feature.tsx";
@@ -271,6 +272,7 @@ function Root() {
 
   return (
     <App.Provider value={state}>
+      <ConsoleProvider user={me.user}>
       <div class="app" inert={help !== null || task !== null}>
         <header class="top">
           <div class="brand">
@@ -313,6 +315,7 @@ function Root() {
                 </select>
               </label>
             )}
+            <ConsoleIcon />
             <NotifyToggle key={me.user} user={me.user} />
             <button type="button" class="btn sm guide" id="guidebtn" aria-current={r.page === "guide" ? "page" : undefined} onClick={() => go("/guide")}>
               <span class="q" aria-hidden="true">
@@ -375,6 +378,9 @@ function Root() {
         </div>
       )}
       {help !== null && <CommandHelp text={help} close={() => setHelp(null)} />}
+      {/* Over any page, and outside what a task page makes inert: the console stays usable. */}
+      <ConsoleWindow />
+      </ConsoleProvider>
     </App.Provider>
   );
 }

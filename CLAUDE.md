@@ -31,7 +31,7 @@ Write everything (code, comments, docs, UI text) in English. Talk to the owner i
 |---|---|
 | State | Shared through git, no server |
 | Git host | GitLab self-managed Free for this team; GitHub supported |
-| LLM from the site | Copy-prompt by default; headless only when the admin enables it; version 1 headless = validation only |
+| LLM from the site | Copy-prompt, or run the hub's command in the person's own assistant from the site's console (interactive, their permissions); headless only when the admin enables it; version 1 headless = validation only |
 | Tasks and bugs | Files in the repository; Jira optional (none or Jira) |
 | Stack | Node.js and TypeScript |
 | Autotests | CI is the gate; local runs are recorded and labelled local |

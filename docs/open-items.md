@@ -24,6 +24,12 @@ One feature (`order-notes`, size M, standard route, a backend and a web team) we
 - **GitHub: ship's evidence.** The GitHub report workflow sets no `CI_OPEN_MERGE_REQUESTS`, so a team snapshot on GitHub carries no pull request and ship has no evidence there. Not exercised in the cycle, which ran on GitLab.
 - **The person's confirmation in the chat.** Sign-offs, verdicts and release records went through the hub's MCP tools directly (what the assistant does once the person said yes): a one-turn headless run cannot answer the skill's question.
 
+## The console
+
+- **Windows is not exercised.** The ▸ opens Windows Terminal (`wt.exe -d <checkout> <assistant> "<command>"`), or `cmd /c start` without it; neither ran on a Windows machine yet.
+- **Real assistants in the console.** Claude Code 2.1 drew its interface in the console's pseudo-terminal on macOS (the folder trust question, at the window's width); the stage commands themselves, Codex and Cursor CLI (`cursor-agent`, the binary name assumed) were not run there yet. The Linux pseudo-terminal was checked in a `node:22` container.
+- **"Waits for you" is a guess.** A session counts as waiting when its output stays quiet for 4 seconds (or it rings the terminal bell): every assistant goes quiet when it asks or ends its turn. Claude Code's Notification and Stop hooks could say it exactly.
+
 ## Documents built on an older spec
 
 - **Teams installed before revision 72 have no `GIT_DEPTH` for hub-report.** GitLab's default shallow clone may not reach a feature's last change of `tasks.json`; the snapshot then carries no `tasks_changed_at` and the hub dates the tasks by the events. Setup run again proposes the new job to each team repository.

@@ -379,12 +379,44 @@ export const api = {
 };
 
 /** Calls `onChange` whenever the server says the files changed. Returns a function that stops listening. */
-export function onChanges(onChange: () => void, onLive: (live: boolean) => void): () => void {
+export function onChanges(onChange: () => void, onLive: (live: boolean) => void, onConsole?: (sessions: ConsoleSession[]) => void): () => void {
   if (SAMPLE) return () => undefined;
   const es = new EventSource("/api/events");
   es.addEventListener("changed", onChange);
   es.addEventListener("saves", onChange);
+  if (onConsole) es.addEventListener("console", (e) => onConsole(JSON.parse((e as MessageEvent<string>).data) as ConsoleSession[]));
   es.onopen = () => onLive(true);
   es.onerror = () => onLive(false);
   return () => es.close();
 }
+
+// --- the console: the person's assistant, started from the site
+
+export interface ConsoleSession {
+  id: string;
+  assistant: Assistant;
+  command: string;
+  startedAt: string;
+  status: "running" | "waiting" | "exited" | "external";
+  exitCode?: number | null;
+  attention: boolean;
+}
+
+/** pty: shown on the site; external: opened in the system's own terminal; null: no console here. */
+export type ConsoleMode = { kind: "pty" } | { kind: "external"; where: string } | null;
+
+const consolePost = async (path: string, body: unknown): Promise<{ ok: true; data: unknown } | { ok: false; error: string }> => {
+  const r = await fetch(`/api/console/${path}`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const data = (await r.json().catch(() => ({}))) as { error?: string };
+  return r.ok ? { ok: true, data } : { ok: false, error: data.error ?? `The server answered ${r.status}` };
+};
+
+export const consoleApi = {
+  state: () => (SAMPLE ? Promise.resolve({ mode: null as ConsoleMode, sessions: [] as ConsoleSession[] }) : get<{ mode: ConsoleMode; sessions: ConsoleSession[] }>("/api/console")),
+  start: (assistant: Assistant, command: string, cols: number, rows: number) => consolePost("start", { assistant, command, cols, rows }),
+  input: (id: string, text: string) => consolePost(`${id}/input`, { text }),
+  resize: (id: string, cols: number, rows: number) => consolePost(`${id}/resize`, { cols, rows }),
+  seen: (id: string) => consolePost(`${id}/seen`, {}),
+  close: (id: string) => consolePost(`${id}/close`, {}),
+  stream: (id: string) => new EventSource(`/api/console/${id}/stream`),
+};

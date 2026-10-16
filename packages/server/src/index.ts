@@ -31,6 +31,34 @@ export interface ActionHandler {
   handle(method: "GET" | "POST", path: string, user: string, body: unknown, ctx: ActionContext): Promise<{ status: number; body: unknown }>;
 }
 
+/** One console session: the person's assistant started from the site with a command. */
+export interface ConsoleSession {
+  id: string;
+  assistant: string;
+  command: string;
+  startedAt: string;
+  /** running: output comes; waiting: quiet, it waits for the person; exited; external: in the system's own terminal. */
+  status: "running" | "waiting" | "exited" | "external";
+  exitCode?: number | null;
+  /** It waits for the person or ended, and nobody looked since. */
+  attention: boolean;
+}
+
+/** The console: the site starts the person's assistant interactively and shows it (see packages/cli/src/console.ts). */
+export interface ConsoleHandler {
+  mode(): { kind: "pty" } | { kind: "external"; where: string };
+  list(): ConsoleSession[];
+  onChange(f: (all: ConsoleSession[]) => void): () => void;
+  start(assistant: string, command: string, size?: { cols: number; rows: number }): { session: ConsoleSession } | { error: string };
+  input(id: string, text: string): boolean;
+  resize(id: string, cols: number, rows: number): boolean;
+  seen(id: string): boolean;
+  close(id: string): boolean;
+  /** The output so far, then each new chunk; undefined when there is no such session. */
+  subscribe(id: string, f: (chunk: string) => void): (() => void) | undefined;
+  stopAll(): void;
+}
+
 /** The first-install site's API. */
 export interface SetupHandler {
   handle(method: string, path: string, body: unknown, emit: (event: string, data: unknown) => void): Promise<{ status: number; body: unknown }>;
@@ -45,6 +73,8 @@ export interface ServerOptions {
   usageKey?: () => string | undefined;
   /** Saves from the site. Without it the site is read only. */
   actions?: ActionHandler;
+  /** The console. Without it the site only offers commands to copy. */
+  console?: ConsoleHandler;
   /** The roles.yaml user this site is for. */
   user: string;
   /** Demo mode: the page may view as any person with ?as=<user>. */
@@ -122,6 +152,11 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
       if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return send(res, 415, { error: "Send JSON" });
       return readJson(req, res, (body) => setupCall("POST", url.pathname.slice("/api/setup".length), body, res));
     }
+    if (opts.console && !opts.setup && url.pathname.startsWith("/api/console/") && req.method === "POST") {
+      if (!hasSession(req)) return send(res, 401, { error: "Open the site first: the session cookie is missing" });
+      if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return send(res, 415, { error: "Send JSON" });
+      return readJson(req, res, (body) => consoleCall(url.pathname.slice("/api/console/".length).split("/"), body as Record<string, unknown>, res));
+    }
     if (opts.actions && !opts.setup && url.pathname.startsWith("/api/actions/") && req.method === "POST") {
       if (!hasSession(req)) return send(res, 401, { error: "Open the site first: the session cookie is missing" });
       if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return send(res, 415, { error: "Send JSON" });
@@ -191,6 +226,13 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
     const project = opened.project;
 
     if (parts[0] === "events" && parts.length === 1) return events(res);
+
+    if (parts[0] === "console") {
+      if (!opts.console) return send(res, 200, { mode: null, sessions: [] });
+      if (parts.length === 1) return send(res, 200, { mode: opts.console.mode(), sessions: opts.console.list() });
+      if (parts.length === 3 && parts[2] === "stream") return consoleStream(parts[1]!, res);
+      return send(res, 404, { error: "No such console call" });
+    }
 
     if (parts[0] === "session" && parts.length === 1) {
       const asked = opts.demo ? url.searchParams.get("as") : null;
@@ -345,6 +387,44 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
     );
   }
 
+  /** POST /api/console/start, and /<id>/input, /resize, /seen, /close. */
+  function consoleCall(parts: string[], body: Record<string, unknown>, res: ServerResponse) {
+    const c = opts.console!;
+    const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+    if (parts.length === 1 && parts[0] === "start") {
+      if (typeof body["command"] !== "string" || typeof body["assistant"] !== "string") return send(res, 400, { error: "Give the command and the assistant" });
+      const cols = num(body["cols"]), rows = num(body["rows"]);
+      const r = c.start(body["assistant"], body["command"], cols && rows ? { cols, rows } : undefined);
+      return "error" in r ? send(res, 400, r) : send(res, 200, r);
+    }
+    const [id, what] = parts as [string, string];
+    const ok =
+      what === "input" && typeof body["text"] === "string"
+        ? c.input(id, body["text"])
+        : what === "resize" && num(body["cols"]) && num(body["rows"])
+          ? c.resize(id, num(body["cols"])!, num(body["rows"])!)
+          : what === "seen"
+            ? (c.seen(id), true)
+            : what === "close"
+              ? c.close(id)
+              : undefined;
+    if (ok === undefined) return send(res, 400, { error: "No such console call" });
+    return send(res, ok ? 200 : 404, ok ? { ok } : { error: "There is no such console session, or it ended" });
+  }
+
+  /** A session's output: what it printed so far, then each chunk, as server-sent events. */
+  function consoleStream(id: string, res: ServerResponse) {
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive", ...SECURITY });
+    const stop = opts.console!.subscribe(id, (chunk) => res.write(`data: ${JSON.stringify(chunk)}\n\n`));
+    if (!stop) {
+      res.write("event: gone\ndata: null\n\n");
+      return res.end();
+    }
+    res.on("close", stop);
+  }
+  // Every page hears when a session starts, waits for the person, ends or closes, for the console's icon.
+  const stopConsole = opts.console?.onChange((all) => clients.forEach((c) => c.write(`event: console\ndata: ${JSON.stringify(all)}\n\n`)));
+
   const setupClients = new Set<ServerResponse>();
   function setupCall(method: string, path: string, body: unknown, res: ServerResponse) {
     const emit = (event: string, data: unknown) => setupClients.forEach((c) => c.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
@@ -392,6 +472,8 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         close: () =>
           new Promise<void>((done) => {
             clearInterval(heartbeat);
+            stopConsole?.();
+            opts.console?.stopAll();
             clients.forEach((c) => c.end());
             setupClients.forEach((c) => c.end());
             server.close(() => done());

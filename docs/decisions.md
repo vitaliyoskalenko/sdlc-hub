@@ -2,6 +2,12 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-16: The console runs the person's assistant from the site
+
+- **Decision:** A ▸ before each of the hub's commands starts the person's own assistant with that command, interactively, in the product-specs checkout: in a pseudo-terminal from Python's standard `pty` module on macOS and Linux, shown with xterm.js (loaded only when a console opens) in a window over any page, with a tab per session, minimize to an icon in the top bar, full size and close; in the system's terminal on Windows and where there is no `python3`. Sessions live while the local server does. A quiet session waits for the person; it and an ended one light the icon, with a browser notification while the site is in the background. Only the hub's own commands for an assistant the project turned on start it. `CLAUDE.md`'s "LLM from the site" now includes the console; headless stays the admin's switch.
+- **Why:** Copying a command into a terminal was the one step between the site and the work. `node-pty`, the usual way, is a native module per operating system, against the one-file hub; Windows has no built-in pseudo-terminal a script can use, so it opens its own terminal.
+- **By:** Owner (embedded, Windows in its terminal, for everyone, tabs, sessions live with the server); proposed (the details).
+
 ## 2026-10-16: The task page says what to do, in order
 
 - **Decision:** An action opened from Home shows, under its title, the ways to the step and the feature first; then the feature in one line (its current step only when the task is about another); then, for a step, **What to do**: 1. run it in the assistant (the command, what the stage does, the files it writes, the prompt folded), 2. approve it or send it back. The sign-off box everywhere says what each answer does, in the flow's words: Sign off approves the gate's condition and lets the next step start; Return sends it back to the step it returns to, with the reason. The step's full panel stays on the Flow screen.

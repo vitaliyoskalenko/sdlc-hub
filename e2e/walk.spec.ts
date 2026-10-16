@@ -501,3 +501,45 @@ test("the guide on rechecks opens from Help and from a recheck, with its diagram
   await page.click('#recheck-screens a[href*="/guides/changes"]');
   await expect(page.locator("#guide h1")).toHaveText("When something changes under your step");
 });
+
+test("a command runs in the console: the assistant gets it, takes input, minimizes to the top bar, lights up when it waits, and closes", async ({ page }) => {
+  page.on("dialog", (d) => void d.accept());
+  await page.goto("/features/returns-portal?as=olena.k");
+  await ready(page);
+  const term = page.locator("#console .xterm-rows");
+  // The stand-in assistant in e2e/bin says what it was asked, in a terminal of the window's size.
+  await page.locator('.runbtn[data-run="/hub:next returns-portal"]').first().click();
+  await expect(term).toContainText("asked: /hub:next returns-portal");
+  await expect(term).toContainText(/terminal \d+x\d+/);
+  await page.locator("#console .xterm-helper-textarea").focus();
+  await page.keyboard.type("hello");
+  await page.keyboard.press("Enter");
+  await expect(term).toContainText("you said: hello");
+  // Full size and back.
+  await page.click("#console-full");
+  await expect(page.locator("#console")).toHaveClass(/full/);
+  await page.click("#console-full");
+  // Minimized, it is an icon in the top bar that lights up once the assistant goes quiet and waits.
+  await page.click("#console-min");
+  await expect(page.locator("#console")).toHaveCount(0);
+  const icon = page.locator("header #consolebtn");
+  await expect(icon).toContainText("1");
+  await expect(icon).toHaveClass(/attention/, { timeout: 10_000 });
+  // Open again, on another page: what it printed is still there.
+  await page.goto("/?as=olena.k");
+  await ready(page);
+  await page.click("header #consolebtn");
+  await expect(term).toContainText("you said: hello");
+  await expect(icon).not.toHaveClass(/attention/);
+  // Closing the session stops the assistant; with none left, the icon goes.
+  await page.click("#console-close");
+  await expect(page.locator("header #consolebtn")).toHaveCount(0);
+});
+
+test("only the hub's own commands for the chosen assistant have the console button", async ({ page }) => {
+  await page.goto("/features/returns-portal?as=olena.k&asst=claude");
+  await ready(page);
+  await expect(page.locator('.runbtn[data-run="/hub:next returns-portal"]').first()).toBeVisible();
+  // A command with something to fill in (the reason) is for copying only.
+  await expect(page.locator('.runbtn[data-run*="<reason>"]')).toHaveCount(0);
+});

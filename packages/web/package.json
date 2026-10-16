@@ -14,6 +14,8 @@
     "vite": "^8.3.3"
   },
   "dependencies": {
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
     "markdown-it": "^14.3.2",
     "preact": "^11.0.0"
   }
