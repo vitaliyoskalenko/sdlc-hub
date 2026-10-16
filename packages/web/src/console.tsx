@@ -6,17 +6,23 @@
 import { createContext, type ComponentChildren } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import type { FitAddon } from "@xterm/addon-fit";
-import { consoleApi, onChanges, type Assistant, type ConsoleMode, type ConsoleSession } from "./api.ts";
+import { api, consoleApi, onChanges, type Assistant, type ConsoleMode, type ConsoleSession, type Readiness } from "./api.ts";
 import { notifyIfOn } from "./attention.tsx";
 import { ASSISTANTS } from "./text.ts";
-import { showToast } from "./ui.tsx";
+import { showToast, useApp } from "./ui.tsx";
 
 interface ConsoleState {
   mode: ConsoleMode;
   sessions: ConsoleSession[];
   visible: boolean;
   active: string | null;
-  start: (assistant: Assistant, command: string, resume?: boolean) => Promise<void>;
+  /** The person's assistant and its tools, read by the server; null until read, or where it cannot be. */
+  ready: Readiness | null;
+  /** Reads them again; fresh asks the assistant's CLI anew. */
+  refreshReady: (fresh?: boolean) => Promise<void>;
+  /** The team repositories with a clone beside product-specs. */
+  clones: Record<string, boolean>;
+  start: (assistant: Assistant, command: string, resume?: boolean, resumeOf?: string) => Promise<void>;
   show: (id?: string) => void;
   hide: () => void;
   setActive: (id: string) => void;
@@ -29,15 +35,46 @@ const name = (a: Assistant) => ASSISTANTS.find(([k]) => k === a)?.[1] ?? a;
 /** "next returns-portal" from "/hub:next returns-portal". */
 const short = (command: string) => command.replace(/^(\/hub:|\$hub-|\/hub-)/, "");
 
+const STAGE_VERBS = ["next", "run", "new"];
+
+/**
+ * Why the console cannot run a command with this assistant now, from its readiness: the CLI missing, the hub's
+ * commands missing, or the engine missing for a stage. Nothing when it can, or when the hub could not tell.
+ */
+export function whyNot(ready: Readiness | null, command: string, engine = false): string | undefined {
+  if (!ready) return undefined;
+  const check = (id: string) => ready.checks.find((c) => c.id === id);
+  if (check("assistant")?.ok === false) return `${ready.name} is not installed on this machine: Your guide says how to install it.`;
+  if (!engine && check("plugin")?.ok === false) return `${ready.name} does not have the hub's commands in this checkout: Your guide fixes it.`;
+  const verb = short(command).split(" ")[0] ?? "";
+  const e = check("engine");
+  if (e?.ok === false && (engine || STAGE_VERBS.includes(verb))) return `${e.label} is missing in ${ready.name}, so the stage cannot run: Your guide fixes it.`;
+  return undefined;
+}
+
 /** A command the console can run as it is: the hub's own, for this assistant, with nothing left to fill in. */
 export function runnable(assistant: Assistant, text: string): boolean {
   const prefix = assistant === "claude" ? "/hub:" : assistant === "codex" ? "$hub-" : "/hub-";
   return text.startsWith(prefix) && /^[a-z0-9 -]*$/.test(text.slice(prefix.length));
 }
 
-export function ConsoleProvider({ children, user }: { children: ComponentChildren; user: string }) {
+export function ConsoleProvider({ children, user, assistant, as }: { children: ComponentChildren; user: string; assistant: Assistant; as?: string | undefined }) {
   const [mode, setMode] = useState<ConsoleMode>(null);
   const [sessions, setSessions] = useState<ConsoleSession[]>([]);
+  const [ready, setReady] = useState<Readiness | null>(null);
+  const [clones, setClones] = useState<Record<string, boolean>>({});
+  const refreshReady = async (fresh = false) => {
+    try {
+      const r = (await api.readiness(as, assistant, fresh)).readiness;
+      setReady(r && "checks" in r ? r : null);
+    } catch {
+      setReady(null);
+    }
+  };
+  useEffect(() => {
+    setReady(null);
+    void refreshReady();
+  }, [user, assistant]);
   const [visible, setVisible] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const before = useRef<Map<string, ConsoleSession>>(new Map());
@@ -51,6 +88,7 @@ export function ConsoleProvider({ children, user }: { children: ComponentChildre
         if (!live) return;
         setMode(s.mode);
         setSessions(s.sessions);
+        setClones(s.clones ?? {});
         before.current = new Map(s.sessions.map((x) => [x.id, x]));
       },
       () => undefined,
@@ -85,8 +123,11 @@ export function ConsoleProvider({ children, user }: { children: ComponentChildre
     sessions,
     visible,
     active,
-    async start(assistant, command, resume = false) {
-      const r = await consoleApi.start(assistant, command, 100, 30, resume);
+    ready,
+    refreshReady,
+    clones,
+    async start(assistant, command, resume = false, resumeOf) {
+      const r = await consoleApi.start(assistant, command, 100, 30, resume, resumeOf);
       if (!r.ok) return showToast(r.error);
       const s = (r.data as { session: ConsoleSession }).session;
       setSessions((v) => (v.some((x) => x.id === s.id) ? v : [...v, s]));
@@ -105,12 +146,32 @@ export function ConsoleProvider({ children, user }: { children: ComponentChildre
   return <Ctx.Provider value={state}>{children}</Ctx.Provider>;
 }
 
-/** Before a command: run it in the console, with the assistant this person chose. */
-export function RunButton({ text, assistant, labeled }: { text: string; assistant: Assistant; labeled?: boolean }) {
+/**
+ * Before a command: run it in the console, with the assistant this person chose. With `team`, an engine command of a
+ * step in a team repository, run in the person's clone of it (the server checks the step is theirs now).
+ */
+export function RunButton({ text, assistant, labeled, team }: { text: string; assistant: Assistant; labeled?: boolean; team?: { id: string; name: string; repo: string } }) {
   const c = useConsole();
-  if (!c?.mode || !runnable(assistant, text)) return null;
+  if (!c?.mode || (!team && !runnable(assistant, text))) return null;
   const where = c.mode.kind === "pty" ? "here, in the console" : `in ${c.mode.where}`;
-  const label = `Run in ${name(assistant)} ${where}`;
+  const why = whyNot(c.ready, text, !!team) ?? (team && c.clones[team.id] === false ? `There is no clone of ${team.repo} beside product-specs: run your setup script again, or clone it there.` : undefined);
+  const label = why ?? (team ? `Run in ${name(assistant)} in your clone of ${team.repo}, ${where}` : `Run in ${name(assistant)} ${where}`);
+  if (why)
+    return labeled ? (
+      <span class="runwhy">
+        <button type="button" class="btn pri runlabel" data-run={text} disabled title={why}>
+          Run in {name(assistant)}
+        </button>
+        <span class="reason">{why}</span>
+      </span>
+    ) : (
+      <button type="button" class="runbtn" data-run={text} aria-label={why} title={why} disabled>
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 17l6-5-6-5" />
+          <path d="M12 19h8" />
+        </svg>
+      </button>
+    );
   // The task page's first step: a button with words, beside the command it runs.
   if (labeled)
     return (
@@ -169,6 +230,7 @@ const STATUS: Record<ConsoleSession["status"], string> = {
 /** The window: a tab per session, minimize, full size, and close; the active session in a terminal. */
 export function ConsoleWindow() {
   const c = useConsole();
+  const { go } = useApp();
   const [full, setFull] = useState(false);
   if (!c?.mode || !c.visible) return null;
   const s = c.sessions.find((x) => x.id === c.active) ?? c.sessions.at(-1);
@@ -185,6 +247,7 @@ export function ConsoleWindow() {
               <button type="button" class="cw-name" onClick={() => c.setActive(x.id)} title={`${name(x.assistant)} · ${x.command} · ${STATUS[x.status]}`}>
                 <i class={`cw-dot ${x.attention ? "attention" : x.status}`} aria-hidden="true" />
                 {short(x.command)}
+                {x.where ? ` · ${x.where}` : ""}
                 {x.resumed ? " · continued" : ""}
               </button>
               <button type="button" class="cw-x" aria-label={`Close ${x.command}`} title="Close this session" onClick={() => close(x)}>
@@ -238,10 +301,17 @@ export function ConsoleWindow() {
               <span>
                 {name(s.assistant)} ended{s.exitCode ? ` with code ${s.exitCode}` : ""}.
               </span>
-              <button type="button" class="btn sm pri" id="console-continue" onClick={() => void c.start(s.assistant, s.command, true)}>
+              <button type="button" class="btn sm pri" id="console-continue" onClick={() => void c.start(s.assistant, s.command, true, s.id)}>
                 Continue the conversation
               </button>
-              <span class="cw-muted">A new tab, with {name(s.assistant)}'s last conversation in this checkout.</span>
+              {s.slug && (
+                <button type="button" class="btn sm" id="console-feature" onClick={() => (go(`/features/${s.slug}`), c.hide())}>
+                  Open {s.slug}
+                </button>
+              )}
+              <span class="cw-muted">
+                A new tab, with {s.conversation ? "this conversation" : `${name(s.assistant)}'s last conversation`} {s.where ? `in ${s.where}` : "in this checkout"}.
+              </span>
             </div>
           )}
         </>

@@ -38,6 +38,7 @@ try {
   await record("/api/features");
   await record("/api/releases");
   await record("/api/people");
+  await record("/api/adopt");
   for (const u of people) {
     await record(`/api/session${q(u)}`);
     await record(`/api/checklist${q(u)}`);

@@ -596,3 +596,16 @@ svg.look-status .node.recheck rect.b{fill:color-mix(in srgb,var(--warn) 12%,var(
 .newfeature .row{align-items:flex-end}
 .nf-name{display:flex;flex-direction:column;gap:4px}
 .nf-name input{font:500 .95rem var(--f-mono);padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-width:16em}
+/* Your tools: a check per line, its fix or the command to copy under it. */
+.tools li{align-items:flex-start}
+.toolbody{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.toolbody .cmd{max-width:100%}
+.row.spread{justify-content:space-between;align-items:center}
+.runbtn:disabled{opacity:.45;cursor:not-allowed}
+.runwhy{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* Adopt: what a source already has, item by item. */
+.adopt-items td{vertical-align:top}
+.adopt-items .why{display:block;color:var(--muted);font-size:12px}
+#adopt-sources .gates li{flex-wrap:wrap;align-items:center}
+#adopt-sources .cmd{max-width:100%;min-width:0}
+.adopt-items{display:block;overflow-x:auto;max-width:100%}

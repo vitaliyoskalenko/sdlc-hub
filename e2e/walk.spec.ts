@@ -81,6 +81,8 @@ for (const vp of VIEWPORTS) {
 
       await page.click("#guidebtn");
       await expect(page.locator("h1")).toHaveText("Your guide");
+      // Your tools fills in once the server has read the assistant: count the help buttons after that.
+      await expect(page.locator('#your-tools [data-tool="assistant"]')).toBeVisible({ timeout: 20_000 });
       await check(`${person} guide`);
       await openHelp(`${person} guide`);
 
@@ -102,6 +104,11 @@ for (const vp of VIEWPORTS) {
       await page.click('[data-shell="powershell"]');
       await expect(page.locator("#sc-text")).toContainText('$HubUser      = "iryna.s"');
       await check(`${person} script powershell`);
+
+      // Adopt: which source each role reads, mid-project.
+      await page.click('.nb[data-page="adopt"]');
+      await expect(page.locator("h1")).toHaveText("Adopt what already exists");
+      await check(`${person} adopt`);
 
       await page.click('.nb[data-page="features"]');
       await expect(page.locator("h1")).toHaveText("Features");

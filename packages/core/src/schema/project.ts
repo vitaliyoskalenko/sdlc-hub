@@ -24,8 +24,8 @@ const team = z.strictObject({
  */
 const mcpServer = z
   .strictObject({
-    /** A remote server (streamable HTTP), https only. */
-    url: z.string().regex(/^https:\/\/\S+$/, "An MCP server's address starts with https://").optional(),
+    /** A remote server (streamable HTTP); http only for a self-managed host that has no https, such as a local GitLab. */
+    url: z.string().regex(/^https?:\/\/\S+$/, "An MCP server's address starts with https:// (or http:// on a host without https)").optional(),
     /** A local server the assistant starts, such as npx @playwright/mcp@latest. */
     command: z.string().min(1).optional(),
     args: z.array(z.string()).optional(),

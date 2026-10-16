@@ -21,7 +21,19 @@ interface Answers {
   engine: "sdd" | "plain" | "custom";
   headless: boolean;
   guard: { mode: "enforce" | "advisory"; checks: Record<GuardCheck, boolean> };
+  /** The MCP servers the assistants get; null until chosen: the ones that fit the other answers. */
+  mcp: string[] | null;
 }
+
+/** The MCP servers the hub knows, as packages/core/src/mcp.ts has them: who uses each, and when setup suggests it. */
+const MCP: { id: string; name: string; who: string; fits: (a: Answers) => boolean; suggested: (a: Answers) => boolean }[] = [
+  { id: "figma", name: "Figma", who: "Designers, engineers and QA read frames and the design system; the designer gets a page per feature", fits: () => true, suggested: (a) => !!a.links.figma.trim() },
+  { id: "atlassian", name: "Jira and Confluence", who: "The PO, the PM and QA read each feature's issue and pages", fits: () => true, suggested: (a) => a.tracker.type === "jira" || !!a.links.confluence.trim() },
+  { id: "gitlab", name: "GitLab", who: "Engineering, QA, the PM and Ops read merge requests and pipelines", fits: (a) => a.host === "gitlab", suggested: (a) => a.host === "gitlab" },
+  { id: "github", name: "GitHub", who: "Engineering, QA, the PM and Ops read pull requests and workflow runs", fits: (a) => a.host === "github", suggested: (a) => a.host === "github" },
+  { id: "playwright", name: "Playwright", who: "QA and engineers check the feature on staging in a browser", fits: () => true, suggested: () => true },
+];
+const mcpOf = (a: Answers) => a.mcp ?? MCP.filter((m) => m.fits(a) && m.suggested(a)).map((m) => m.id);
 type GuardCheck = "files" | "signoffs" | "pushers" | "members";
 const GUARD_CHECKS: [GuardCheck, string, string][] = [
   ["files", "Files by role", "Who may change which files, from roles.yaml. Off: anyone in roles.yaml may change any file."],
@@ -82,6 +94,7 @@ const DEFAULTS: Answers = {
   engine: "sdd",
   headless: false,
   guard: { mode: "enforce", checks: { files: true, signoffs: true, pushers: true, members: true } },
+  mcp: null,
 };
 
 const guardSummary = (g: Answers["guard"]) => {
@@ -530,6 +543,27 @@ function Setup() {
           </label>
         ))}
       </div>
+      <div class="sec" id="mcp">
+        <h3>Tools for the assistants (MCP servers)</h3>
+        <p class="muted">
+          Each person's setup adds the servers of their role to their assistant, and every stage is told which it can use and the feature's links. People sign in from their own assistant: only the address is stored. You can change them later in Settings.
+        </p>
+        {MCP.filter((m) => m.fits(a)).map((m) => {
+          const on = mcpOf(a).includes(m.id);
+          return (
+            <label class="check" key={m.id}>
+              <input type="checkbox" id={`f-mcp-${m.id}`} checked={on} onChange={(e) => set({ mcp: e.currentTarget.checked ? [...mcpOf(a), m.id] : mcpOf(a).filter((x) => x !== m.id) })} />
+              <div>
+                <b>
+                  {m.name}
+                  {m.suggested(a) ? " · suggested" : ""}
+                </b>
+                <span>{m.who}</span>
+              </div>
+            </label>
+          );
+        })}
+      </div>
       <div class="sec">
         <h3>Starting the assistant from the site</h3>
         <label class="check">
@@ -560,6 +594,7 @@ function Setup() {
             ["Engine", a.engine === "sdd" ? "genkovich/sdd" : a.engine === "plain" ? "Plain" : "Custom adapter", 3],
             ["Run from the site", a.headless ? "Allowed" : "Off", 3],
             ["hub-guard", guardSummary(a.guard), 3],
+            ["MCP servers", mcpOf(a).map((id) => MCP.find((m) => m.id === id)?.name ?? id).join(", ") || "None", 3],
             ["Admin", signed ? `${signed.user} (you)` : "", 0],
           ] as const
         ).map(([k, v, i]) => (

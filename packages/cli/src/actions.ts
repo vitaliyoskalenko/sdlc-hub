@@ -1,6 +1,6 @@
 // The site's actions: a sign-off or a return of a gate, through the same save the plugin uses.
 
-import { createSaver, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
+import { createSaver, saveDesignSystem, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
 import type { ActionHandler } from "@sdlc-hub/server";
 import type { BugInput } from "@sdlc-hub/core";
 import type { HeadlessRun } from "./headless.ts";
@@ -96,6 +96,8 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         "/details": () => saveFeatureDetails({ ...feature, edit: b["edit"] }),
         "/estimate": () => saveEstimate({ ...feature, tokensM: b["tokens_m"] }),
         "/validation": () => saveValidation({ ...feature, report: b["report"] }),
+        // The design system as /hub:adopt read it from Figma: the designer's first docs/design-system.md.
+        "/design-system": () => saveDesignSystem({ saver: s, project: ctx.project, local: ctx.specs, user, source: b["source"] }),
       };
       const act = actions[path];
       if (!act) return { status: 404, body: { error: "No such action" } };

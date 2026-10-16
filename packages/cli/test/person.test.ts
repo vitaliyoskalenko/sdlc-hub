@@ -42,7 +42,8 @@ describe("hub setup", () => {
     const file = git(remote, "diff", "--name-only", `main...${branch}`);
     expect(file).toMatch(/^\.hub\/keys\/iryna\.s\/[a-z0-9-]+\.pub$/);
     expect(git(remote, "show", `${branch}:${file}`)).toMatch(/^age1[a-z0-9]+$/);
-    expect(claude).toEqual([`plugin marketplace add ${root} --scope local`, "plugin install hub@product-specs --scope local", "plugin install sdd@sdd --scope local"]);
+    // The hub's plugin, the engine, then the MCP servers of QA's role: Claude Code has each, so none is added.
+    expect(claude).toEqual([`plugin marketplace add ${root} --scope local`, "plugin install hub@product-specs --scope local", "plugin install sdd@sdd --scope local", "mcp get figma", "mcp get atlassian", "mcp get gitlab", "mcp get playwright"]);
     const local = JSON.parse(readFileSync(join(root, ".claude/settings.local.json"), "utf8"));
     expect(local.permissions.deny).toContain("Edit(.hub/**)");
     const state = parsePersonState(git(remote, "show", "hub-state:people/iryna.s.json"), "p");
@@ -97,7 +98,7 @@ describe("hub setup adds the MCP servers of the person's roles", () => {
   it("adds those missing from Claude Code for this checkout, and leaves those it has", async () => {
     const { root, run: real } = clone();
     const config = join(root, ".hub/config.yaml");
-    writeFileSync(config, readFileSync(config, "utf8") + 'mcp:\n  figma: { url: "https://mcp.figma.com/mcp", roles: [qa] }\n  playwright: { command: npx, args: ["@playwright/mcp@latest"], roles: [qa] }\n  atlassian: { url: "https://mcp.atlassian.com/v1/mcp", roles: [po] }\n');
+    writeFileSync(config, readFileSync(config, "utf8").replace(/^links:.*\n/m, "").replace(/^mcp:\n(?:  .*\n)*/m, "") + 'mcp:\n  figma: { url: "https://mcp.figma.com/mcp", roles: [qa] }\n  playwright: { command: npx, args: ["@playwright/mcp@latest"], roles: [qa] }\n  atlassian: { url: "https://mcp.atlassian.com/v1/mcp", roles: [po] }\n');
     git(root, "commit", "-qam", "mcp");
     git(root, "push", "-q", "origin", "HEAD:main");
     const claude: string[] = [];
@@ -112,7 +113,7 @@ describe("hub setup adds the MCP servers of the person's roles", () => {
   it("writes Cursor's servers to ~/.cursor/mcp.json, keeping the person's own", async () => {
     const { root, run } = clone();
     const config = join(root, ".hub/config.yaml");
-    writeFileSync(config, readFileSync(config, "utf8").replace("assistants: [claude]", "assistants: [claude, cursor]") + 'mcp:\n  figma: { url: "https://mcp.figma.com/mcp", roles: [qa] }\n');
+    writeFileSync(config, readFileSync(config, "utf8").replace(/^links:.*\n/m, "").replace(/^mcp:\n(?:  .*\n)*/m, "") + 'mcp:\n  figma: { url: "https://mcp.figma.com/mcp", roles: [qa] }\n');
     git(root, "commit", "-qam", "mcp");
     const home = mkdtempSync(join(tmpdir(), "hub-home-"));
     temp.push(home);

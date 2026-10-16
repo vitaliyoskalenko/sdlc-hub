@@ -1,5 +1,16 @@
 #!/bin/sh
 # A stand-in for Claude Code in the e2e tests: says what it was asked and its terminal's size, then answers each line.
+# The hub's readiness checks get answers like Claude Code 2.1's: the hub's plugin and SDD here, Figma added and not
+# signed in to, other servers added once the hub adds them (a mark in the checkout's .git, gone with the demo).
+case "$*" in
+  "--version") echo "2.1.301 (Claude Code)"; exit 0 ;;
+  "auth status") echo '{ "loggedIn": true }'; exit 0 ;;
+  "plugin list --json") printf '[{ "id": "hub@product-specs", "scope": "user", "enabled": true }, { "id": "sdd@sdd", "scope": "user", "enabled": true }]\n'; exit 0 ;;
+  "mcp get figma") printf 'figma:\n  Status: ! Needs authentication\n'; exit 0 ;;
+  "mcp get "*) if [ -f ".git/hub-e2e-mcp-$3" ]; then printf '%s:\n  Status: ✔ Connected\n' "$3"; exit 0; fi; echo "No MCP server named \"$3\"."; exit 1 ;;
+  "mcp add "*) if [ "$5" = "--transport" ]; then n="$7"; else n="$5"; fi; touch ".git/hub-e2e-mcp-$n"; echo "Added $n"; exit 0 ;;
+  "plugin install "*) echo "Installed $3"; exit 0 ;;
+esac
 printf '\033[1;36m✻ Stand-in assistant\033[0m · asked: %s\n' "$1"
 [ -t 0 ] && echo "terminal $(tput cols)x$(tput lines)"
 printf '> '

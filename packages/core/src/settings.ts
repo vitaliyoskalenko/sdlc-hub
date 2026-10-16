@@ -66,7 +66,7 @@ export function settingsEdit(x: unknown): SettingsEdit | string {
       if (m["steps"] !== undefined && (!Array.isArray(m["steps"]) || !m["steps"].every((r) => typeof r === "string"))) return `The steps of ${id} are a list of step ids`;
       if (m["args"] !== undefined && (!Array.isArray(m["args"]) || !m["args"].every((r) => typeof r === "string"))) return `The args of ${id} are a list of words`;
       if ((typeof m["url"] === "string") === (typeof m["command"] === "string")) return `Give ${id} either an address or a command`;
-      if (typeof m["url"] === "string" && !/^https:\/\/\S+$/.test(m["url"])) return `The address of ${id} must start with https://`;
+      if (typeof m["url"] === "string" && !/^https?:\/\/\S+$/.test(m["url"])) return `The address of ${id} must start with https:// (or http:// on a host without https)`;
       if (m["purpose"] !== undefined && typeof m["purpose"] !== "string") return `What ${id} is for is a few words`;
     }
   }

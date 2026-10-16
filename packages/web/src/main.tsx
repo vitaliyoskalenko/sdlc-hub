@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ConsoleIcon, ConsoleProvider, ConsoleWindow } from "./console.tsx";
 import { NotifyToggle, useActionNotifications, useSeen } from "./attention.tsx";
 import { api, onChanges, type Assistant, type ProjectInfo, type Save, type Session, type Summary } from "./api.ts";
+import { Adopt } from "./adopt.tsx";
 import { Feature } from "./feature.tsx";
 import { Features } from "./features.tsx";
 import { Guide } from "./guide.tsx";
@@ -29,6 +30,7 @@ type Route =
   | { page: "settings" }
   | { page: "releases" }
   | { page: "help" }
+  | { page: "adopt" }
   | { page: "guide-doc"; name: string }
   | { page: "script"; user: string }
   | { page: "missing" };
@@ -41,6 +43,7 @@ function route(path: string): Route {
   if (path === "/settings") return { page: "settings" };
   if (path === "/releases") return { page: "releases" };
   if (path === "/help") return { page: "help" };
+  if (path === "/adopt") return { page: "adopt" };
   const gd = /^\/guides\/([a-z]+)\/?$/.exec(path);
   if (gd) return { page: "guide-doc", name: gd[1]! };
   const sc = /^\/people\/([A-Za-z0-9][A-Za-z0-9._-]*)\/script\/?$/.exec(path);
@@ -59,7 +62,7 @@ export function pageKey(url: string): string {
 /** g then a letter: the page it opens. */
 export const SHORTCUT_PAGES: Record<string, string> = { h: "/", f: "/features", r: "/releases", t: "/people", s: "/settings", g: "/guide" };
 
-const TITLE: Record<Route["page"], string> = { home: "Home", features: "Features", feature: "Feature", guide: "Your guide", people: "Team", settings: "Settings", releases: "Releases", help: "Help", "guide-doc": "Help", script: "Setup script", missing: "Not found" };
+const TITLE: Record<Route["page"], string> = { home: "Home", features: "Features", feature: "Feature", guide: "Your guide", people: "Team", settings: "Settings", releases: "Releases", help: "Help", adopt: "Adopt", "guide-doc": "Help", script: "Setup script", missing: "Not found" };
 
 function Root() {
   const [loc, setLoc] = useState(here());
@@ -272,7 +275,7 @@ function Root() {
 
   return (
     <App.Provider value={state}>
-      <ConsoleProvider user={me.user}>
+      <ConsoleProvider user={me.user} assistant={assistant} as={session.demo ? me.user : undefined}>
       <div class="app" inert={help !== null || task !== null}>
         <header class="top">
           <div class="brand">
@@ -336,6 +339,9 @@ function Root() {
             <a class="nb" data-page="people" href={href("/people")} aria-current={r.page === "people" || r.page === "script" ? "page" : undefined} onClick={(e) => (e.preventDefault(), go("/people"))}>
               <span>Team</span>
             </a>
+            <a class="nb" data-page="adopt" href={href("/adopt")} aria-current={r.page === "adopt" ? "page" : undefined} onClick={(e) => (e.preventDefault(), go("/adopt"))}>
+              <span>Adopt</span>
+            </a>
             <a class="nb" data-page="settings" href={href("/settings")} aria-current={r.page === "settings" ? "page" : undefined} onClick={(e) => (e.preventDefault(), go("/settings"))}>
               <span>Settings</span>
             </a>
@@ -362,6 +368,7 @@ function Root() {
             {r.page === "settings" && <Settings />}
             {r.page === "releases" && <Releases />}
             {r.page === "help" && <Help />}
+            {r.page === "adopt" && <Adopt />}
             {r.page === "guide-doc" && <GuideDoc name={r.name} />}
             {r.page === "script" && <SetupScript user={r.user} params={params} />}
             {r.page === "missing" && (

@@ -3,13 +3,15 @@ import { fixtures } from "@sdlc-hub/fixtures";
 import { checkChange, figmaFrames, figmaNodeId, figmaPageName, loadProject, mcpAddCommand, mcpFor, MCP_PRESETS, memorySource, parseConfig, parseEngine, stageTools, withCursorMcp, DEFAULT_SDD_ENGINE_YAML, type Project } from "../src/index.ts";
 
 const f = fixtures["demo"]!;
+/** The demo's config.yaml without its own links and MCP servers. */
+const bare = f.main[".hub/config.yaml"]!.replace(/^links:.*\n/m, "").replace(/^mcp:\n(?:  .*\n)*/m, "");
 const MCP = `mcp:
   figma: { url: "https://mcp.figma.com/mcp", roles: [designer, dev, qa], steps: [ux-flows, screens, implement, verify, qa-final] }
   atlassian: { url: "https://mcp.atlassian.com/v1/mcp", roles: [po, pm, qa] }
   playwright: { command: npx, args: ["@playwright/mcp@latest"], roles: [qa], steps: [verify] }
 `;
 const withMcp = (extra = MCP, figma = "https://www.figma.com/design/AbC/Shop") => {
-  const main = { ...f.main, ".hub/config.yaml": `${f.main[".hub/config.yaml"]!}${extra}`.replace(/^links:.*$/m, "") + `links: { figma: "${figma}" }\n` };
+  const main = { ...f.main, ".hub/config.yaml": `${bare}${extra}links: { figma: "${figma}" }\n` };
   return { main, project: loadProject(memorySource(main)).value! as Project };
 };
 
@@ -17,9 +19,9 @@ describe("the MCP servers of a project", () => {
   it("config.yaml takes a server's address or command with its roles, and never a header or a token", () => {
     const { project } = withMcp();
     expect(Object.keys(project.config.mcp!)).toEqual(["figma", "atlassian", "playwright"]);
-    const base = f.main[".hub/config.yaml"]!;
+    const base = bare;
     expect(parseConfig(`${base}mcp:\n  x: { url: "https://x.example/mcp", roles: [po], headers: { Authorization: secret } }\n`, "c").issues[0]!.message).toMatch(/headers/);
-    expect(parseConfig(`${base}mcp:\n  x: { url: "http://x.example/mcp", roles: [po] }\n`, "c").issues[0]!.message).toMatch(/https/);
+    expect(parseConfig(`${base}mcp:\n  x: { url: "ftp://x.example/mcp", roles: [po] }\n`, "c").issues[0]!.message).toMatch(/https/);
     expect(parseConfig(`${base}mcp:\n  x: { roles: [po] }\n`, "c").issues[0]!.message).toMatch(/either a url or a command/);
   });
 
@@ -43,7 +45,7 @@ describe("the MCP servers of a project", () => {
   });
 
   it("the presets fit the project's host, tracker and links", () => {
-    const config = parseConfig(f.main[".hub/config.yaml"]!, "c").value!;
+    const config = parseConfig(bare, "c").value!;
     const on = MCP_PRESETS.filter((p) => p.server(config) && p.suggested(config)).map((p) => p.id);
     expect(on).toContain("gitlab");
     expect(on).not.toContain("github");

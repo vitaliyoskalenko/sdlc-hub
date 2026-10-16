@@ -25,7 +25,7 @@ function demo(user: string) {
   git(root, "remote", "add", "origin", remote);
   git(root, "fetch", "-q", "origin");
   const config = join(root, ".hub/config.yaml");
-  writeFileSync(config, readFileSync(config, "utf8").replace(/^links:.*\n/m, "") + MCP);
+  writeFileSync(config, readFileSync(config, "utf8").replace(/^links:.*\n/m, "").replace(/^mcp:\n(?:  .*\n)*/m, "") + MCP);
   const ctx: ToolContext = {
     open: () => openProject(root, { now: f.now }),
     user: () => user,

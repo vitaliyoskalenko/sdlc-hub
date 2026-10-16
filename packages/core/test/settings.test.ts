@@ -83,9 +83,9 @@ describe("Settings: the MCP servers of the project", () => {
     expect(gone.next).not.toMatch(/mcp/);
   });
 
-  it("refuses a header, a token or a plain http address", () => {
+  it("refuses a header, a token or an address that is not http(s)", () => {
     expect(settingsEdit({ mcp: { x: { url: "https://x/mcp", roles: ["po"], headers: { a: "b" } } } })).toMatch(/no header or token/);
-    expect(settingsEdit({ mcp: { x: { url: "http://x/mcp", roles: ["po"] } } })).toMatch(/https/);
+    expect(settingsEdit({ mcp: { x: { url: "ftp://x/mcp", roles: ["po"] } } })).toMatch(/https/);
     expect(settingsEdit({ mcp: { x: { url: "https://x/mcp", roles: [] } } })).toMatch(/roles/);
     expect(settingsEdit({ mcp: { X: null } })).toMatch(/not a server name/);
   });

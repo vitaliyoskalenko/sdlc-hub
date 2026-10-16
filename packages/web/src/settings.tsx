@@ -250,6 +250,77 @@ const PRICE_COLS: [keyof Price, string][] = [
 ];
 
 /** The prices the hub uses for API-equivalent cost: its own table, and the project's overrides in config.yaml. */
+const MCP_ROLES = ["po", "pm", "designer", "dev", "qa", "ops"];
+
+/**
+ * The MCP servers of the project: the ones the hub knows (Figma, Jira and Confluence, the git host, a browser) and
+ * any the admin added in config.yaml, each for the roles whose assistants get it. Only an address or a command is
+ * stored: each person signs in from their own assistant.
+ */
+function McpServers() {
+  const { me, project, savesEnabled } = useApp();
+  const { run, busy, problem } = useAction();
+  const admin = me.roles.includes("admin");
+  const on = project.mcp ?? {};
+  const presets = project.mcpPresets ?? [];
+  const ids = [...new Set([...presets.map((x) => x.id), ...Object.keys(on)])];
+  const why = !admin ? "Only the admin changes the MCP servers." : !savesEnabled ? "This checkout has no remote to save to." : "";
+  const save = (id: string, server: unknown) => void run("settings", { edit: { mcp: { [id]: server } } });
+  return (
+    <div class="card" id="set-mcp">
+      <h3>MCP servers for the assistants</h3>
+      <p class="muted">
+        Setup adds each server to the assistants of its roles, and every stage is told which servers it can use and the feature's links. Each person signs in from their own assistant (<code>/hub:connect</code>): only the address goes in <code>config.yaml</code>, never a token.
+      </p>
+      <ul class="gates tools">
+        {ids.map((id) => {
+          const preset = presets.find((x) => x.id === id);
+          const now = on[id];
+          const server = now ?? preset?.server;
+          if (!server) return null;
+          return (
+            <li key={id} data-mcp={id}>
+              <Pill kind={now ? "ok" : "mute"}>{now ? "on" : "off"}</Pill>
+              <div class="toolbody">
+                <span>
+                  <b>{preset?.name ?? id}</b> <code>{server.url ?? [server.command, ...(server.args ?? [])].join(" ")}</code>
+                </span>
+                {preset && <span class="muted">{preset.use}</span>}
+                <span class="checks" role="group" aria-label={`Roles that use ${id}`}>
+                  {MCP_ROLES.map((r) => (
+                    <label key={r}>
+                      <input
+                        type="checkbox"
+                        data-mcp-role={`${id}:${r}`}
+                        checked={server.roles.includes(r)}
+                        disabled={!now || !admin || busy || !savesEnabled}
+                        onChange={(e) => {
+                          const roles = (e.target as HTMLInputElement).checked ? [...server.roles, r] : server.roles.filter((x) => x !== r);
+                          if (roles.length) save(id, { ...server, roles });
+                        }}
+                      />{" "}
+                      {roleOf(r).s}
+                    </label>
+                  ))}
+                </span>
+                {admin && (
+                  <span>
+                    <button type="button" class={`btn sm${now ? "" : " pri"}`} data-mcp-toggle={id} disabled={!!why || busy} onClick={() => save(id, now ? null : server)}>
+                      {now ? "Turn off" : preset?.suggested ? "Turn on (suggested)" : "Turn on"}
+                    </button>
+                  </span>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {admin && why && <span class="reason">{why}</span>}
+      {problem}
+    </div>
+  );
+}
+
 function Prices() {
   const { me, project, savesEnabled } = useApp();
   const { run, busy, problem } = useAction();
@@ -446,6 +517,7 @@ export function Settings() {
       {problem}
       <PendingList saves={pending} />
       <HostChecklist host={host} />
+      <McpServers />
       <Prices />
       <div class="card" id="set-project">
         <h3>Project</h3>

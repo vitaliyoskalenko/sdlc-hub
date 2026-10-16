@@ -169,3 +169,17 @@ describe("the hub-ci configuration of product-specs", () => {
     expect(script).not.toMatch(/node hub\/cli\.js/); // the checkout is the merge request: never run its code
   });
 });
+
+describe("the MCP servers in config.yaml at install", () => {
+  it("are the ones that fit the answers when none were chosen: Jira with Jira, the git host, a browser", () => {
+    const c = parseConfig(configYaml(ANSWERS), "c").value!;
+    expect(Object.keys(c.mcp!)).toEqual(["atlassian", "gitlab", "playwright"]);
+    expect(c.mcp!["gitlab"]).toMatchObject({ url: "https://gitlab.example.com/api/v4/mcp", roles: ["dev", "qa", "pm", "ops"] });
+  });
+
+  it("are the ones chosen, those that fit the host only, and none when none", () => {
+    const withFigma = parseConfig(configYaml({ ...ANSWERS, links: { figma: "https://www.figma.com/design/A/Shop" }, mcp: ["figma", "github"] }), "c").value!;
+    expect(Object.keys(withFigma.mcp!)).toEqual(["figma"]);
+    expect(parseConfig(configYaml({ ...ANSWERS, mcp: [] }), "c").value!.mcp).toBeUndefined();
+  });
+});

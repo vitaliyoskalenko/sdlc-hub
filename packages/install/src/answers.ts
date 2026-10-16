@@ -1,6 +1,6 @@
 // What the five setup screens collect, and the files it becomes. Nothing here talks to the host.
 
-import { DEFAULT_FLOW_YAML, DEFAULT_SDD_ENGINE_YAML, DEFAULT_PLAIN_ENGINE_YAML, PLAIN_PROMPTS, parseConfig, parseRoles, type Issue } from "@sdlc-hub/core";
+import { DEFAULT_FLOW_YAML, DEFAULT_SDD_ENGINE_YAML, DEFAULT_PLAIN_ENGINE_YAML, MCP_PRESETS, PLAIN_PROMPTS, parseConfig, parseRoles, type Issue } from "@sdlc-hub/core";
 
 import type { Config } from "@sdlc-hub/core";
 
@@ -24,7 +24,21 @@ export interface SetupAnswers {
   guard?: { mode: "enforce" | "advisory"; checks: { files: boolean; signoffs: boolean; pushers: boolean; members: boolean } };
   /** false where the host has no auto-merge (GitHub Free with private repositories); set by the install, not asked. */
   autoMerge?: boolean;
+  /** The MCP servers the hub knows that the assistants get (figma, atlassian, gitlab, github, playwright); the ones that fit the answers when left out. */
+  mcp?: string[];
 }
+
+/** The MCP servers the hub suggests for these answers: Figma with a Figma link, Jira and Confluence with either, the git host, a browser. */
+export function suggestedMcp(a: Pick<SetupAnswers, "host" | "address" | "tracker" | "links">): string[] {
+  const config = mcpConfigOf(a);
+  return MCP_PRESETS.filter((p) => p.server(config) && p.suggested(config)).map((p) => p.id);
+}
+
+const mcpConfigOf = (a: Pick<SetupAnswers, "host" | "address" | "tracker" | "links">) => ({
+  git: { provider: a.host, host: a.address.trim(), namespace: "", repo: "" },
+  tracker: { type: a.tracker.type, ...(a.tracker.url ? { url: a.tracker.url } : {}) },
+  links: { ...(a.links.confluence?.trim() ? { confluence: a.links.confluence.trim() } : {}), ...(a.links.figma?.trim() ? { figma: a.links.figma.trim() } : {}) },
+});
 
 /** The setup answers config.yaml stands for, to run install's steps again from the hub (hub connect-teams). */
 export function answersOf(config: Config): SetupAnswers {
@@ -44,6 +58,7 @@ export function answersOf(config: Config): SetupAnswers {
     engine: config.engine === "sdd" || config.engine === "plain" ? config.engine : "custom",
     headless: config.headless.enabled,
     ...(config.git.auto_merge === false ? { autoMerge: false } : {}),
+    mcp: Object.keys(config.mcp ?? {}).filter((id) => MCP_PRESETS.some((p) => p.id === id)),
   };
 }
 
@@ -105,6 +120,12 @@ export function configYaml(a: SetupAnswers): string {
   }
   const assts = ["claude", ...(a.assistants.codex ? ["codex"] : []), ...(a.assistants.cursor ? ["cursor"] : [])];
   L.push(`assistants: [${assts.join(", ")}]`, `engine: ${a.engine}`, "headless:", `  enabled: ${a.headless}`);
+  // The MCP servers, one line each, as the hub knows them for this host; Settings changes them later.
+  const servers = (a.mcp ?? suggestedMcp(a)).flatMap((id) => {
+    const server = MCP_PRESETS.find((p) => p.id === id)?.server(mcpConfigOf(a));
+    return server ? [`  ${id}: ${JSON.stringify(server)}`] : [];
+  });
+  if (servers.length) L.push("mcp:", ...servers);
   const g = a.guard ?? DEFAULT_GUARD;
   L.push("guard:", `  mode: ${g.mode}`, "  checks:", ...(["files", "signoffs", "pushers", "members"] as const).map((k) => `    ${k}: ${g.checks[k]}`));
   return L.join("\n") + "\n";

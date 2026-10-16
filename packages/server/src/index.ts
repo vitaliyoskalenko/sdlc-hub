@@ -8,7 +8,7 @@ import { costOf, decryptWith, DEFAULT_PRICES, PRICES_AS_OF, usageRecordSchema, t
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, resolve, sep } from "node:path";
-import { awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
+import { adoptReportPath, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
 
 export interface OpenedProject {
   root: string;
@@ -315,7 +315,13 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         flow: { lanes: flow.lanes, watchDays: flow.release.watch_days, steps: flow.steps.map((s) => ({ id: s.id, role: s.role, kind: s.kind, llm: s.llm !== false, gate: s.gate ?? null, stages: engine.steps[s.id]?.stages ?? [] })) },
         teams: config.teams,
         people: roles.people.map(({ user, name, roles: r, team, lead, assistant }) => ({ user, name, roles: r, team: team ?? null, lead: !!lead, assistant: assistant ?? "claude" })),
-        engine: { id: engine.id, source: engine.source, version: engine.version, invoke: engine.invoke },
+        engine: { id: engine.id, source: engine.source, version: engine.version, invoke: engine.invoke, requires: engine.requires ?? {} },
+        // The MCP servers of the project, and the ones the hub knows for Settings.
+        mcp: config.mcp ?? {},
+        mcpPresets: MCP_PRESETS.flatMap((x) => {
+          const server = x.server(config);
+          return server ? [{ id: x.id, name: x.name, use: x.use, server, suggested: x.suggested(config) }] : [];
+        }),
         tracker: config.tracker,
         headless: config.headless.enabled,
         // What Settings shows and the admin changes.
@@ -323,6 +329,19 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         // What each role may write, for Your guide: the same rules the guard applies.
         rules: { roles: { ...DEFAULT_ROLE_RULES, ...Object.fromEntries(Object.entries(roles.roles ?? {}).map(([r, v]) => [r, v.write])) }, lead: LEAD_RULES, contractLead: CONTRACT_LEAD_RULES },
         issues: opened.issues,
+      });
+    }
+
+    if (parts[0] === "adopt" && parts.length === 1) {
+      // What /hub:adopt read from each source, each item with where it stands on main and whose it is.
+      const specs = opened.view.specs;
+      return send(res, 200, {
+        sources: readAdoptions(specs).map((r) => ({
+          source: r.source,
+          ...(r.error ? { error: r.error } : {}),
+          ...(r.adoption ? { readAt: r.adoption.read_at, items: r.adoption.items.map((i) => ({ ...i, state: adoptState(specs, i), roles: adoptRoles(r.source, i) })) } : {}),
+          report: specs.read(adoptReportPath(r.source)) ?? null,
+        })),
       });
     }
 

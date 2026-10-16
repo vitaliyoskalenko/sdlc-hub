@@ -1,6 +1,7 @@
 // Your guide: what your role does in the assistant and on the site, and how to start next time.
 
 import { RepoLabels } from "./home.tsx";
+import { YourTools } from "./tools.tsx";
 import { hubCmd, ROLE_CMDS, ROLE_SITE, roleOf } from "./text.ts";
 import { Cmd, Link, roleLabel, ruleText, useApp } from "./ui.tsx";
 import { hereQuery } from "./where.ts";
@@ -101,6 +102,7 @@ export function Guide() {
           </p>
         </div>
       </div>
+      {yours && <YourTools />}
       <div class="grid2">
         <div class="card">
           <h3>{yours ? "What you may change" : `What ${roleOf(shown).n} may change`}</h3>

@@ -51,10 +51,12 @@ export type AsyncRun = (cmd: string, args: string[], cwd: string, timeoutMs?: nu
 
 export const runAsync: AsyncRun = (cmd, args, cwd, timeoutMs = 20_000) =>
   new Promise((done) => {
-    execFile(cmd, args, { cwd, encoding: "utf8", timeout: timeoutMs, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
+    const child = execFile(cmd, args, { cwd, encoding: "utf8", timeout: timeoutMs, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
       const code = err ? (typeof (err as { code?: unknown }).code === "number" ? ((err as { code: number }).code) : 127) : 0;
       done({ status: code, out: `${stdout ?? ""}${stderr ?? ""}`.trim() });
     });
+    // Nothing is typed in: a CLI that would wait for input gets its end at once.
+    child.stdin?.end();
   });
 
 export interface ReadinessOptions {
@@ -116,12 +118,19 @@ export async function readiness(o: ReadinessOptions): Promise<Readiness> {
     checks.push({ id: "assistant", kind: "assistant", label: info.name, ok: false, blocks: "all", text: `${info.name} is not installed on this machine (${info.bins.join(" or ")} is not on PATH). Install it, then check again.`, copy: platform === "win32" ? info.install.ps : info.install.bash });
     return done();
   }
-  const version = (await run(bin, ["--version"], o.root, 10_000)).out.split("\n")[0]?.trim();
+  // The version, the sign-in and Claude Code's plugins, asked at once.
+  const asked = Promise.all([
+    run(bin, ["--version"], o.root, 10_000),
+    run(bin, assistant === "claude" ? ["auth", "status"] : assistant === "cursor" ? ["status"] : ["login", "status"], o.root, 10_000),
+    assistant === "claude" ? run(bin, ["plugin", "list", "--json"], o.root, 20_000) : Promise.resolve(undefined),
+  ]);
+  const [v, auth, pluginList] = await asked;
+  const version = v.out.split("\n")[0]?.trim();
   checks.push({ id: "assistant", kind: "assistant", label: info.name, ok: true, blocks: "all", text: `${info.name}${version ? ` ${version}` : ""}` });
 
   // Signed in to the assistant itself. It asks on its own when it starts, so this never stops the console.
   if (assistant === "claude") {
-    const r = await run(bin, ["auth", "status"], o.root, 10_000);
+    const r = auth;
     let logged: boolean | null = null;
     try {
       logged = (JSON.parse(r.out) as { loggedIn?: boolean }).loggedIn === true;
@@ -130,20 +139,19 @@ export async function readiness(o: ReadinessOptions): Promise<Readiness> {
     }
     checks.push({ id: "signin", kind: "signin", label: "Signed in", ok: logged, blocks: "none", text: logged ? "You are signed in to Claude Code" : logged === false ? "You are not signed in to Claude Code: it asks when it starts, or sign in now" : "Claude Code did not say whether you are signed in", ...(logged ? {} : { copy: "claude auth login" }) });
   } else if (assistant === "cursor") {
-    const r = await run(bin, ["status"], o.root, 10_000);
+    const r = auth;
     const out = /not logged in/i.test(r.out);
     checks.push({ id: "signin", kind: "signin", label: "Signed in", ok: r.status === 0 && !out, blocks: "none", text: out || r.status !== 0 ? "You are not signed in to Cursor" : "You are signed in to Cursor", ...(out || r.status !== 0 ? { copy: "cursor-agent login" } : {}) });
   } else {
-    const r = await run(bin, ["login", "status"], o.root, 10_000);
+    const r = auth;
     checks.push({ id: "signin", kind: "signin", label: "Signed in", ok: r.status === 0, blocks: "none", text: r.status === 0 ? "You are signed in to Codex" : "You are not signed in to Codex", ...(r.status === 0 ? {} : { copy: "codex login" }) });
   }
 
   // Claude Code's plugins, for this checkout: a local-scope one counts only for its own project.
   let plugins: ClaudePlugin[] | undefined;
-  if (assistant === "claude") {
-    const r = await run(bin, ["plugin", "list", "--json"], o.root, 20_000);
+  if (pluginList) {
     try {
-      plugins = JSON.parse(r.out) as ClaudePlugin[];
+      plugins = JSON.parse(pluginList.out) as ClaudePlugin[];
     } catch {
       plugins = undefined;
     }
@@ -181,9 +189,9 @@ export async function readiness(o: ReadinessOptions): Promise<Readiness> {
     });
   }
 
-  // The MCP servers of the person's roles.
+  // The MCP servers of the person's roles, read side by side: Claude Code checks each server as it answers.
   const seen = readSeen(o.root)[assistant] ?? {};
-  for (const [id, s] of mcpFor(project.config, o.person)) {
+  const servers = await Promise.all(mcpFor(project.config, o.person).map(async ([id, s]): Promise<ReadyCheck> => {
     const name = mcpName(id);
     const base = { id: `mcp:${id}`, kind: "mcp" as const, label: name, blocks: "none" as const, ...(s.purpose ? { purpose: s.purpose } : {}), connect: hubCommand(assistant, "connect", id) };
     let has: boolean | null;
@@ -205,10 +213,11 @@ export async function readiness(o: ReadinessOptions): Promise<Readiness> {
       });
     }
     if (signed === null && has && seen[id]) signed = seen[id]!.ok;
-    if (!has) checks.push({ ...base, ok: false, text: `${name} is not added to ${info.name}`, fix: `Add ${name}` });
-    else if (signed === false) checks.push({ ...base, ok: false, text: `${name} is added, and waits for you to sign in`, copy: mcpSignIn(assistant, id) });
-    else checks.push({ ...base, ok: signed, text: signed ? `${name} works in ${info.name}` : `${name} is added; sign in to it from ${info.name} if it asks` });
-  }
+    if (!has) return { ...base, ok: false, text: `${name} is not added to ${info.name}`, fix: `Add ${name}` };
+    if (signed === false) return { ...base, ok: false, text: `${name} is added, and waits for you to sign in`, copy: mcpSignIn(assistant, id) };
+    return { ...base, ok: signed, text: signed ? `${name} works in ${info.name}` : `${name} is added; sign in to it from ${info.name} if it asks` };
+  }));
+  checks.push(...servers);
   return done();
 }
 

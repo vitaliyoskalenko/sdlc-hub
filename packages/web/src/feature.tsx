@@ -4,6 +4,7 @@ import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { api, type FeatureDetail, type FlowStep, type StepState, type StepStatus, type Summary } from "./api.ts";
 import { layout, Loop } from "./features.tsx";
+import { RunButton } from "./console.tsx";
 import { engineCmd, hubCmd, ROLE_DOES, roleOf, STATUS, STEP } from "./text.ts";
 import { Costs } from "./costs.tsx";
 import { frontMatter, renderMarkdown } from "./markdown.ts";
@@ -118,9 +119,19 @@ export function Feature({ slug, tab, params }: { slug: string; tab: string; para
                 Edit details
               </button>
             )}
+            {/* The designer keeps the feature's Figma page, and nothing else of feature.yaml. */}
+            {me.roles.includes("designer") && !me.roles.includes("pm") && !me.roles.includes("admin") && !editing && (
+              <button type="button" class="btn sm" id="edit-figma" onClick={() => setEditing(true)}>
+                {links.figma ? "Change the Figma page" : "Set the Figma page"}
+              </button>
+            )}
           </div>
         </div>
-        {editing && <DetailsForm slug={slug} title={f.title} links={links} teams={feature?.teams ?? {}} ui={feature?.ui !== false} jira={project.tracker.type === "jira" ? project.tracker : undefined} close={() => setEditing(false)} />}
+        {editing && (me.roles.includes("pm") || me.roles.includes("admin") ? (
+          <DetailsForm slug={slug} title={f.title} links={links} teams={feature?.teams ?? {}} ui={feature?.ui !== false} jira={project.tracker.type === "jira" ? project.tracker : undefined} close={() => setEditing(false)} />
+        ) : (
+          <FigmaPageForm slug={slug} title={f.title} page={links.figma ?? ""} close={() => setEditing(false)} />
+        ))}
         <PendingList saves={detailsPending} />
         <NowStrip f={f} detail={d} tab={tab} />
         {notes.length > 0 && (
@@ -538,6 +549,10 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
   const { engine, prompt } = stagePrompt(project, assistant, s, detail);
   const gateOwner = s.gate && s.gate.role !== "auto" && (st.waitingOn ?? []).includes(me.user);
   const time = detail.state.times.find((t) => t.step === id);
+  // A stage of a team repository: the engine's command can start in the person's clone of it.
+  const contract = project.teams.find((t) => t.api_contract);
+  const teamOf = text?.where.startsWith("the contract team") ? contract : project.teams.find((t) => t.id === me.team);
+  const teamRun = s.kind === "engine" && text && text.where !== "product-specs" && me.roles.includes("dev") && teamOf && !["done", "skipped"].includes(st.status) ? teamOf : undefined;
   // The rollout is over and Ops watches it: the step is not running any more, nor done yet.
   const watching = id === "release" ? detail.summary.watch : null;
   return (
@@ -656,6 +671,18 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
                   ? `The hub checks the gate, then passes the stage to ${engine.join(" and ")} with the prompt below.`
                   : "A hub step: the hub runs it with the prompt below."}
           </p>
+          {teamRun && (
+            <div id="team-run">
+              <span class="k">Or straight in your clone of {teamRun.repo}</span>
+              {engine.map((e) => (
+                <div class="cmd" key={e}>
+                  <RunButton text={e} assistant={assistant} team={teamRun} />
+                  <code>{e}</code>
+                </div>
+              ))}
+              <p class="muted">The console starts your assistant in that clone with the engine's command. The hub runs it only while this step is yours, and records that it started.</p>
+            </div>
+          )}
           {prompt && (
             <details class="more">
               <summary>Prompt the hub passes</summary>
@@ -832,6 +859,43 @@ function DetailsForm({ slug, title, links, teams, ui, jira, close }: { slug: str
           Cancel
         </button>
         {!changed && <span class="reason">Change something first.</span>}
+      </div>
+      {problem}
+    </div>
+  );
+}
+
+/**
+ * The designer's one field of feature.yaml: the feature's page in the product's Figma file, named by the hub so people
+ * and the assistant find it. hub-guard lets the designer change links.figma and nothing else there.
+ */
+function FigmaPageForm({ slug, title, page, close }: { slug: string; title: string; page: string; close: () => void }) {
+  const { run, busy, problem } = useAction();
+  const { project } = useApp();
+  const [v, setV] = useState(page);
+  const ok = /^https:\/\/([\w-]+\.)?figma\.com\/(file|design|proto|board)\//.test(v.trim());
+  const why = !v.trim() ? "Paste the page's link first." : !ok ? "That is not a Figma link: in Figma, right-click the page and copy its link." : v.trim() === page ? "This is the page saved already." : "";
+  return (
+    <div class="card" id="figma-form">
+      <label class="fld full">
+        <span>The feature's Figma page</span>
+        <input type="text" inputMode="url" id="ff-figma" value={v} placeholder="https://www.figma.com/design/…?node-id=…" onInput={(e) => setV((e.target as HTMLInputElement).value)} />
+      </label>
+      <p class="note">
+        One page per feature in {project.settings.links.figma ? <a href={project.settings.links.figma} target="_blank" rel="noopener noreferrer">the product's Figma file</a> : "the product's Figma file"}, named{" "}
+        <code>
+          {slug} — {title}
+        </code>
+        , with the sections <code>Flows</code>, <code>Screens</code> and <code>Archive</code>. Every later step gets this link: the screens, implementation and QA read its frames.
+      </p>
+      <div class="row">
+        <button type="button" class="btn pri" id="ff-save" disabled={!!why || busy} onClick={() => void run("details", { slug, edit: { links: { figma: v.trim() } } }).then((x) => x && close())}>
+          {busy ? "Saving…" : "Save"}
+        </button>
+        <button type="button" class="btn" onClick={close}>
+          Cancel
+        </button>
+        {why && <span class="reason">{why}</span>}
       </div>
       {problem}
     </div>

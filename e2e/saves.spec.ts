@@ -249,4 +249,31 @@ test.describe.serial("saves from the site", () => {
     await web.locator("[data-confirm-remove]").click();
     await expect(page.locator("#set-project .problem")).toContainText("petro.v is in team web");
   });
+
+  test("the designer sets the feature's Figma page, the one field of feature.yaml theirs; it merges and the header links to it", async ({ page }) => {
+    await page.goto(`${DEMO}/features/returns-portal?as=daria.l`);
+    await page.waitForSelector("#steph");
+    await expect(page.locator("#edit-details")).toHaveCount(0);
+    await page.click("#edit-figma");
+    await page.fill("#ff-figma", "https://example.com/not-figma");
+    await expect(page.locator("#figma-form .reason")).toContainText("not a Figma link");
+    await expect(page.locator("#ff-save")).toBeDisabled();
+    await expect(page.locator("#figma-form .note code").first()).toContainText("returns-portal — ");
+    await page.fill("#ff-figma", "https://www.figma.com/design/SHOPa7Kq/Marketplace?node-id=40-0");
+    await page.click("#ff-save");
+    await expect(page.locator('.fhead a.btn[href*="node-id=40-0"]')).toHaveText("Figma ↗", { timeout: 20_000 });
+  });
+
+  test("the admin turns an MCP server off for the assistants on Settings; it merges", async ({ page }) => {
+    await page.goto(`${DEMO}/settings?as=nazar.t`);
+    await page.waitForSelector("#set-mcp");
+    const pw = page.locator('#set-mcp [data-mcp="playwright"]');
+    await expect(pw.locator(".pill")).toHaveText("on");
+    await expect(page.locator('#set-mcp [data-mcp="figma"]')).toContainText("https://mcp.figma.com/mcp");
+    await pw.locator("[data-mcp-toggle]").click();
+    await expect(pw.locator(".pill")).toHaveText("off", { timeout: 20_000 });
+    await page.goto(`${DEMO}/settings?as=maksym.d`);
+    await page.waitForSelector("#set-mcp");
+    await expect(page.locator("#set-mcp [data-mcp-toggle]")).toHaveCount(0);
+  });
 });

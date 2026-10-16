@@ -225,8 +225,18 @@ function shippedSnapshots(slug: string, leads: Record<string, string>, contract:
 
 const THROUGH_SHIP = ["clarify", "epic", "ux-flows", "tech-design", "data-model", "api", "screens", "tasks", "sprint", "plan-tests", "review", "ship"];
 
+/** The demo's Figma file and the MCP servers of its roles, as setup would write them for its GitLab. */
+export const DEMO_TOOLS = `links: { figma: "https://www.figma.com/design/SHOPa7Kq/Marketplace" }
+mcp:
+  figma: { url: "https://mcp.figma.com/mcp", roles: [designer, dev, qa], steps: [ux-flows, screens, implement, verify, qa-final], purpose: "Frames, components and variables of the product's Figma file" }
+  atlassian: { url: "https://mcp.atlassian.com/v1/mcp", roles: [po, pm, qa], purpose: "The feature's Jira issue and Confluence pages" }
+  gitlab: { url: "https://gitlab.example.com/api/v4/mcp", roles: [dev, qa, pm, ops], purpose: "Merge requests, pipelines and issues" }
+  playwright: { command: npx, args: ["@playwright/mcp@latest"], roles: [qa, dev], steps: [implement, verify, qa-final], purpose: "A browser for checking the feature on staging" }
+`;
+
 export function demoFixture(): Fixture {
   const main: Files = base();
+  main[".hub/config.yaml"] += DEMO_TOOLS;
   const hubState: Files = {};
   const teams: Record<string, Files> = { android: {} };
   const authors: Record<string, string> = {};

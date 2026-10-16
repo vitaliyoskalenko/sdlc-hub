@@ -49,12 +49,59 @@ export interface Team {
   test?: string;
 }
 
+export interface McpServer {
+  url?: string;
+  command?: string;
+  args?: string[];
+  roles: string[];
+  steps?: string[];
+  purpose?: string;
+}
+
+/** One check of the person's assistant: see packages/cli/src/readiness.ts. */
+export interface ReadyCheck {
+  id: string;
+  kind: "assistant" | "signin" | "plugin" | "engine" | "mcp";
+  label: string;
+  ok: boolean | null;
+  text: string;
+  blocks: "all" | "stages" | "none";
+  fix?: string;
+  copy?: string;
+  purpose?: string;
+  connect?: string;
+}
+export interface Readiness {
+  assistant: Assistant;
+  name: string;
+  checks: ReadyCheck[];
+  at: string;
+}
+
+export type AdoptState = "todo" | "done" | "differs" | "no-feature" | "exists" | "info";
+export type AdoptItem = (
+  | { kind: "link"; feature: string; links: Record<string, string> }
+  | { kind: "feature"; slug: string; title: string; links?: Record<string, string> }
+  | { kind: "design-system"; content: string }
+  | { kind: "unmatched"; link?: string }
+) & { name: string; why?: string; state: AdoptState; roles: string[] };
+export interface AdoptSource {
+  source: "figma" | "jira" | "confluence" | "repos";
+  readAt?: string;
+  items?: AdoptItem[];
+  error?: string;
+  report: string | null;
+}
+
 export interface ProjectInfo {
   project: { name: string; provider: "gitlab" | "github"; host: string; namespace: string; repo: string };
   flow: { lanes: string[]; watchDays: number; steps: FlowStep[] };
   teams: Team[];
   people: (Person & { assistant: Assistant })[];
-  engine: { id: string; source: string; version: string; invoke: Record<Assistant, string> };
+  engine: { id: string; source: string; version: string; invoke: Record<Assistant, string>; requires?: Partial<Record<Assistant, { check: string; install?: string[]; hint?: string }>> };
+  /** The MCP servers of the project (config.yaml mcp:), and the ones the hub knows for Settings. */
+  mcp?: Record<string, McpServer>;
+  mcpPresets?: { id: string; name: string; use: string; server: McpServer; suggested: boolean }[];
   tracker: { type: "none" | "jira"; url?: string; project_key?: string };
   headless: boolean;
   settings: {
@@ -355,7 +402,18 @@ export const api = {
   /** Who is in the group or organization on the host; an error when this machine cannot ask. */
   members: (as?: string) => get<{ users: string[] } | { error: string }>(`/api/members${asQuery(as)}`),
   /** Any other save: verdicts, bug, bug-edit, release. */
-  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "details", as: string | undefined, body: unknown) => action(name, as, body),
+  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "details" | "design-system", as: string | undefined, body: unknown) => action(name, as, body),
+  /** What /hub:adopt read from each source, with where each item stands. */
+  adopt: () => get<{ sources: AdoptSource[] }>("/api/adopt"),
+  /** The person's assistant and its tools; fresh reads them again now. */
+  readiness: (as: string | undefined, assistant: Assistant, fresh = false) =>
+    SAMPLE ? Promise.resolve({ readiness: null as Readiness | null }) : get<{ readiness: Readiness | { error: string } | null }>(`/api/readiness?assistant=${assistant}${fresh ? "&fresh=1" : ""}${as ? `&as=${encodeURIComponent(as)}` : ""}`),
+  async fixTool(as: string | undefined, assistant: Assistant, id: string): Promise<{ ok: boolean; text: string }> {
+    if (SAMPLE) return { ok: false, text: SAMPLE_WHY };
+    const r = await fetch(`/api/readiness/fix${asQuery(as)}`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, assistant }) });
+    const data = (await r.json().catch(() => ({}))) as { ok?: boolean; text?: string; error?: string };
+    return { ok: r.ok && data.ok === true, text: data.text ?? data.error ?? `The server answered ${r.status}` };
+  },
   /** A save in conflict: keep my version on the newest main, or drop it for the newer one. */
   async resolve(as: string | undefined, branch: string, choice: "mine" | "newer"): Promise<{ ok: boolean; error?: string }> {
     if (SAMPLE) return { ok: false, error: SAMPLE_WHY };
@@ -401,6 +459,9 @@ export interface ConsoleSession {
   exitCode?: number | null;
   attention: boolean;
   resumed?: boolean;
+  slug?: string;
+  where?: string;
+  conversation?: string;
 }
 
 /** pty: shown on the site; external: opened in the system's own terminal; null: no console here. */
@@ -413,8 +474,8 @@ const consolePost = async (path: string, body: unknown): Promise<{ ok: true; dat
 };
 
 export const consoleApi = {
-  state: () => (SAMPLE ? Promise.resolve({ mode: null as ConsoleMode, sessions: [] as ConsoleSession[] }) : get<{ mode: ConsoleMode; sessions: ConsoleSession[] }>("/api/console")),
-  start: (assistant: Assistant, command: string, cols: number, rows: number, resume = false) => consolePost("start", { assistant, command, cols, rows, resume }),
+  state: () => (SAMPLE ? Promise.resolve({ mode: null as ConsoleMode, sessions: [] as ConsoleSession[], clones: {} as Record<string, boolean> }) : get<{ mode: ConsoleMode; sessions: ConsoleSession[]; clones?: Record<string, boolean> }>("/api/console")),
+  start: (assistant: Assistant, command: string, cols: number, rows: number, resume = false, resumeOf?: string) => consolePost("start", { assistant, command, cols, rows, resume, ...(resumeOf ? { resumeOf } : {}) }),
   input: (id: string, text: string) => consolePost(`${id}/input`, { text }),
   resize: (id: string, cols: number, rows: number) => consolePost(`${id}/resize`, { cols, rows }),
   seen: (id: string) => consolePost(`${id}/seen`, {}),

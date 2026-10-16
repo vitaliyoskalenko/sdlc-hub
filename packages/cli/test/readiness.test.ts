@@ -20,7 +20,7 @@ function machine(bins: string[]) {
   const dir = mkdtempSync(join(tmpdir(), "hub-ready-"));
   temp.push(dir);
   const f = fixtures["demo"]!;
-  const { root } = materialize({ ...f, main: { ...f.main, ".hub/config.yaml": f.main[".hub/config.yaml"]! + MCP } }, dir);
+  const { root } = materialize({ ...f, main: { ...f.main, ".hub/config.yaml": f.main[".hub/config.yaml"]!.replace(/^links:.*\n/m, "").replace(/^mcp:\n(?:  .*\n)*/m, "") + MCP } }, dir);
   const binDir = join(dir, "bin");
   mkdirSync(binDir);
   for (const b of bins) {
