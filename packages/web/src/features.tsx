@@ -5,6 +5,7 @@ import type { FlowStep, StepStatus, Summary } from "./api.ts";
 import { ChangedBar, FeatureTable } from "./home.tsx";
 import { LEGEND, roleOf, STATUS } from "./text.ts";
 import { Cmd, names, teamName, useApp, waitingTeams } from "./ui.tsx";
+import { RunButton } from "./console.tsx";
 import { hubCmd } from "./text.ts";
 
 const FILTERS: [string, string, (f: Summary, myRoles: string[]) => boolean][] = [
@@ -150,6 +151,30 @@ export function Loop({ v, fx, marker }: { v: { cx: number; cy: number; w: number
   );
 }
 
+/** The PO starts a feature: its short name, then /hub:new in the assistant, from the console or copied. */
+function NewFeature() {
+  const { assistant, features } = useApp();
+  const [slug, setSlug] = useState("");
+  const ok = /^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(slug);
+  const taken = features.some((f) => f.slug === slug);
+  const why = !slug ? "Write a short name first." : !ok ? "Lower case letters, digits and hyphens, 3 to 50 characters, such as gift-cards." : taken ? `There is a feature ${slug} already.` : "";
+  return (
+    <details class="card newfeature" id="new-feature">
+      <summary>Start a feature</summary>
+      <p class="muted">The short name becomes the feature's folder, docs/features/&lt;name&gt;/. Then the assistant interviews you for the spec.</p>
+      <div class="row">
+        <label class="nf-name">
+          <span class="k">Short name</span>
+          <input id="new-slug" value={slug} placeholder="gift-cards" spellcheck={false} autocomplete="off" onInput={(e) => setSlug((e.target as HTMLInputElement).value.trim().toLowerCase())} />
+        </label>
+        {ok && !taken && <RunButton text={hubCmd(assistant, "new", slug)} assistant={assistant} labeled />}
+        {why && <span class="reason">{why}</span>}
+      </div>
+      {ok && !taken && <Cmd text={hubCmd(assistant, "new", slug)} run={false} />}
+    </details>
+  );
+}
+
 export function Features({ params }: { params: URLSearchParams }) {
   const { features, me, go, assistant } = useApp();
   const graph = params.get("view") === "graph";
@@ -176,9 +201,9 @@ export function Features({ params }: { params: URLSearchParams }) {
               Graph
             </button>
           </div>
-          {me.roles.includes("po") && <Cmd text={hubCmd(assistant, "new", "<slug>")} />}
         </div>
       </div>
+      {me.roles.includes("po") && <NewFeature />}
       <div class="fpick" role="group" aria-label="Filter">
         {FILTERS.map(([id, label, test]) => (
           <button type="button" key={id} class="chipbtn" data-ffilter={id} aria-pressed={id === flt[0]} onClick={() => set({ filter: id === "all" ? undefined : id })}>

@@ -578,3 +578,26 @@ test("only the hub's own commands for the chosen assistant have the console butt
   // A command with something to fill in (the reason) is for copying only.
   await expect(page.locator('.runbtn[data-run*="<reason>"]')).toHaveCount(0);
 });
+
+test("the PO starts a feature by its short name, in the console", async ({ page }) => {
+  page.on("dialog", (d) => void d.accept());
+  await page.goto("/features?as=olena.k");
+  await ready(page);
+  await noConsoles(page);
+  await page.reload();
+  await ready(page);
+  await page.click("#new-feature summary");
+  await page.fill("#new-slug", "Gift Cards");
+  await expect(page.locator("#new-feature .reason")).toContainText("Lower case letters");
+  await page.fill("#new-slug", "returns-portal");
+  await expect(page.locator("#new-feature .reason")).toContainText("There is a feature returns-portal already");
+  await page.fill("#new-slug", "low-stock-alerts");
+  await expect(page.locator("#new-feature .cmd code")).toHaveText("/hub:new low-stock-alerts");
+  await page.click("#new-feature .runlabel");
+  await expect(page.locator("#console .xterm-rows")).toContainText("asked: /hub:new low-stock-alerts");
+  await page.click("#console-close");
+  // Not the PO's: no form.
+  await page.goto("/features?as=taras.m");
+  await ready(page);
+  await expect(page.locator("#new-feature")).toHaveCount(0);
+});

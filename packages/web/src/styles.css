@@ -591,3 +591,8 @@ svg.look-status .node.recheck rect.b{fill:color-mix(in srgb,var(--warn) 12%,var(
 .cw-ended{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid #2b3644;background:#171e27;font-size:.86rem}
 .cw-ended .cw-muted{color:#94a2b1;font-size:.8rem}
 .runlabel{display:inline-flex;align-items:center;gap:7px}
+.newfeature summary{cursor:pointer;font-weight:600}
+.newfeature[open] summary{margin-bottom:8px}
+.newfeature .row{align-items:flex-end}
+.nf-name{display:flex;flex-direction:column;gap:4px}
+.nf-name input{font:500 .95rem var(--f-mono);padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-width:16em}
