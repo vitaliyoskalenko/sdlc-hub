@@ -143,7 +143,8 @@ test.describe("the task page opens over Home", () => {
     await expect(sheet.locator("h1")).toHaveText("Web, Android and iOS wait for your T2");
     await expect(sheet).toContainText("Tasks of other teams that wait for yours");
     await expect(sheet).toContainText("switch to the staging API");
-    await expect(sheet.locator(".waitmark")).toHaveText("⧗ 3 teams wait");
+    // The title says who waits; the feature's line does not say it again.
+    await expect(sheet.locator(".waitmark")).toHaveCount(0);
     await expect(sheet.locator(".cmd code").first()).toHaveText("/hub:next bulk-order-export");
     // The page behind is inert while the task page is open.
     await expect(page.locator(".app")).toHaveAttribute("inert", "");
@@ -164,12 +165,24 @@ test.describe("the task page opens over Home", () => {
     await expect(sheet.locator(".cmd code").first()).toHaveText("/hub:verify tasks-issues");
   });
 
-  test("for the PO: the step, its gate and the prompt", async ({ page }) => {
+  test("for the PO: what to do in order, what each answer does, and the way to the step at the top", async ({ page }) => {
     await open(page, `${DEMO}/?as=olena.k`);
     await page.locator("[data-task]").first().click();
     const sheet = page.locator("#sheet .sheet");
-    await expect(sheet.locator("#steph")).toHaveText("Closing ambiguities");
-    await expect(sheet).toContainText("Waiting on");
+    // The ways to the step and the feature come first, right under the task.
+    await expect(sheet.locator("#sheet-go [data-go]")).toHaveText("Open the step");
+    await expect(sheet.locator("#sheet-feature")).toContainText("Returns portal for customers · size L · route full");
+    // 1: run the stage; 2: approve or send back, each answer said in words.
+    await expect(sheet.locator("#todo-run")).toContainText("Run clarify in your assistant");
+    await expect(sheet.locator("#todo-run .cmd code")).toHaveText("/hub:next returns-portal");
+    await expect(sheet.locator("#todo-run")).toContainText("Prompt the hub passes");
+    await expect(sheet.locator("#signoff-choices")).toContainText("Sign off: approve it. The spec is ready");
+    await expect(sheet.locator("#signoff-choices")).toContainText("Then epic can start.");
+    await expect(sheet.locator("#signoff-choices")).toContainText("Return: it is not ready. It goes back to clarify (PO / Analyst)");
+    // Nothing twice: one command, no second step panel, no "waiting on" yourself.
+    await expect(sheet.locator(".cmd")).toHaveCount(1);
+    await expect(sheet.locator("#steph")).toHaveCount(0);
+    await expect(sheet).not.toContainText("Waiting on");
     await sheet.locator('[data-go="/features/returns-portal"]').click();
     await expect(page.locator("#steppanel h3")).toHaveText("Closing ambiguities");
   });

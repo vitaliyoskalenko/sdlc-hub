@@ -5,6 +5,7 @@ import { Fragment } from "preact";
 import { useState } from "preact/hooks";
 import type { ActionResult } from "./api.ts";
 import { api, type Finding, type Save } from "./api.ts";
+import { roleOf } from "./text.ts";
 import { Pill, useApp } from "./ui.tsx";
 
 const STATE: Record<Save["state"], [string, string]> = { queued: ["warn", "queued: offline"], pending: ["warn", "waiting to merge"], merged: ["ok", "merged"], refused: ["bad", "refused"], conflict: ["bad", "conflicts"] };
@@ -97,7 +98,14 @@ function Findings({ findings }: { findings: Finding[] }) {
 /** Sign off or return a gate that waits for me; then its save until it merges. */
 /** passWhy: why Sign off is not possible yet; Return stays open. */
 export function SignoffBox({ slug, step, passWhy }: { slug: string; step: string; passWhy?: string | undefined }) {
-  const { me, session, saves, savesEnabled, savesWhy, addSave } = useApp();
+  const { me, session, saves, savesEnabled, savesWhy, addSave, project } = useApp();
+  // What each answer does, in the flow's own words: what a sign-off approves, what starts next, where a return goes.
+  const steps = project.flow.steps;
+  const at = steps.findIndex((s) => s.id === step);
+  const gate = steps[at]?.gate;
+  const next = steps[at + 1];
+  const back = steps.find((s) => s.id === (gate?.returns_to ?? step));
+  const backTo = back ? `${back.id} (${roleOf(back.role).n})` : step;
   const [returning, setReturning] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -169,7 +177,15 @@ export function SignoffBox({ slug, step, passWhy }: { slug: string; step: string
           {problem.findings && <Findings findings={problem.findings} />}
         </div>
       )}
-      <p class="muted">The site records it in signoffs.yaml through a merge request in your name. It merges by itself when hub-guard passes.</p>
+      <ul class="choices" id="signoff-choices">
+        <li>
+          <b>Sign off</b>: approve it.{gate?.text ? ` ${gate.text.replace(/\.$/, "")}.` : ""}{next ? ` Then ${next.id} can start.` : ""}
+        </li>
+        <li>
+          <b>Return</b>: it is not ready. It goes back to {backTo} with what has to change.
+        </li>
+      </ul>
+      <p class="muted small">Either one is saved in signoffs.yaml through a merge request in your name, and merges by itself when hub-guard passes.</p>
     </div>
   );
 }

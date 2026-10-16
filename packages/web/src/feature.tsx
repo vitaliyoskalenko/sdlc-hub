@@ -16,7 +16,7 @@ import { Cmd, CopyButton, jiraKey, Link, names, Pill, personName, RoleChip, Stat
 
 
 /** Steps recorded on the QA or Release screen. */
-const SCREEN: Record<string, [string, string]> = {
+export const SCREEN: Record<string, [string, string]> = {
   staging: ["release", "Open Release"],
   verify: ["qa", "Open QA"],
   autotests: ["qa", "Open QA"],
@@ -516,6 +516,15 @@ export function stepCommand(a: Parameters<typeof hubCmd>[0], s: FlowStep, st: St
   return hubCmd(a, "run", `${s.id} ${slug}`);
 }
 
+/** The engine commands a step passes its stage to, and the prompt the hub hands over with them. */
+export function stagePrompt(project: ReturnType<typeof useApp>["project"], assistant: ReturnType<typeof useApp>["assistant"], s: FlowStep, detail: FeatureDetail): { engine: string[]; prompt: string } {
+  const slug = detail.state.slug;
+  const hint = STEP[s.id]?.hint;
+  const engine = s.stages.map((stage) => engineCmd(project.engine.invoke[assistant], stage, slug));
+  const prompt = s.llm ? [...engine, ...(hint ? ["", hint] : []), "", `Feature: ${detail.summary.title} (${slug}).${detail.feature?.links?.jira ? ` Jira: ${detail.feature.links.jira}.` : ""}`].join("\n").trim() : "";
+  return { engine, prompt };
+}
+
 export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string }) {
   const { project, me, assistant, go } = useApp();
   const steps = project.flow.steps;
@@ -526,8 +535,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
   const n = steps.indexOf(s) + 1;
   const docPaths = new Set(detail.documents.map((x) => x.path));
   const cmd = stepCommand(assistant, s, st, detail.state.current, slug);
-  const engine = s.stages.map((stage) => engineCmd(project.engine.invoke[assistant], stage, slug));
-  const prompt = s.llm ? [...engine, ...(text?.hint ? ["", text.hint] : []), "", `Feature: ${detail.summary.title} (${slug}).${detail.feature?.links?.jira ? ` Jira: ${detail.feature.links.jira}.` : ""}`].join("\n").trim() : "";
+  const { engine, prompt } = stagePrompt(project, assistant, s, detail);
   const gateOwner = s.gate && s.gate.role !== "auto" && (st.waitingOn ?? []).includes(me.user);
   const time = detail.state.times.find((t) => t.step === id);
   // The rollout is over and Ops watches it: the step is not running any more, nor done yet.

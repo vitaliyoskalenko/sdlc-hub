@@ -4,10 +4,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, type FeatureDetail, type TestRun } from "./api.ts";
 import { RecheckCard } from "./recheck.tsx";
-import { collectTasks, StepPanel, stepCommand, TASK_LABEL, waitsOf } from "./feature.tsx";
+import { collectTasks, SCREEN, stagePrompt, stepCommand, TASK_LABEL, waitsOf } from "./feature.tsx";
+import { SignoffBox } from "./saves.tsx";
 import type { Action } from "./home.tsx";
-import { hubCmd } from "./text.ts";
-import { Cmd, jiraKey, names, Pill, Progress, RoleChip, roleLabel, StatusPill, taskLabel, teamName, useApp, WaitMark } from "./ui.tsx";
+import { hubCmd, STEP } from "./text.ts";
+import { Cmd, jiraKey, names, Pill, roleLabel, StatusPill, taskLabel, teamName, useApp, WaitMark } from "./ui.tsx";
 
 const SEVERITY: Record<string, string> = { critical: "bad", high: "bad", medium: "warn", low: "mute" };
 const BUG_STATUS: Record<string, string> = { open: "bad", fixing: "warn", retest: "info", closed: "ok", rejected: "mute" };
@@ -68,75 +69,54 @@ export function TaskPage({ action, close }: { action: Action; close: () => void 
           </div>
           <h1 id="sheet-h">{action.title}</h1>
           <p>{action.text}</p>
+          {/* Where the work is, first: the step on its screen, or the feature. */}
+          <div class="row" id="sheet-go">
+            <button type="button" class="btn pri" data-go={target.path} onClick={() => leave(target.path, target.params)}>
+              {target.label}
+            </button>
+            <button type="button" class="btn" onClick={() => leave(`/features/${action.slug}`)}>
+              Open the feature
+            </button>
+          </div>
         </div>
         {!d || !f ? (
           <p class="muted">Loading {action.slug}…</p>
         ) : (
           <>
-            <div class="card">
-              <span class="k">Feature</span>
-              <div class="kv">
-                <span class="k">Name</span>
-                <span>
-                  <b>{f.title}</b> · size {f.size ?? "not set"} · route {f.route}
-                </span>
-                <span class="k">Now at</span>
-                <span class="row">
-                  {f.released || i < 0 ? (
-                    <Pill kind="ok">Released</Pill>
-                  ) : (
-                    <>
-                      <RoleChip role={f.role ?? steps[i]!.role} />
-                      <span>
-                        step {i + 1} of {steps.length} · {f.current}
-                      </span>
-                      <StatusPill status={f.status} />
-                      <WaitMark project={project} f={f} />
-                    </>
-                  )}
-                </span>
-                <span class="k">Progress</span>
-                <Progress value={f.progress} />
-                {f.waitingOn.length > 0 && (
-                  <>
-                    <span class="k">Waiting on</span>
-                    <span>{names(project, f.waitingOn)}</span>
-                  </>
-                )}
-                {d.feature?.links?.jira && (
-                  <>
-                    <span class="k">Jira</span>
-                    <span>
-                      <a class="btn sm" href={d.feature.links.jira} title={d.feature.links.jira} target="_blank" rel="noopener noreferrer">
-                        {jiraKey(d.feature.links.jira) ?? "Jira"} ↗
-                      </a>
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-            <Detail action={action} detail={d} />
-            <div class={cmd ? "grid2" : ""}>
-              {cmd && (
-                <div class="card">
-                  <span class="k">In your assistant</span>
-                  <Cmd text={cmd} />
-                  <p class="muted">The hub checks that the step is yours and open, then runs it. The result shows up here after the next sync.</p>
-                </div>
+            {/* The feature in one line; where it stands only when the task is about another step than its current one. */}
+            <p class="featline" id="sheet-feature">
+              <b>{f.title}</b> · size {f.size ?? "not set"} · route {f.route} · {f.progress}% done
+              {f.released ? (
+                <>
+                  {" "}
+                  · <Pill kind="ok">Released</Pill>
+                </>
+              ) : i >= 0 && f.current !== action.step ? (
+                <>
+                  {" "}
+                  · now at step {i + 1}, {f.current} <StatusPill status={f.status} />
+                  {f.waitingOn.some((u) => u !== me.user) && <span class="muted"> with {names(project, f.waitingOn).replace(/\.$/, "")}</span>}
+                  <WaitMark project={project} f={f} />
+                </>
+              ) : null}
+              {d.feature?.links?.jira && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <a href={d.feature.links.jira} title={d.feature.links.jira} target="_blank" rel="noopener noreferrer">
+                    {jiraKey(d.feature.links.jira) ?? "Jira"} ↗
+                  </a>
+                </>
               )}
+            </p>
+            <Detail action={action} detail={d} />
+            {cmd && action.kind !== "step" && (
               <div class="card">
-                <span class="k">On this site</span>
-                <p>{SITE_HINT[action.kind]}</p>
-                <div class="row">
-                  <button type="button" class="btn pri" data-go={target.path} onClick={() => leave(target.path, target.params)}>
-                    {target.label}
-                  </button>
-                  <button type="button" class="btn" onClick={() => leave(`/features/${action.slug}`)}>
-                    Open the feature
-                  </button>
-                </div>
+                <span class="k">In your assistant</span>
+                <Cmd text={cmd} />
+                <p class="muted">{SITE_HINT[action.kind]}</p>
               </div>
-            </div>
+            )}
           </>
         )}
       </div>
@@ -287,9 +267,77 @@ function Detail({ action, detail }: { action: Action; detail: FeatureDetail }) {
     );
   }
 
+  return <WhatToDo detail={detail} id={action.step} />;
+}
+
+/**
+ * A step that is yours, as what to do in order: run it in your assistant, then approve it or send it back. The step's
+ * full panel, with its time, evidence and history, is one click away on the feature.
+ */
+function WhatToDo({ detail, id }: { detail: FeatureDetail; id: string }) {
+  const { me, project, assistant, go } = useApp();
+  const s = project.flow.steps.find((x) => x.id === id)!;
+  const st = detail.state.steps.find((x) => x.id === id) ?? { id, role: s.role, status: "todo" as const };
+  const slug = detail.state.slug;
+  const text = STEP[id];
+  const docs = new Set(detail.documents.map((x) => x.path));
+  const signs = detail.awaiting.includes(id) && !!s.gate && s.gate.role !== "auto" && (st.waitingOn ?? []).includes(me.user);
+  // A stage to run comes first, unless its result is already there and only the sign-off waits.
+  const runs = st.status !== "signoff" && st.status !== "done" && me.roles.includes(s.role);
+  const { engine, prompt } = stagePrompt(project, assistant, s, detail);
+  const cmd = stepCommand(assistant, s, st, detail.state.current, slug);
+  const n = (runs ? 1 : 0) + (signs ? 1 : 0);
   return (
-    <div class="card">
-      <StepPanel detail={detail} id={action.step} />
+    <div class="card todo" id="what-to-do">
+      <span class="k">What to do</span>
+      <ol class={`todo-steps${n > 1 ? "" : " one"}`}>
+        {runs && (
+          <li id="todo-run">
+            <b>{s.llm ? `Run ${id} in your assistant` : `Record ${id} in your assistant`}</b>
+            {text?.what && <span class="muted">{text.what}</span>}
+            <Cmd text={cmd} />
+            <span class="muted">
+              {engine.length ? `The hub checks that the step is yours, then hands it to ${engine.join(" and ")}. ` : ""}The result shows here after the next sync.
+            </span>
+            {text && text.files.length > 0 && (
+              <span class="chips">
+                <span class="muted">Writes</span>
+                {text.files.map((x) =>
+                  docs.has(x) ? (
+                    <button type="button" key={x} class="filechip" onClick={() => go(`/features/${slug}/documents`, { doc: x })}>
+                      {x}
+                    </button>
+                  ) : (
+                    <code key={x}>{x}</code>
+                  ),
+                )}
+              </span>
+            )}
+            {prompt && (
+              <details class="more">
+                <summary>Prompt the hub passes</summary>
+                <pre class="wrap">{prompt}</pre>
+              </details>
+            )}
+          </li>
+        )}
+        {signs && (
+          <li id="todo-sign">
+            <b>{runs ? "Then approve the result, or send it back" : "Approve the result, or send it back"}</b>
+            <SignoffBox slug={slug} step={id} />
+          </li>
+        )}
+        {!runs && !signs && (
+          <li>
+            <Cmd text={cmd} />
+          </li>
+        )}
+      </ol>
+      {SCREEN[id] && (
+        <p class="muted">
+          This step is recorded on the feature's {SCREEN[id]![0] === "qa" ? "QA" : "Release"} screen.
+        </p>
+      )}
     </div>
   );
 }

@@ -2,6 +2,12 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-16: The task page says what to do, in order
+
+- **Decision:** An action opened from Home shows, under its title, the ways to the step and the feature first; then the feature in one line (its current step only when the task is about another); then, for a step, **What to do**: 1. run it in the assistant (the command, what the stage does, the files it writes, the prompt folded), 2. approve it or send it back. The sign-off box everywhere says what each answer does, in the flow's words: Sign off approves the gate's condition and lets the next step start; Return sends it back to the step it returns to, with the reason. The step's full panel stays on the Flow screen.
+- **Why:** The page repeated the step, its status, who it waits for and the command twice, did not say what Sign off and Return mean, and put Open the step at the bottom.
+- **By:** Owner.
+
 ## 2026-10-16: The notifications switch is a bell in the top bar
 
 - **Decision:** Notify me moved from the Your next actions heading on Home to the top bar of every page, as a bell: struck through when off, filled in the accent when on, dimmed when the browser blocks notifications. A click on the blocked bell says why; its label and tooltip say what each state means. The side menu has no Project label.
