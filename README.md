@@ -137,7 +137,9 @@ To open the site on an existing `product-specs` checkout: `./start.sh --project 
 
 Install writes the `hub` plugin into `hub/plugin/` and enables it in `.claude/settings.json`. The setup script registers it on each machine. The commands are:
 
-`start`, `status`, `next`, `run`, `new`, `validate`, `signoff`, `return`, `bug`, `verify`, `test`, `decide`, `release`, `sync` and `doctor`.
+`start`, `status`, `next`, `run`, `new`, `validate`, `signoff`, `return`, `bug`, `verify`, `test`, `decide`, `release`, `sync`, `doctor`, `connect` and `adopt`.
+
+`connect` sets up the MCP servers of your role (Figma, Jira and Confluence, the git host, a browser) in your assistant. `adopt` maps what a project under way already has in Figma, Jira, Confluence or the team repositories onto the hub's features, read only. `node hub/cli.js tools` shows what your assistant has for the hub.
 
 Type them as `/hub:<command>` in Claude Code, `$hub-<command>` in Codex and `/hub-<command>` in Cursor. To try the plugin without installing it: `claude --plugin-dir hub/plugin`.
 

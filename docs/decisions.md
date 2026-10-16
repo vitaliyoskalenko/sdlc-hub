@@ -2,6 +2,43 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-16: Revision 73, the assistant's tools: readiness, the MCP servers of each role, Figma pages, adopting a project under way
+
+### The hub checks the person's assistant before it runs anything
+- **Decision:** The local server reads, with the person's own CLI, whether their assistant is installed (and its version), signed in, has the hub's commands, has what the engine needs, and has each MCP server of their roles, signed in or not. Your guide shows it as Your tools; `hub doctor` and a new `hub tools` print it. A fix the hub can run (the hub's plugin, the engine, adding a server) is a button that runs the command the hub computed for that check, never one from the page; what only the person can do (installing the CLI, signing in) is a command to copy. The console's ▸ is disabled with the reason when the assistant or its hub commands are missing, and for a stage when the engine is. The hub offers to install only the person's own assistant, never the other two.
+- **Why:** The owner asked whether to offer installing the CLI and whether the SDD plugin loads. Nothing checked SDD: setup installed it for Claude Code only, doctor never looked, and a stage simply failed in the session.
+- **By:** Owner ("Імплементуй все"); proposed (the details).
+
+### What an engine needs is in its adapter
+- **Decision:** `.hub/engines/<id>.yaml` gains `requires:` per assistant: a check (`plugin:<id>`, `skill:<name>` or `file:<path>`), an `install` command as an argument list, or a `hint`. SDD's: `plugin:sdd@sdd` with its install command for Claude Code, `skill:sdd-specify` with "run install.sh" for Codex and Cursor. An adapter without `requires` keeps the old behaviour (setup installs `sdd@sdd` for Claude Code).
+- **Why:** The engine must stay replaceable: the hub's code names no engine.
+- **By:** Proposed.
+
+### The MCP servers of each role are in config.yaml, with no credential
+- **Decision:** `config.yaml` lists `mcp:` servers, each an address (https, or http for a host without it) or a command, the roles that use it and optionally the steps. Headers, environment and tokens are refused. The hub knows five: Figma, Jira and Confluence (Atlassian), GitLab's own, GitHub's own and Playwright; setup's screen 4 turns on those that fit the answers and Settings changes them. `hub setup` adds the person's to their assistant for the checkout: `claude mcp add --scope local`, `codex mcp add`, and for Cursor, whose CLI has no add command, an entry in `~/.cursor/mcp.json`. Each person signs in from their assistant.
+- **Why:** The owner asked to offer each role the MCP servers it needs, a designer Figma's. Keeping only addresses keeps the rule that the hub stores no Jira, Confluence or Figma credential.
+- **By:** Owner (per role, Figma for the designer); proposed (the catalog, the scopes).
+
+### Each stage is told its tools and the feature's links
+- **Decision:** `hub_next` adds to the engine command the servers of the person's roles for the step, with what to do with each, and the feature's links: its Figma page (or the product's file), each screen's frame from `screens.md` at screens, implement, verify and qa-final, the design system, Jira, Confluence, staging. New template placeholders: `{figma.page}`, `{figma.file}`, `{figma.frames}`, `{jira.epic}`, `{confluence.page}`, `{staging}`. A server the assistant showed does not answer is named with `/hub:connect`.
+- **Why:** The owner asked that the designer not type the Figma context into a prompt.
+- **By:** Owner; proposed (the steps each link goes to).
+
+### A Figma page per feature, kept by the designer in feature.yaml
+- **Decision:** Each feature has a page in the product's Figma file named `<slug> — <title>`, with the sections Flows, Screens and Archive. At the designer's first design step a feature without one is asked for it: the assistant makes it with Figma's write tool where it has one, otherwise the designer does and pastes the link. The link is `links.figma` in `feature.yaml`, saved with `hub_link` or "Set the Figma page" on the site. The designer may change that field and nothing else of the file: `#keys:` rules take nested keys (`#keys:links.figma`).
+- **Why:** The owner asked for a page per feature, named after it, so Figma has the same hierarchy as the hub. The node id in the link survives a rename.
+- **By:** Owner (a page per feature, named by the feature); proposed (the sections, the field rule).
+
+### /hub:connect and /hub:adopt
+- **Decision:** Two commands join the fifteen. `/hub:connect [server]` adds the role's servers on the person's word, says how to sign in, calls one read-only tool of each and records with `hub_connected` whether it answered (on this machine, in the git directory). `/hub:adopt <figma|jira|confluence|repos>`, for a project the hub joins mid-way, has the assistant read the source through its server, read only, renaming and moving nothing, and propose items: link a feature, start one (`/hub:new` takes its title and links), the design system (a first `docs/design-system.md`), or something unmatched. The proposal is `docs/adopt/<source>.yaml` and `.md`, written by the role that reads the source (designer: figma; PO or PM: jira, confluence; a lead: repos). The site's Adopt page takes each item by the role it belongs to; an item is done when main has what it proposes. A feature found under way still starts at specify: its step comes from its files.
+- **Why:** The owner asked that the assistant survey what exists (the design system, the page structure in Figma) when the hub starts mid-project, and build the hub's hierarchy to match. Mapping what exists, instead of moving it, keeps people's files where they know them.
+- **By:** Owner ("Імплементуй все" on the plan with both commands); proposed (the items, the paths).
+
+### The console: the conversation by its id, a team's stage in its clone, Ctrl+C
+- **Decision:** The hooks send the assistant's id of the conversation; Continue resumes that one (`--resume <id>`, `codex resume <id>`) in the folder the session ran in. A step that runs in a team repository has a ▸ beside the engine's command that starts the assistant in the person's clone of that repository, only while the hub hands the stage to them, and records its start. An ended session opens its feature. Ctrl+C on `hub serve` with a session open warns first. Cursor CLI is found as `cursor-agent` or `agent`.
+- **Why:** With two tabs, `--continue` picked whichever conversation was last; steps 5 to 14 run in team repositories, where the console could not start.
+- **By:** Proposed, in the plan the owner approved.
+
 ## 2026-10-16: The console knows when the assistant waits, continues an ended session, and runs a task's step
 
 - **Decision:** A console session's assistant gets the server's address and a secret of its own (`HUB_CONSOLE_URL`, `HUB_CONSOLE_TOKEN`); the hub's hooks send "working" on a prompt and "waiting" on stop and on Claude Code's Notification, and from then on the output's quiet no longer counts. The signal route takes the session's secret instead of the browser's cookie. An ended session offers Continue the conversation: `claude --continue`, `codex resume --last`, `cursor-agent --continue`, in a new tab. A task's first step has a Run in … button, and its command no second ▸. `hub serve --plugin-dir` loads plugin folders for Claude Code in the console.

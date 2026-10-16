@@ -1,6 +1,6 @@
 # Open items
 
-State on 16 October 2026, revision 72 of the specification, after the full feature cycle on the local GitLab (`e2e/cycle/`). Items already fixed are not listed. Decisions that closed earlier items are in `docs/decisions.md`.
+State on 16 October 2026, revision 73 of the specification, after the full feature cycle on the local GitLab (`e2e/cycle/`). Items already fixed are not listed. Decisions that closed earlier items are in `docs/decisions.md`.
 
 ## Specification
 
@@ -29,6 +29,18 @@ One feature (`order-notes`, size M, standard route, a backend and a web team) we
 - **Windows is not exercised.** The ▸ opens Windows Terminal (`wt.exe -d <checkout> <assistant> "<command>"`), or `cmd /c start` without it; neither ran on a Windows machine yet.
 - **Real assistants in the console.** Claude Code 2.1 drew its interface in the console's pseudo-terminal on macOS (the folder trust question, at the window's width); the stage commands themselves, Codex and Cursor CLI (`cursor-agent`, the binary name assumed) were not run there yet. The Linux pseudo-terminal was checked in a `node:22` container.
 - **"Waits for you" needs the new hooks.** The hub's hooks (Claude Code's UserPromptSubmit, Stop and Notification; Codex's UserPromptSubmit and Stop; Cursor's beforeSubmitPrompt and stop) say when a console session works and waits. A checkout whose hub is older than revision 72 sends nothing until `hub upgrade`, and its console guesses from 4 seconds of quiet output. Cursor's `stop` hook is used on its documentation's word; it was not run.
+
+## The assistant's tools (revision 73)
+
+Checked on this machine with Claude Code 2.1.301 and Cursor CLI 2026.10.14: `claude plugin list --json` lists a local-scope plugin with its `projectPath` (and lists it from other folders too, so the hub matches the path); `claude mcp get <name>` exits 1 for a missing server and prints `Status: ! Needs authentication` for one not signed in to (about 2.7 s, as it checks the server); `claude mcp add --scope local` writes the server under the project in `~/.claude.json`; `claude auth status` prints JSON with `loggedIn`; `cursor-agent status` prints `Not logged in`; Cursor's CLI has `mcp login`, `list`, `enable` and no `add`. Still open:
+
+- **Codex was not installed here.** `codex mcp add <name> --url`, `codex mcp login`, `codex login status` and the `[mcp_servers.<name>]` table are from its documentation. Where `install.sh codex` and `install.sh cursor` put SDD's skills is assumed to be a `sdd-specify` folder under `.agents/skills`, `.codex/skills` or `.cursor/skills`, in the checkout or the home folder.
+- **Figma's write tool.** `use_figma` on Figma's remote MCP server is in beta and may become paid; whether it can make a page, and on which plans and seats the server answers, is not verified. Without it the designer makes the page and pastes the link, which works today.
+- **Atlassian's address.** Several are published (`/v1/mcp`, `/v1/mcp/authv2`, `/v1/sse`); the hub suggests `https://mcp.atlassian.com/v1/mcp`. The admin can change it in Settings.
+- **A server added during a session.** `/hub:connect` says a new server loads in a new session; whether Claude Code, Codex or Cursor pick it up without a restart was not tried.
+- **/hub:adopt was not run against a real Figma file, Jira or Confluence.** The prompt and the item format are tested; what a real assistant proposes from a real file is not.
+- **Readiness on Windows.** The checks find programs through `PATHEXT` like the console, and were not run on Windows.
+- **The demo reads this machine's assistant.** Your guide on the demo shows the real CLIs of the machine it runs on, for the demo's people.
 
 ## Documents built on an older spec
 

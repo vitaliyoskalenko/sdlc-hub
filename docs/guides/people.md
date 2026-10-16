@@ -44,7 +44,8 @@ It takes a few minutes and is safe to run again. It:
 3. clones `product-specs` and the repositories of your role into one folder;
 4. runs `node hub/cli.js setup`, which:
    - checks your role on `main`;
-   - sets up the assistant with the hub plugin;
+   - sets up the assistant with the hub plugin and the engine;
+   - adds the MCP servers of your role to your assistant (Figma for a designer, Jira and Confluence for the PO, the PM and QA, the git host, a browser for QA), and says how to sign in to each;
    - makes your usage key: the private half stays in your system keychain, the public half goes to `.hub/keys/<you>/` by a merge request that merges itself;
    - tells the admin it is done;
 5. runs `node hub/cli.js doctor`;
@@ -56,14 +57,21 @@ It takes a few minutes and is safe to run again. It:
 |---|---|
 | `node hub/cli.js serve` | Starts the site at `http://127.0.0.1:4173`, on your machine only. `/hub:start` in Claude Code does the same. |
 | `node hub/cli.js sync` | Pulls `main` and `hub-state`, and refreshes Claude Code's copy of the hub plugin. Also sends what waited on this machine: saves made offline, stage events, and your usage (encrypted to you, the admins and the PMs). |
-| `node hub/cli.js doctor` | Checks Node.js, `.hub/`, who you are, the git host and your assistant's plugin. |
+| `node hub/cli.js doctor` | Checks Node.js, `.hub/`, who you are, the git host, your assistant with the hub plugin and the engine, and the MCP servers of your role. |
+| `node hub/cli.js tools` | Your assistant and its tools, line by line; `--fix <check>` fixes one, as Your guide does. |
+| `/hub:connect [server]` | In the assistant: adds the MCP servers of your role, says how to sign in to each, and checks each one answers. |
 | `/hub:status`, `/hub:next <slug>` | In Claude Code: where features are, and your next step. In Codex, `$hub-status`; in Cursor, `/hub-status`. |
 
 On the site:
 
 - **Changed since you last looked.** A feature whose step moved since your last visit is marked in the features table; opening it takes it as seen, and **Mark all as seen** clears the rest.
 - **Start a feature** (the PO), on Features: write the feature's short name and **Run in …** starts `/hub:new <name>` in the console; the assistant then interviews you for the spec.
-- **The console.** A ▸ before a command starts your assistant (the one chosen on the Team page, or in the demo's picker) in this checkout with that command, in a window over the page. Each command opens a tab; **–** minimizes it to the console's icon in the top bar, **⤢** makes it full size, **✕** stops that session. The icon lights up when a session waits for you or ended: the assistant's hooks say so exactly. An ended session has **Continue the conversation**, which opens its last conversation in a new tab. On a task, **Run in …** starts the step with one click. Closing the browser's tab leaves the sessions running; they stop with `node hub/cli.js serve`. On Windows, or without `python3`, the ▸ opens your system's terminal with the command instead.
+- **The console.** A ▸ before a command starts your assistant (the one chosen on the Team page, or in the demo's picker) in this checkout with that command, in a window over the page. Each command opens a tab; **–** minimizes it to the console's icon in the top bar, **⤢** makes it full size, **✕** stops that session. The icon lights up when a session waits for you or ended: the assistant's hooks say so exactly. An ended session has **Continue the conversation**, which opens that very conversation in a new tab. With a session still open, Ctrl+C on `node hub/cli.js serve` asks for a second Ctrl+C first. On a task, **Run in …** starts the step with one click. Closing the browser's tab leaves the sessions running; they stop with `node hub/cli.js serve`. On Windows, or without `python3`, the ▸ opens your system's terminal with the command instead.
+- **Your tools**, on Your guide: whether your assistant is installed and signed in, has the hub's commands and the engine, and each MCP server of your role, added and signed in or not. What the hub can fix is a button (it runs your own CLI); what only you can do, such as installing the assistant or signing in, is a command to copy. If something the console needs is missing, its ▸ is greyed out and says why. You sign in to each server from your assistant (`/mcp` in Claude Code); the hub keeps no password or token.
+- **Links in every prompt.** Each step's prompt names the servers you can use for it and the feature's links: its Figma page, the frame of each screen, Jira, Confluence, staging. You do not paste them.
+- **The feature's Figma page** (the designer). Each feature has its own page in the product's Figma file, named `<slug> — <title>`, with the sections Flows, Screens and Archive. At your first design step the assistant asks for it, and makes it if your Figma server can write. On the feature's page, **Set the Figma page** saves its link: the one field of `feature.yaml` that is yours.
+- **A step in your team's repository** (Engineering). On the step's panel, a second ▸ beside the engine's command starts your assistant in your clone of that repository, while the step is yours. An ended session's **Open <feature>** takes you back to it.
+- **Adopt**, for a project that was under way before the hub: `/hub:adopt figma` (the designer), `jira` or `confluence` (the PO, the PM), `repos` (a team lead) has the assistant read what is there, read only, and propose how it maps onto the features. The Adopt page then lists each item for the role it belongs to: save a link, start a feature, save the design system.
 - **The bell** in the top bar of every page: turn it on and the browser tells you when a new action reaches you while the site's tab is in the background. Struck through, it is off; filled, it is on; if it stays struck through and dimmed, the browser blocks notifications for the site, and a click says so.
 - **Keyboard:** `g` then `h`, `f`, `r`, `t`, `s` or `g` opens Home, Features, Releases, Team, Settings or Your guide; `/` finds a feature; `?` opens Help.
 
