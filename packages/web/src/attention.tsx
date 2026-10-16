@@ -104,35 +104,45 @@ export function useActionNotifications(acts: Action[] | null, user: string | und
   }, [keys, user]);
 }
 
-/** The switch for those notifications, on Home. */
+/** A bell, outlined and struck through when off, filled when on. */
+function Bell({ on }: { on: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill={on ? "currentColor" : "none"} stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" fill="none" />
+      {!on && <path d="M3 3l18 18" />}
+    </svg>
+  );
+}
+
+/**
+ * The switch for those notifications, in the top bar of every page: they come from any page while the tab is in the
+ * background. Blocked by the browser, it stays where it is and says why when clicked.
+ */
 export function NotifyToggle({ user }: { user: string }) {
   const [on, setOn] = useState(() => canNotify() && Notification.permission === "granted" && read(notifyKey(user)) === "on");
   const [blocked, setBlocked] = useState(() => canNotify() && Notification.permission === "denied");
   if (!canNotify() || SAMPLE) return null;
-  if (blocked)
-    return (
-      <span class="notify-off">
-        <span class="reason">Blocked in the browser's settings</span>
-        <button type="button" class="btn sm" id="notify" disabled title="Notifications are blocked for this site in the browser's settings: allow them there to use this">
-          Notify me
-        </button>
-      </span>
-    );
   const toggle = async () => {
+    if (blocked) return showToast("Notifications are blocked for this site in the browser's settings: allow them there to use this.");
     if (on) {
       write(notifyKey(user), "off");
       setOn(false);
-      return;
+      return showToast("Notifications off.");
     }
     const p = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
-    if (p !== "granted") return setBlocked(true);
+    if (p !== "granted") {
+      setBlocked(true);
+      return showToast("The browser did not allow notifications for this site: allow them in its settings to use this.");
+    }
     write(notifyKey(user), "on");
     setOn(true);
-    showToast("The browser tells you when something new waits for you, while this tab is in the background.");
+    showToast("Notifications on: the browser tells you when a new action waits for you, while this tab is in the background.");
   };
+  const label = blocked ? "Notifications are blocked in the browser's settings" : on ? "Notifications on: click to turn them off" : "Notify me of new actions while this tab is in the background";
   return (
-    <button type="button" class="btn sm" id="notify" aria-pressed={on} title="A browser notification when a new action reaches you, while this tab is in the background" onClick={() => void toggle()}>
-      {on ? "Notifications on" : "Notify me"}
+    <button type="button" class={`btn sm iconbtn notify${on ? " on" : ""}${blocked ? " blocked" : ""}`} id="notify" aria-pressed={on} aria-label={label} title={label} onClick={() => void toggle()}>
+      <Bell on={on} />
     </button>
   );
 }

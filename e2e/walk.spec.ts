@@ -353,12 +353,15 @@ test("a copy button says what it copied", async ({ page, context }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("/hub:next <slug>");
 });
 
-test("Notify me says why when the browser blocks notifications", async ({ page }) => {
+test("the notifications bell is in the top bar of every page, and says why when the browser blocks it", async ({ page }) => {
   // Headless Chromium denies notifications.
-  await page.goto("/?as=iryna.s");
+  await page.goto("/features?as=iryna.s");
   await ready(page);
-  await expect(page.locator(".notify-off")).toContainText("Blocked in the browser's settings");
-  await expect(page.locator("#notify")).toBeDisabled();
+  const bell = page.locator("header #notify");
+  await expect(bell).toHaveClass(/blocked/);
+  await expect(bell).toHaveAttribute("aria-label", "Notifications are blocked in the browser's settings");
+  await bell.click();
+  await expect(page.locator("#toast")).toContainText("blocked for this site in the browser's settings");
 });
 
 test("on a phone, the flow is a list of steps that opens each one", async ({ page }) => {

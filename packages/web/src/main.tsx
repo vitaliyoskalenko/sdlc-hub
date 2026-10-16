@@ -2,7 +2,7 @@
 
 import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { useActionNotifications, useSeen } from "./attention.tsx";
+import { NotifyToggle, useActionNotifications, useSeen } from "./attention.tsx";
 import { api, onChanges, type Assistant, type ProjectInfo, type Save, type Session, type Summary } from "./api.ts";
 import { Feature } from "./feature.tsx";
 import { Features } from "./features.tsx";
@@ -313,6 +313,7 @@ function Root() {
                 </select>
               </label>
             )}
+            <NotifyToggle key={me.user} user={me.user} />
             <button type="button" class="btn sm guide" id="guidebtn" aria-current={r.page === "guide" ? "page" : undefined} onClick={() => go("/guide")}>
               <span class="q" aria-hidden="true">
                 ?

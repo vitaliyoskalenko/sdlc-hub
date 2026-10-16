@@ -62,7 +62,7 @@ It takes a few minutes and is safe to run again. It:
 On the site:
 
 - **Changed since you last looked.** A feature whose step moved since your last visit is marked in the features table; opening it takes it as seen, and **Mark all as seen** clears the rest.
-- **Notify me**, on Home: the browser tells you when a new action reaches you while the site's tab is in the background.
+- **The bell** in the top bar of every page: turn it on and the browser tells you when a new action reaches you while the site's tab is in the background. Struck through, it is off; filled, it is on; if it stays struck through and dimmed, the browser blocks notifications for the site, and a click says so.
 - **Keyboard:** `g` then `h`, `f`, `r`, `t`, `s` or `g` opens Home, Features, Releases, Team, Settings or Your guide; `/` finds a feature; `?` opens Help.
 
 What you have seen, the notifications choice and the role you work as are kept in your browser only.

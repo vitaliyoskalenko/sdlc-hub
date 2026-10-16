@@ -2,6 +2,12 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-16: The notifications switch is a bell in the top bar
+
+- **Decision:** Notify me moved from the Your next actions heading on Home to the top bar of every page, as a bell: struck through when off, filled in the accent when on, dimmed when the browser blocks notifications. A click on the blocked bell says why; its label and tooltip say what each state means. The side menu has no Project label.
+- **Why:** The notifications come from any page while the tab is in the background, not only Home, and the button's words did not say what it did or whether it was on.
+- **By:** Owner.
+
 ## 2026-10-16: Documents built on an older spec are rechecked
 
 ### Each team's tasks dated by its tasks.json, and the spec's changes shown before and after

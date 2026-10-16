@@ -463,8 +463,6 @@ kbd{font:500 .8rem var(--f-mono);border:1px solid var(--line);border-bottom-widt
 .time{display:grid;grid-template-columns:7.5em minmax(40px,1fr) 5.5em;gap:8px;align-items:center}
 .time i{display:block;height:8px;border-radius:0 4px 4px 0;background:var(--accent);opacity:.75}
 .time .v{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
-.notify-off{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.notify-off .reason{font-size:.8rem}
 .time code{justify-self:start}
 /* The flow map's looks: Status (the default), Roles and Path. The node.st-* rules above are the Roles look. */
 .lookbar{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
@@ -540,3 +538,9 @@ svg.look-status .node.recheck rect.b{fill:color-mix(in srgb,var(--warn) 12%,var(
 .specdiff p{margin:0;font-size:.86rem;line-height:1.45}
 .specdiff .sd-was{color:var(--muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--bad) 55%,transparent)}
 .specdiff .sd-was .k,.specdiff .sd-now .k{text-decoration:none;display:inline-block;min-width:3em}
+/* The notifications bell in the top bar: struck through when off, filled in the accent when on. */
+.iconbtn{display:inline-grid;place-items:center;width:32px;height:30px;padding:0}
+.notify{color:var(--muted)}
+.notify:hover{color:var(--ink)}
+.notify.on{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.notify.blocked{opacity:.55;cursor:help}

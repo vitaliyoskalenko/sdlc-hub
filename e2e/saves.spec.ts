@@ -40,7 +40,8 @@ test.describe.serial("saves from the site", () => {
     await fakeNotifications(pm);
     await pm.goto(`${DEMO}/?as=maksym.d`);
     await pm.click("#notify");
-    await expect(pm.locator("#notify")).toHaveText("Notifications on");
+    await expect(pm.locator("#notify")).toHaveAttribute("aria-pressed", "true");
+    await expect(pm.locator("#notify")).toHaveClass(/\bon\b/);
     await step(page, "olena.k", "returns-portal", "clarify");
     await page.click("#signoff");
     await expect(page.locator('[data-save="pending"]')).toContainText("waiting to merge");

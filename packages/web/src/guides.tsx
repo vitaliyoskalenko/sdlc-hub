@@ -227,7 +227,7 @@ function Shortcuts() {
         <p class="muted">They work anywhere except while you type in a field.</p>
       </div>
       <p class="muted">
-        This browser keeps a few things for you, and nothing leaves it: which features you have seen (a feature whose step moved since then is marked as changed), your choice of notifications (Notify me, on Home), and the role you work as.
+        This browser keeps a few things for you, and nothing leaves it: which features you have seen (a feature whose step moved since then is marked as changed), your choice of notifications (the bell in the top bar), and the role you work as.
       </p>
     </section>
   );

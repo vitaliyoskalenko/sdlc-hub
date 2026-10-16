@@ -1,7 +1,6 @@
 // Home: project statistics, your next actions, your numbers and the features in progress.
 
 import type { Person, ProjectInfo, Summary } from "./api.ts";
-import { NotifyToggle } from "./attention.tsx";
 import { YourSaves } from "./saves.tsx";
 import { roleOf, STEP } from "./text.ts";
 import { recheckActions } from "./recheck.tsx";
@@ -285,7 +284,6 @@ export function Home() {
         <section>
           <div class="row sp">
             <h2>Your next actions</h2>
-            <NotifyToggle user={me.user} />
           </div>
           {acts.length ? (
             <div class="alist">
