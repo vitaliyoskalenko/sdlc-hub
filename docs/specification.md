@@ -455,7 +455,7 @@ Every feature header carries buttons to its Jira epic, Confluence page, Figma fi
 
 The side menu has Home, Features and Releases for everyone, an Admin group with Team and Settings, which other roles see as read only, and Help: the guides by who needs them, what each role does, the flow of twenty steps, every command, what each status means, the words of the site and what to do when something goes wrong. Your guide shows the guide of any role, the person's own first. The top bar shows the project, a live dot, Working as for a person with several roles, and Your guide at its end. Your guide is a button in the top bar. The first install is the separate setup site and has no menu item in the hub. A feature opens from Features and a setup script from Team, and both show a breadcrumb back.
 
-An action on Home opens as a task page over the current screen. It shows the feature and its current step, the detail the action needs (open bugs and test runs, team tasks, the step with its sign-off, or the estimate against actuals), the command for the assistant and the button for the site.
+An action on Home opens as a task page over the current screen. Under the action's title come the buttons to the step's screen and to the feature, then the feature in one line, then the detail the action needs: open bugs and test runs, team tasks, a recheck, or, for a step, what to do in order (run it in the assistant, then sign it off or return it, with what each answer does) and the command for the assistant.
 
 Every command shown on the site has an "i" button. It opens a help dialog with what the command does, how to write it in the person's assistant and in the other two, examples, the prompt the hub passes and a sample of the output for the person's own role.
 
