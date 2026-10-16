@@ -1,7 +1,7 @@
 // A sign-off or a return of a gate, saved: checked with the same guard that runs at merge, on main as it is on the
 // remote, and only then pushed. The site's action and the plugin's hub_signoff and hub_return both use this.
 
-import { awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
+import { adoptChanges, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
 import { Pending, Unchanged, type Save, type Saver } from "./index.ts";
 
 export type SaveOutcome =
@@ -359,6 +359,44 @@ export async function saveValidation(i: FeatureSaveInput & { report: unknown }):
     title: `Validation report of ${f.slug}`,
     meta: { kind: "validation", slug: f.slug },
     build: () => validationChange(f.slug, report, i.at),
+    fallback: i.project,
+  });
+}
+
+/** What /hub:adopt read from a source: docs/adopt/<source>.yaml and .md, replacing the source's last proposal. */
+export async function saveAdoption(i: { saver: Saver; project: Project; user: string; source: unknown; items: unknown; report: unknown; at: string }): Promise<SaveOutcome> {
+  if (typeof i.source !== "string" || !(ADOPT_SOURCES as readonly string[]).includes(i.source)) return { ok: false, code: "bad-input", error: `Name the source: ${ADOPT_SOURCES.join(", ")}` };
+  if (typeof i.report !== "string" || !i.report.trim()) return { ok: false, code: "bad-input", error: "Write the report for people" };
+  const parsed = adoptSchema.safeParse({ schema_version: 1, source: i.source, read_at: i.at, items: i.items });
+  if (!parsed.success) return { ok: false, code: "bad-input", error: parsed.error.issues.map((x) => `${x.path.join(".")}: ${x.message}`).join("; ") };
+  const a = parsed.data;
+  const report = i.report;
+  return checkedSave(i.saver, i.user, {
+    label: `adopt-${a.source}`,
+    title: `What ${a.source} already has, for the hub: ${a.items.length} item${a.items.length === 1 ? "" : "s"}`,
+    meta: { kind: "adopt", source: a.source },
+    build: (main) => adoptChanges(main, a, report),
+    fallback: i.project,
+  });
+}
+
+/** The design system's first version, from the Figma proposal: docs/design-system.md, the designer's. */
+export async function saveDesignSystem(i: { saver: Saver; project: Project; local: FileSource; user: string; source: unknown }): Promise<SaveOutcome> {
+  const source = (typeof i.source === "string" ? i.source : "figma") as AdoptSource;
+  const item = readAdoptions(i.local).find((r) => r.source === source)?.adoption?.items.find((x) => x.kind === "design-system");
+  if (!item || item.kind !== "design-system") return { ok: false, code: "bad-input", error: `The ${source} proposal has no design system` };
+  const content = item.content;
+  return checkedSave(i.saver, i.user, {
+    label: "design-system",
+    title: `The design system, as ${source} has it`,
+    meta: { kind: "design-system" },
+    build: (main) => {
+      try {
+        return designSystemChange(main, content);
+      } catch (e) {
+        throw (e as Error).message === "Nothing to change" ? new Unchanged("main has this design system already") : e;
+      }
+    },
     fallback: i.project,
   });
 }

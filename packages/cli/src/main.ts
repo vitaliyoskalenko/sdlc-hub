@@ -385,6 +385,22 @@ function pluginContext(f: Record<string, string>): ToolContext {
     user: () => personOf(root, openProject(root).project?.roles),
     assistant,
     record: eventRecorder(root),
+    // The person's assistant and its tools, as hub tools reads them.
+    tools: async (server) => {
+      const open = openProject(root);
+      const person = open.project?.roles.people.find((p) => p.user === personOf(root, open.project?.roles));
+      if (!person) return "Nobody in roles.yaml matches this checkout: run your setup script again.";
+      const r = await readiness({ root, open, person, assistant });
+      return r.checks
+        .filter((c) => !server || c.id === `mcp:${server}`)
+        .map((c) => `${c.ok ? "✓" : c.ok === null ? "?" : "✗"} [${c.id}] ${c.label}: ${c.text}${c.ok ? "" : c.fix ? ` (fix: hub_tools_fix ${c.id})` : c.copy ? ` (${c.copy})` : ""}${c.purpose ? `. For: ${c.purpose}` : ""}`)
+        .join("\n");
+    },
+    fixTool: async (id) => {
+      const open = openProject(root);
+      const person = open.project?.roles.people.find((p) => p.user === personOf(root, open.project?.roles));
+      return person ? applyFix({ root, open, person, assistant }, id) : { ok: false, text: "Nobody in roles.yaml matches this checkout" };
+    },
     saver: () => createSaver({ root, identity: gitIdentity(root), ...(() => {
       const config = openProject(root).project?.config;
       return config ? hostSaves(config) : {};

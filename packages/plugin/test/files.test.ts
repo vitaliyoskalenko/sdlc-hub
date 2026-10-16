@@ -14,7 +14,12 @@ describe("the Claude Code plugin files", () => {
   it("give the phase 2 commands, and only the person starts the ones that save", () => {
     const skills = Object.keys(files).filter((p) => p.endsWith("SKILL.md")).map((p) => p.split("/")[3]).sort();
     // Every command of the specification's table.
-    expect(skills).toEqual(["bug", "decide", "doctor", "new", "next", "release", "return", "run", "signoff", "stage", "start", "status", "sync", "test", "validate", "verify"]);
+    expect(skills).toEqual(["adopt", "bug", "connect", "decide", "doctor", "new", "next", "release", "return", "run", "signoff", "stage", "start", "status", "sync", "test", "validate", "verify"]);
+    // /hub:adopt saves a proposal in the person's name: only they start it, and they confirm the items first.
+    expect(front("hub/plugin/skills/adopt/SKILL.md")["disable-model-invocation"]).toBe(true);
+    expect(String(front("hub/plugin/skills/adopt/SKILL.md")["allowed-tools"])).not.toContain("hub_adopt_save");
+    expect(files["hub/plugin/skills/adopt/SKILL.md"]).toContain("change nothing there");
+    expect(front("hub/plugin/skills/connect/SKILL.md")["allowed-tools"]).toContain(tool("hub_connected"));
     expect(front("hub/plugin/skills/new/SKILL.md")["allowed-tools"]).toContain(tool("hub_new"));
     expect(files["hub/plugin/skills/run/SKILL.md"]).toContain("Call `hub_next` with the slug and the step");
     expect(front("hub/plugin/skills/sync/SKILL.md")["allowed-tools"]).toBe("Bash(node hub/cli.js sync)");

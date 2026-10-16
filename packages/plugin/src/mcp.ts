@@ -3,7 +3,7 @@
 
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { hubBug, hubNew, hubDecide, hubValidation, hubNext, hubRecord, hubQa, hubRelease, hubReleaseEdit, hubSignoff, hubStatus, hubTest, hubVerdicts, type ToolContext, type ToolResult } from "./tools.ts";
+import { hubAdoptPlan, hubAdoptSave, hubBug, hubConnected, hubLink, hubNew, hubDecide, hubTools, hubToolsFix, hubValidation, hubNext, hubRecord, hubQa, hubRelease, hubReleaseEdit, hubSignoff, hubStatus, hubTest, hubVerdicts, type ToolContext, type ToolResult } from "./tools.ts";
 
 const text = (r: ToolResult) => ({ content: [{ type: "text" as const, text: r.text }], ...(r.isError ? { isError: true } : {}) });
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]*$/).describe("The feature's folder name under docs/features, for example tasks-issues");
@@ -203,6 +203,90 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       annotations: { destructiveHint: false },
     },
     async ({ slug: s, report }) => text(await hubValidation(ctx, s, report)),
+  );
+
+  server.registerTool(
+    "hub_link",
+    {
+      title: "Save a link of a feature",
+      description:
+        "Saves one link of a feature in its feature.yaml (jira, confluence, figma or staging), through a merge request in the person's name. The designer saves the feature's Figma page this way, which is all of feature.yaml their role may change. Call it once the person has the link.",
+      inputSchema: z.object({ slug, kind: z.enum(["jira", "confluence", "figma", "staging"]), url: z.string().regex(/^https:\/\/\S+$/).describe("The link, https") }),
+      annotations: { destructiveHint: false },
+    },
+    async ({ slug: s, kind, url }) => text(await hubLink(ctx, s, kind, url)),
+  );
+
+  server.registerTool(
+    "hub_tools",
+    {
+      title: "Your assistant's tools",
+      description:
+        "What this person's assistant has for the hub: the CLI and its sign-in, the hub's plugin, the engine, and the MCP servers of their role (Figma, Jira and Confluence, the git host, a browser) with whether each is added and signed in to. Reads and changes nothing.",
+      inputSchema: z.object({ server: z.string().optional().describe("One MCP server, by its name in config.yaml") }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ server: x }) => text(await hubTools(ctx, x)),
+  );
+
+  server.registerTool(
+    "hub_tools_fix",
+    {
+      title: "Fix one of your tools",
+      description:
+        "Runs the hub's own fix of one check from hub_tools: plugin (the hub's plugin), engine (the engine's plugin), or mcp:<server> (adds that MCP server of the person's role to their assistant, for this checkout). The person signs in to a server themself. Call it only after the person said yes.",
+      inputSchema: z.object({ id: z.string().regex(/^(plugin|engine|mcp:[a-z][a-z0-9-]*)$/).describe("The check's id, as hub_tools lists it") }),
+      annotations: { destructiveHint: false },
+    },
+    async ({ id }) => text(await hubToolsFix(ctx, id)),
+  );
+
+  server.registerTool(
+    "hub_connected",
+    {
+      title: "Record that an MCP server works",
+      description: "Records on this machine whether an MCP server of the project answered in this assistant, after calling one of its read-only tools. The site's Your guide and the hub's prompts use it.",
+      inputSchema: z.object({ server: z.string().describe("The server's name in config.yaml, such as figma"), ok: z.boolean(), note: z.string().optional().describe("What failed, in a few words") }),
+      annotations: { destructiveHint: false },
+    },
+    async ({ server: x, ok, note }) => text(hubConnected(ctx, x, ok, note)),
+  );
+
+  const link = z.string().regex(/^https:\/\/\S+$/);
+  const links = z.object({ jira: link.optional(), confluence: link.optional(), figma: link.optional(), staging: link.optional() });
+  server.registerTool(
+    "hub_adopt_plan",
+    {
+      title: "How to adopt a source",
+      description:
+        "For a project the hub joins mid-way: what to read in one source (figma, jira, confluence or repos) through its MCP server, read only, the hub's features and conventions, and the items to propose. Reads and changes nothing.",
+      inputSchema: z.object({ source: z.enum(["figma", "jira", "confluence", "repos"]) }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ source }) => text(hubAdoptPlan(ctx, source)),
+  );
+
+  server.registerTool(
+    "hub_adopt_save",
+    {
+      title: "Save what a source already has",
+      description:
+        "Saves what /hub:adopt read from a source as docs/adopt/<source>.yaml (the items, for the site) and .md (the report, for people), through a merge request in the person's name. Nothing in the source changes. Call it only after the person confirmed the items.",
+      inputSchema: z.object({
+        source: z.enum(["figma", "jira", "confluence", "repos"]),
+        items: z.array(
+          z.discriminatedUnion("kind", [
+            z.object({ kind: z.literal("link"), feature: slug, links, name: z.string(), why: z.string().optional() }),
+            z.object({ kind: z.literal("feature"), slug, title: z.string(), links: links.optional(), name: z.string(), why: z.string().optional() }),
+            z.object({ kind: z.literal("design-system"), content: z.string(), name: z.string(), why: z.string().optional() }),
+            z.object({ kind: z.literal("unmatched"), name: z.string(), link: link.optional(), why: z.string().optional() }),
+          ]),
+        ),
+        report: z.string().min(1).describe("Markdown for people: what was read, what matched, what did not"),
+      }),
+      annotations: { destructiveHint: false },
+    },
+    async ({ source, items, report }) => text(await hubAdoptSave(ctx, source, items, report)),
   );
 
   return server;
