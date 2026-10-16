@@ -7,7 +7,8 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { personStatePath, type Person } from "@sdlc-hub/core";
+import { ASSISTANT_INFO, mcpAddCommand, mcpFor, mcpName, mcpSignIn, personStatePath, withCursorMcp, type AssistantId, type Person } from "@sdlc-hub/core";
+import { homedir } from "node:os";
 import { gitIdentity, openProject, personOf } from "@sdlc-hub/git";
 import { claudeSetupCommands, MARKETPLACE, PLUGIN } from "@sdlc-hub/plugin/files";
 import { credentialFill, hostSaves } from "./host-saves.ts";
@@ -50,6 +51,8 @@ export interface SetupOptions {
   release?: string;
   run?: Run;
   now?: () => Date;
+  /** The person's home folder, where Cursor keeps its MCP servers; for tests. */
+  home?: string;
 }
 
 export async function personSetup(o: SetupOptions): Promise<{ ok: boolean; lines: Line[] }> {
@@ -121,8 +124,7 @@ export async function personSetup(o: SetupOptions): Promise<{ ok: boolean; lines
     writeFileSync(file, claudeLocalSettings(existsSync(file) ? readFileSync(file, "utf8") : null, person));
     excludeLocally(o.root, ".claude/settings.local.json");
     say(true, "Wrote your local path rules for Claude Code (.claude/settings.local.json, never committed)");
-    const commands = [...claudeSetupCommands(o.root), ...(project.config.engine === "sdd" ? [["claude", "plugin", "install", "sdd@sdd", "--scope", "local"]] : [])];
-    for (const [cmd, ...args] of commands) {
+    for (const [cmd, ...args] of claudeSetupCommands(o.root)) {
       const r = run(cmd!, args, o.root);
       if (r.status !== 0) say(false, `${[cmd, ...args].join(" ")} failed: ${r.out.split("\n").at(-1) ?? ""}. Run it yourself in ${o.root}.`, false);
     }
@@ -131,6 +133,41 @@ export async function personSetup(o: SetupOptions): Promise<{ ok: boolean; lines
     say(true, `Codex reads the hub's commands from .agents/skills. Open Codex in ${o.root} and trust the project when it asks: only then does it load the hub's MCP server and hooks from .codex/. Approve the hub's hooks with /hooks, and again when they change.`);
   else if (o.assistant === "cursor")
     say(true, `Cursor reads the hub's commands from .agents/skills. Open ${o.root} in Cursor and trust the workspace, then turn on the hub MCP server when Cursor asks (in the CLI: agent mcp enable hub).`);
+
+  // What the engine needs in this assistant, as its adapter says. An adapter from before requires: SDD's plugin.
+  const assistant = (["claude", "codex", "cursor"].includes(o.assistant) ? o.assistant : "claude") as AssistantId;
+  const need = project.engine.requires?.[assistant] ?? (assistant === "claude" && project.config.engine === "sdd" ? { check: "plugin:sdd@sdd", install: ["claude", "plugin", "install", "sdd@sdd", "--scope", "local"] } : undefined);
+  if (need?.install) {
+    const [cmd, ...args] = need.install;
+    const r = run(cmd!, args, o.root);
+    say(r.status === 0, r.status === 0 ? `${ASSISTANT_INFO[assistant].name} has the engine (${need.check})` : `${need.install.join(" ")} failed: ${r.out.split("\n").at(-1) ?? ""}. Run it yourself in ${o.root}.`, false);
+  } else if (need?.hint) say(true, `The engine in ${ASSISTANT_INFO[assistant].name}: ${need.hint}`);
+
+  // The MCP servers of the person's roles, added to their assistant for this checkout. They sign in from it.
+  for (const [id, server] of mcpFor(project.config, person)) {
+    const name = mcpName(id);
+    try {
+      if (assistant === "cursor") {
+        const file = join(o.home ?? homedir(), ".cursor/mcp.json");
+        const text = existsSync(file) ? readFileSync(file, "utf8") : null;
+        if (text && (JSON.parse(text) as { mcpServers?: Record<string, unknown> }).mcpServers?.[id]) continue;
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, withCursorMcp(text, id, server));
+      } else if (assistant === "claude" && run("claude", ["mcp", "get", id], o.root).status === 0) continue;
+      else if (assistant === "codex" && new RegExp(`^\\[mcp_servers\\.(${id}|"${id}")\\]`, "m").test([join(o.home ?? homedir(), ".codex/config.toml")].map((f) => (existsSync(f) ? readFileSync(f, "utf8") : "")).join(""))) continue;
+      else {
+        const [cmd, ...args] = mcpAddCommand(assistant, id, server)!;
+        const r = run(cmd!, args, o.root);
+        if (r.status !== 0) {
+          say(false, `Could not add ${name} to ${ASSISTANT_INFO[assistant].name}: ${r.out.split("\n").at(-1) ?? ""}. Your guide on the site can add it later.`, false);
+          continue;
+        }
+      }
+      say(true, `Added ${name} to ${ASSISTANT_INFO[assistant].name} for your role. Sign in to it: ${mcpSignIn(assistant, id)}`);
+    } catch (e) {
+      say(false, `Could not add ${name}: ${(e as Error).message.split("\n")[0]}. Your guide on the site can add it later.`, false);
+    }
+  }
 
   // Tell the admin's Team page that this person is set up.
   const at = (o.now ?? (() => new Date()))().toISOString().replace(/\.\d+Z$/, "Z");

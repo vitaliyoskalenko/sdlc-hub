@@ -6,7 +6,8 @@
   "description": "The assistant plugin: the MCP server the hub skills call, and the plugin files install writes for Claude Code.",
   "exports": {
     ".": "./src/index.ts",
-    "./files": "./src/files.ts"
+    "./files": "./src/files.ts",
+    "./seen": "./src/seen.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.3.1",

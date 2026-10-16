@@ -2,6 +2,7 @@
 // carries who the person is and where the repositories live, and never a token, key or password, so it can travel
 // by chat or e-mail. Each step checks before it acts, so it is safe to run again. See "What the script does".
 
+import { ASSISTANT_INFO, type AssistantId } from "./mcp.ts";
 import type { Config, Person } from "./schema/project.ts";
 
 export type ScriptShell = "bash" | "powershell";
@@ -17,11 +18,7 @@ export interface ScriptInput {
   by: string;
 }
 
-const ASSISTANT: Record<string, { bin: string; name: string; bash: string; ps: string }> = {
-  claude: { bin: "claude", name: "Claude Code", bash: "curl -fsSL https://claude.ai/install.sh | bash", ps: "irm https://claude.ai/install.ps1 | iex" },
-  codex: { bin: "codex", name: "Codex", bash: "npm install -g @openai/codex", ps: "npm install -g @openai/codex" },
-  cursor: { bin: "agent", name: "Cursor CLI", bash: "see https://cursor.com/cli", ps: "see https://cursor.com/cli" },
-};
+const ASSISTANT = Object.fromEntries(Object.entries(ASSISTANT_INFO).map(([k, a]) => [k, { bin: a.bins[0]!, name: a.name, bash: a.install.bash, ps: a.install.ps }])) as Record<AssistantId, { bin: string; name: string; bash: string; ps: string }>;
 
 /** The address of the git host, with its scheme: config.yaml may hold a bare host name. */
 export const hostAddress = (host: string) => (/^[a-z][a-z0-9+.-]*:\/\//.test(host) ? host.replace(/\/+$/, "") : `https://${host}`);
@@ -44,7 +41,7 @@ function plain(label: string, v: string): string {
 
 export function setupScript(i: ScriptInput): string {
   const { config, person } = i;
-  const a = ASSISTANT[person.assistant ?? "claude"]!;
+  const a = ASSISTANT[(person.assistant ?? "claude") as AssistantId];
   const specs = `${config.git.namespace}/${config.git.repo}`;
   const v = {
     provider: plain("provider", config.git.provider),

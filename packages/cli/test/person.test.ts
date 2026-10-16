@@ -92,3 +92,33 @@ describe("hub doctor", () => {
     expect(print(after.lines)).toContain("✓ You are Iryna S. (iryna.s), qa");
   });
 });
+
+describe("hub setup adds the MCP servers of the person's roles", () => {
+  it("adds those missing from Claude Code for this checkout, and leaves those it has", async () => {
+    const { root, run: real } = clone();
+    const config = join(root, ".hub/config.yaml");
+    writeFileSync(config, readFileSync(config, "utf8") + 'mcp:\n  figma: { url: "https://mcp.figma.com/mcp", roles: [qa] }\n  playwright: { command: npx, args: ["@playwright/mcp@latest"], roles: [qa] }\n  atlassian: { url: "https://mcp.atlassian.com/v1/mcp", roles: [po] }\n');
+    git(root, "commit", "-qam", "mcp");
+    git(root, "push", "-q", "origin", "HEAD:main");
+    const claude: string[] = [];
+    const run: Run = (cmd, args, cwd) => (cmd === "claude" ? (claude.push(args.join(" ")), { status: args.join(" ") === "mcp get figma" ? 0 : args[1] === "get" ? 1 : 0, out: "" }) : real(cmd, args, cwd));
+    const r = await personSetup({ pushOptions: () => [], root, user: "iryna.s", roles: ["qa"], assistant: "claude", run });
+    expect(claude).toContain("mcp add --scope local playwright -- npx @playwright/mcp@latest");
+    expect(claude.some((c) => c.startsWith("mcp add") && c.includes("figma"))).toBe(false);
+    expect(claude.some((c) => c.includes("atlassian"))).toBe(false);
+    expect(print(r.lines)).toContain("✓ Added Playwright to Claude Code for your role. Sign in to it: In Claude Code, type /mcp");
+  });
+
+  it("writes Cursor's servers to ~/.cursor/mcp.json, keeping the person's own", async () => {
+    const { root, run } = clone();
+    const config = join(root, ".hub/config.yaml");
+    writeFileSync(config, readFileSync(config, "utf8").replace("assistants: [claude]", "assistants: [claude, cursor]") + 'mcp:\n  figma: { url: "https://mcp.figma.com/mcp", roles: [qa] }\n');
+    git(root, "commit", "-qam", "mcp");
+    const home = mkdtempSync(join(tmpdir(), "hub-home-"));
+    temp.push(home);
+    execFileSync("mkdir", ["-p", join(home, ".cursor")]);
+    writeFileSync(join(home, ".cursor/mcp.json"), '{ "mcpServers": { "mine": { "url": "https://mine" } } }');
+    await personSetup({ pushOptions: () => [], root, user: "iryna.s", roles: ["qa"], assistant: "cursor", run, home });
+    expect(JSON.parse(readFileSync(join(home, ".cursor/mcp.json"), "utf8")).mcpServers).toEqual({ mine: { url: "https://mine" }, figma: { url: "https://mcp.figma.com/mcp" } });
+  });
+});

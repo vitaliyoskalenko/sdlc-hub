@@ -31,6 +31,7 @@ import { claudeHeadless } from "./headless.ts";
 import { seedDemoUsage } from "./demo-usage.ts";
 import { keyStore } from "@sdlc-hub/usage";
 import { doctor, personSetup, print, remoteUrl } from "./person.ts";
+import { applyFix, readiness, readinessLines } from "./readiness.ts";
 import { report, reportTests } from "./report.ts";
 import { createHubMcp, sessionContext, type ToolContext } from "@sdlc-hub/plugin";
 import { createSaver, flushEvents, queueEvent } from "@sdlc-hub/save";
@@ -88,7 +89,12 @@ const HELP = `SDLC Hub
       record in hub-state again to the person, the admins and the PMs that roles.yaml names now.
 
   hub doctor
-      Checks Node.js, .hub/, who you are, the git host and your assistant's hub plugin.
+      Checks Node.js, .hub/, who you are, the git host, your assistant with the hub's plugin and the engine, and
+      the MCP servers of your role.
+
+  hub tools [--assistant claude|codex|cursor] [--fix <check>] [--json]
+      What your assistant has for the hub: the CLI and its sign-in, the hub's plugin, the engine and the MCP servers
+      of your role. --fix runs the fix of one check (plugin, engine, mcp:<server>), as the site's Your guide does.
 
   hub serve [--port <n>] [--as <user>] [--open <path>] [--plugin-dir <dir>[,<dir>]]
       Serve the site for the product-specs checkout you are in.
@@ -543,8 +549,30 @@ async function doctorCommand() {
   const root = topLevel(process.cwd());
   if (!root) throw new Error("Run hub doctor in your clone of product-specs.");
   const r = doctor(root);
+  // The assistant, the engine and the MCP servers of the person's roles, from the assistant's own CLI.
+  const opened = openProject(root);
+  const person = opened.project?.roles.people.find((p) => p.user === personOf(root, opened.project?.roles));
+  if (person) r.lines.push(...readinessLines(await readiness({ root, open: opened, person })));
   console.log(print(r.lines));
-  if (!r.ok) process.exit(1);
+  if (!r.lines.every((l) => l.ok || l.blocking === false)) process.exit(1);
+}
+
+async function toolsCommand(f: Record<string, string>) {
+  const root = topLevel(process.cwd());
+  if (!root) throw new Error("Run hub tools in your clone of product-specs.");
+  const opened = openProject(root);
+  const person = opened.project?.roles.people.find((p) => p.user === personOf(root, opened.project?.roles));
+  if (!person) throw new Error("Nobody in roles.yaml matches this checkout: run your setup script again.");
+  const a = f["assistant"];
+  const o = { root, open: opened, person, ...(a === "claude" || a === "codex" || a === "cursor" ? { assistant: a as "claude" | "codex" | "cursor" } : {}) };
+  if (f["fix"]) {
+    const r = await applyFix(o, f["fix"]);
+    console.log(`${r.ok ? "✓" : "✗"} ${r.text}`);
+    if (!r.ok) process.exit(1);
+    return;
+  }
+  const r = await readiness(o);
+  console.log(f["json"] ? JSON.stringify(r, null, 2) : print(r.checks.map((c) => ({ ok: c.ok === true, blocking: c.blocks === "all", text: `${c.label}: ${c.text}${c.ok ? "" : c.fix ? ` (fix: node hub/cli.js tools --fix ${c.id})` : c.copy ? ` (${c.copy})` : ""}` }))));
 }
 
 async function testCommand(f: Record<string, string>, slug: string | undefined) {
@@ -557,7 +585,7 @@ async function testCommand(f: Record<string, string>, slug: string | undefined) 
 }
 
 const [command, ...rest] = process.argv.slice(2);
-const run = command === "serve" ? serve : command === "demo" ? demo : command === "init" ? init : command === "report" ? reportCommand : command === "guard" ? guardCommand : command === "mcp" ? mcp : command === "setup" ? setupCommand : command === "sync" ? syncCommand : command === "usage" ? () => usageCommand(rest[0]) : command === "upgrade" ? upgradeCommand : command === "fanout" ? fanoutCommand : command === "connect-teams" ? connectTeamsCommand : command === "recheck" ? recheckCommand : command === "uninstall" ? uninstallCommand : command === "script" ? scriptCommand : command === "test" ? (f: Record<string, string>) => testCommand(f, rest[0]) : command === "doctor" ? doctorCommand : command === "hook" ? (f: Record<string, string>) => hook(flags(rest.slice(1)), rest[0]) : undefined;
+const run = command === "serve" ? serve : command === "demo" ? demo : command === "init" ? init : command === "report" ? reportCommand : command === "guard" ? guardCommand : command === "mcp" ? mcp : command === "setup" ? setupCommand : command === "sync" ? syncCommand : command === "usage" ? () => usageCommand(rest[0]) : command === "upgrade" ? upgradeCommand : command === "fanout" ? fanoutCommand : command === "connect-teams" ? connectTeamsCommand : command === "recheck" ? recheckCommand : command === "uninstall" ? uninstallCommand : command === "script" ? scriptCommand : command === "test" ? (f: Record<string, string>) => testCommand(f, rest[0]) : command === "doctor" ? doctorCommand : command === "tools" ? toolsCommand : command === "hook" ? (f: Record<string, string>) => hook(flags(rest.slice(1)), rest[0]) : undefined;
 if (!run) {
   console.log(HELP);
   process.exit(command && command !== "help" && command !== "--help" ? 1 : 0);
