@@ -70,6 +70,24 @@ describe("whether the person's assistant is ready", () => {
     expect(by["mcp:playwright"]).toMatchObject({ ok: false, fix: "Add Playwright" });
   });
 
+  it("counts the plugin folders the console loads with --plugin-dir, as the console's Claude Code has them", async () => {
+    const m = machine(["claude"]);
+    const dirs = ["hub", "sdd"].map((name) => {
+      const d = join(m.home, `plugin-${name}`);
+      mkdirSync(join(d, ".claude-plugin"), { recursive: true });
+      writeFileSync(join(d, ".claude-plugin/plugin.json"), JSON.stringify({ name, version: "1.0.0" }));
+      return d;
+    });
+    // Claude Code's own list has neither: nothing was installed on this machine.
+    const none: AsyncRun = async (cmd, args, cwd, ms) => (args.join(" ") === "plugin list --json" ? { status: 0, out: "[]" } : claudeLike(m.root)(cmd, args, cwd, ms));
+    const without = Object.fromEntries((await readiness({ root: m.root, open: m.open, person: m.qa, env: m.env, home: m.home, run: none })).checks.map((c) => [c.id, c]));
+    expect(without["plugin"]).toMatchObject({ ok: false });
+    const r = await readiness({ root: m.root, open: m.open, person: m.qa, env: m.env, home: m.home, run: none, pluginDirs: [...dirs, join(m.home, "not-a-plugin")] });
+    const by = Object.fromEntries(r.checks.map((c) => [c.id, c]));
+    expect(by["plugin"]).toMatchObject({ ok: true });
+    expect(by["engine"]).toMatchObject({ ok: true });
+  });
+
   it("a designer is not asked for QA's browser", async () => {
     const m = machine(["claude"]);
     const designer = m.open.project!.roles.people.find((p) => p.roles.includes("designer"))!;

@@ -70,6 +70,17 @@ export interface ReadinessOptions {
   platform?: NodeJS.Platform;
   home?: string;
   now?: () => Date;
+  /** Plugin folders Claude Code in the console loads with --plugin-dir: a plugin there counts as installed. */
+  pluginDirs?: string[];
+}
+
+/** The name in a plugin folder's .claude-plugin/plugin.json, if it is one. */
+function pluginName(dir: string): string | undefined {
+  try {
+    return (JSON.parse(readFileSync(join(dir, ".claude-plugin/plugin.json"), "utf8")) as { name?: string }).name;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A program on PATH, as the shell would find it. */
@@ -157,7 +168,10 @@ export async function readiness(o: ReadinessOptions): Promise<Readiness> {
     }
   }
   const here = real(o.root);
+  const loaded = new Set((o.pluginDirs ?? []).map(pluginName).filter((n): n is string => !!n));
   const hasPlugin = (id: string): boolean | null => {
+    // A plugin id is name@marketplace; one loaded with --plugin-dir has no marketplace.
+    if (loaded.has(id.split("@")[0]!)) return true;
     if (!plugins) return null;
     return plugins.some((p) => p.id === id && p.enabled !== false && (p.scope === "user" || !p.projectPath || real(p.projectPath) === here));
   };

@@ -56,6 +56,20 @@ test.describe.serial("saves from the site", () => {
     await pm.close();
   });
 
+  test("the PM's epic task: name the teams first, then sign off; the sign-off is not listed twice", async ({ page }) => {
+    // returns-portal is at epic now: the test above signed off clarify.
+    await page.goto(`${DEMO}/?as=maksym.d`);
+    await page.locator("[data-task]", { hasText: "epic is ready for you" }).first().click();
+    const sheet = page.locator("#sheet .sheet");
+    await expect(sheet.locator("#todo-run")).toHaveCount(0);
+    await expect(sheet.locator("#todo-teams")).toContainText("No team is named yet.");
+    await expect(sheet.locator("#signoff")).toBeDisabled();
+    await expect(sheet.locator("#todo-sign")).toContainText("Name the teams and their leads first");
+    await sheet.locator("#todo-teams-edit").click();
+    await expect(page.locator("#sheet")).toHaveCount(0);
+    await expect(page.locator("#details-form #df-teams")).toBeVisible();
+  });
+
   test("someone whose gate it is not sees no Sign off", async ({ page }) => {
     await step(page, "maksym.d", "order-webhooks", "tech-design");
     await expect(page.locator("#signoff")).toHaveCount(0);

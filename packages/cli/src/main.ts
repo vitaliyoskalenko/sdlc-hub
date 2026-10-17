@@ -188,15 +188,16 @@ async function serve(f: Record<string, string>) {
   // The console starts the person's own assistant with the command they clicked, in this checkout.
   // --plugin-dir: Claude Code in the console loads these plugin folders, for a machine without the hub's plugin installed.
   // A stage of a team repository runs in the person's clone of it, when the hub hands it to them.
+  const pluginDirs = f["plugin-dir"] ? f["plugin-dir"].split(",").map((d) => resolve(d)) : undefined;
   const console_ = consoleHandler({
     root,
     assistants: () => first.project!.config.assistants,
     engineRun: teamRun({ root, open: () => openProject(root), user, record: eventRecorder(root) }),
     clones: clonesOf(() => openProject(root)),
-    ...(f["plugin-dir"] ? { claudePluginDirs: f["plugin-dir"].split(",").map((d) => resolve(d)) } : {}),
+    ...(pluginDirs ? { claudePluginDirs: pluginDirs } : {}),
   });
-  // Readiness of the person's assistant, for the console's buttons and Your guide.
-  const ready = readinessHandler(root);
+  // Readiness of the person's assistant, for the console's buttons and Your guide: it counts the --plugin-dir folders.
+  const ready = readinessHandler(root, undefined, pluginDirs);
   const server = await listen(() => openProject(root), user, Number(f["port"] ?? 4173), false, { ...(actions ? { actions } : {}), usageKey, console: console_, readiness: ready });
   watchFiles([root], server);
   console.log(`SDLC Hub · ${first.project.config.project.name} · ${user}\nServing http://127.0.0.1:${server.port} (this machine only)\nCtrl+C stops the server.`);
@@ -356,13 +357,13 @@ function stopWithSessions(c: ReturnType<typeof consoleHandler>, stop: () => void
 }
 
 /** The readiness of this person's assistant, for the site: cached for a minute, as the checks take a few seconds. */
-function readinessHandler(root: string, now?: () => string): ReadinessHandler {
+function readinessHandler(root: string, now?: () => string, pluginDirs?: string[]): ReadinessHandler {
   let cache: { at: number; key: string; value: Promise<Readiness> } | undefined;
   const opts = (user: string, assistant?: string) => {
     const open = openProject(root, now ? { now: now() } : {});
     const person = open.project?.roles.people.find((p) => p.user === user);
     if (!person) return undefined;
-    return { root, open, person, ...(assistant === "claude" || assistant === "codex" || assistant === "cursor" ? { assistant: assistant as "claude" | "codex" | "cursor" } : {}) };
+    return { root, open, person, ...(pluginDirs ? { pluginDirs } : {}), ...(assistant === "claude" || assistant === "codex" || assistant === "cursor" ? { assistant: assistant as "claude" | "codex" | "cursor" } : {}) };
   };
   return {
     async get(user, assistant, fresh) {

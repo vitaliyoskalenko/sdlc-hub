@@ -4,7 +4,7 @@
 import { contentHash } from "./content/hash.ts";
 import type { Change } from "./access.ts";
 import type { FeatureState, Project } from "./detect.ts";
-import { parseBugFile, parseSignoffs } from "./files.ts";
+import { parseBugFile, parseFeature, parseSignoffs } from "./files.ts";
 import { splitFrontMatter } from "./parse.ts";
 import { BUG_STATUSES, SEVERITIES } from "./schema/feature.ts";
 import type { FileSource } from "./source.ts";
@@ -49,6 +49,19 @@ export function approvedFile(project: Project, specs: FileSource, slug: string, 
 }
 
 const q = (s: string) => JSON.stringify(s);
+
+/**
+ * Why a pass of this step cannot be signed yet, beyond its evidence: epic approves the teams and their leads, so
+ * feature.yaml must name at least one. Undefined when nothing stands in the way.
+ */
+export function passBlocker(specs: FileSource, slug: string, step: string): string | undefined {
+  if (step !== "epic") return undefined;
+  const path = `docs/features/${slug}/hub/feature.yaml`;
+  const text = specs.read(path);
+  const teams = text ? parseFeature(text, path).value?.teams : undefined;
+  if (!teams || !Object.keys(teams).length) return "Name the teams and their leads first, with Edit details on the feature: the epic sign-off approves them, and tasks and the shared files go to those teams";
+  return undefined;
+}
 
 /** The change to signoffs.yaml that records the action: the file on main with one entry appended. */
 export function signoffChange(project: Project, specs: FileSource, slug: string, user: string, action: SignoffAction, at: string): Change {

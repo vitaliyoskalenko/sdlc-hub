@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, type FeatureDetail, type TestRun } from "./api.ts";
 import { RecheckCard } from "./recheck.tsx";
-import { collectTasks, SCREEN, stagePrompt, stepCommand, TASK_LABEL, waitsOf } from "./feature.tsx";
+import { collectTasks, passWhyOf, SCREEN, stagePrompt, stepCommand, TASK_LABEL, waitsOf } from "./feature.tsx";
 import { SignoffBox } from "./saves.tsx";
 import { RunButton } from "./console.tsx";
 import type { Action } from "./home.tsx";
@@ -20,6 +20,8 @@ const SITE_HINT: Record<Action["kind"], string> = {
   qa: "The verdicts, the bugs, the test runs and the final decision are on the feature's QA screen.",
   recheck: "What changed is on the step's panel on the Flow screen, with No change needed.",
 };
+
+type Leave = (path: string, params?: Record<string, string | undefined>) => void;
 
 export function TaskPage({ action, close }: { action: Action; close: () => void }) {
   const { me, project, assistant, go, version } = useApp();
@@ -110,7 +112,7 @@ export function TaskPage({ action, close }: { action: Action; close: () => void 
                 </>
               )}
             </p>
-            <Detail action={action} detail={d} />
+            <Detail action={action} detail={d} leave={leave} />
             {cmd && action.kind !== "step" && (
               <div class="card">
                 <span class="k">In your assistant</span>
@@ -132,7 +134,7 @@ export function RunResult({ run }: { run: TestRun }) {
 }
 
 /** The detail the action needs. */
-function Detail({ action, detail }: { action: Action; detail: FeatureDetail }) {
+function Detail({ action, detail, leave }: { action: Action; detail: FeatureDetail; leave: Leave }) {
   const { me, project } = useApp();
   const dev = me.roles.includes("dev") && !!me.team;
 
@@ -268,14 +270,14 @@ function Detail({ action, detail }: { action: Action; detail: FeatureDetail }) {
     );
   }
 
-  return <WhatToDo detail={detail} id={action.step} />;
+  return <WhatToDo detail={detail} id={action.step} leave={leave} />;
 }
 
 /**
  * A step that is yours, as what to do in order: run it in your assistant, then approve it or send it back. The step's
  * full panel, with its time, evidence and history, is one click away on the feature.
  */
-function WhatToDo({ detail, id }: { detail: FeatureDetail; id: string }) {
+function WhatToDo({ detail, id, leave }: { detail: FeatureDetail; id: string; leave: Leave }) {
   const { me, project, assistant, go } = useApp();
   const s = project.flow.steps.find((x) => x.id === id)!;
   const st = detail.state.steps.find((x) => x.id === id) ?? { id, role: s.role, status: "todo" as const };
@@ -283,11 +285,15 @@ function WhatToDo({ detail, id }: { detail: FeatureDetail; id: string }) {
   const text = STEP[id];
   const docs = new Set(detail.documents.map((x) => x.path));
   const signs = detail.awaiting.includes(id) && !!s.gate && s.gate.role !== "auto" && (st.waitingOn ?? []).includes(me.user);
-  // A stage to run comes first, unless its result is already there and only the sign-off waits.
-  const runs = st.status !== "signoff" && st.status !== "done" && me.roles.includes(s.role);
   const { engine, prompt } = stagePrompt(project, assistant, s, detail);
   const cmd = stepCommand(assistant, s, st, detail.state.current, slug);
-  const n = (runs ? 1 : 0) + (signs ? 1 : 0);
+  // A stage to run comes first, unless its result is already there and only the sign-off waits. A step whose command
+  // is the sign-off itself (epic, accept) has nothing to run: the sign-off below is the same thing.
+  const runs = st.status !== "signoff" && st.status !== "done" && me.roles.includes(s.role) && !(signs && cmd === hubCmd(assistant, "signoff", `${id} ${slug}`));
+  // Epic approves the teams and their leads: they are named first, in the feature's details.
+  const names_ = id === "epic" && me.roles.some((r) => r === "pm" || r === "admin");
+  const teams = Object.entries(detail.feature?.teams ?? {});
+  const n = (runs ? 1 : 0) + (names_ ? 1 : 0) + (signs ? 1 : 0);
   return (
     <div class="card todo" id="what-to-do">
       <span class="k">What to do</span>
@@ -325,10 +331,30 @@ function WhatToDo({ detail, id }: { detail: FeatureDetail; id: string }) {
             )}
           </li>
         )}
+        {names_ && (
+          <li id="todo-teams">
+            <b>Name the teams and their leads</b>
+            <span class="muted">{text?.what ?? ""}</span>
+            {teams.length ? (
+              <span class="muted">
+                {"\u2713"} {teams.map(([t, x]) => `${teamName(project, t)}: ${names(project, [x.lead]).replace(/\.$/, "")}`).join(" · ")}
+                {detail.feature?.ui === false ? " · no user interface" : ""}
+              </span>
+            ) : (
+              <span class="muted">No team is named yet.</span>
+            )}
+            <div class="row">
+              <button type="button" class={`btn${teams.length ? "" : " pri"}`} id="todo-teams-edit" onClick={() => leave(`/features/${slug}`, { edit: "details" })}>
+                {teams.length ? "Change the teams" : "Name the teams"}
+              </button>
+            </div>
+            <span class="muted">Or in your assistant: {hubCmd(assistant, "signoff", `${id} ${slug}`)} asks for them too.</span>
+          </li>
+        )}
         {signs && (
           <li id="todo-sign">
-            <b>{runs ? "Then approve the result, or send it back" : "Approve the result, or send it back"}</b>
-            <SignoffBox slug={slug} step={id} />
+            <b>{runs || names_ ? "Then approve the result, or send it back" : "Approve the result, or send it back"}</b>
+            <SignoffBox slug={slug} step={id} passWhy={passWhyOf(id, detail)} />
           </li>
         )}
         {!runs && !signs && (

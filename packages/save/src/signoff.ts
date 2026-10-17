@@ -1,7 +1,7 @@
 // A sign-off or a return of a gate, saved: checked with the same guard that runs at merge, on main as it is on the
 // remote, and only then pushed. The site's action and the plugin's hub_signoff and hub_return both use this.
 
-import { adoptChanges, approvedFile, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
+import { adoptChanges, approvedFile, passBlocker, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
 import { Pending, Unchanged, type Save, type Saver } from "./index.ts";
 
 export type SaveOutcome =
@@ -24,6 +24,9 @@ export interface SignoffInput {
   /** The time the entry records, ISO 8601 without fractions. */
   at: string;
 }
+
+/** The step is not ready to be signed off on main: the reason says what is missing. */
+class NotReady extends Error {}
 
 class Refused extends Error {
   constructor(readonly findings: Finding[]) {
@@ -63,6 +66,8 @@ export async function saveSignoff(i: SignoffInput): Promise<SaveOutcome> {
     build: (main, p) => {
       // This checkout may not have the newer main yet: a sign-off main already has is not made twice.
       if (action.decision === "pass" && signedOnMain(p, main, slug, step, i.user)) throw new Unchanged(`main has your sign-off of ${step} already; this checkout shows it once it has the newer main (node hub/cli.js sync)`);
+      const blocked = action.decision === "pass" ? passBlocker(main, slug, step) : undefined;
+      if (blocked) throw new NotReady(blocked);
       return signoffChange(p, main, slug, i.user, action, i.at);
     },
     fallback: i.project,
@@ -470,6 +475,7 @@ async function checkedSave(saver: Saver, user: string, o: { label: string; title
   } catch (e) {
     if (e instanceof Refused) return { ok: false, code: "refused", error: "hub-guard would refuse this", findings: e.findings };
     if (e instanceof Unchanged) return { ok: false, code: "unchanged", error: e.message };
+    if (e instanceof NotReady) return { ok: false, code: "not-waiting", error: e.message };
     if (e instanceof Pending) return { ok: false, code: "pending", error: e.message };
     return { ok: false, code: "failed", error: (e as Error).message };
   }

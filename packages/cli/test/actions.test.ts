@@ -277,6 +277,29 @@ describe("the demo's stand-in for the git host", () => {
     expect(git(remote, "branch", "--list", "hub/*")).toBe("");
   });
 
+  it("refuses the epic sign-off until feature.yaml names the teams and their leads", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "hub-demohost-"));
+    temp.push(dir);
+    const fixture = fixtures["demo"]!;
+    const { root } = materialize(fixture, dir);
+    const remote = addDemoRemote(root);
+    const host = demoHost({ root, remote, delayMs: 0 });
+    const handler = actionHandler({ root, identity: (u) => ({ name: u, email: `${u}@example.com` }), pushOptions: () => [], afterPush: host.afterPush, now: () => new Date("2026-10-08T10:00:00Z") });
+    const ctxNow = () => {
+      const opened = openProject(root, { now: fixture.now });
+      return { project: opened.project!, specs: opened.view.specs, state: (slug: string) => detectFeature(opened.project!, opened.view, slug), emit: () => undefined } satisfies ActionContext;
+    };
+    expect((await handler.handle("POST", "/signoff", "olena.k", { slug: "returns-portal", step: "clarify", decision: "pass" }, ctxNow())).status).toBe(202);
+    await host.idle();
+    const feature = git(root, "show", "HEAD:docs/features/returns-portal/hub/feature.yaml");
+    expect(feature).not.toMatch(/^teams:/m);
+    const early = await handler.handle("POST", "/signoff", "maksym.d", { slug: "returns-portal", step: "epic", decision: "pass" }, ctxNow());
+    expect(early).toMatchObject({ status: 409, body: { error: expect.stringMatching(/Name the teams and their leads first/) } });
+    expect((await handler.handle("POST", "/details", "maksym.d", { slug: "returns-portal", edit: { teams: { backend: { lead: "taras.m" } } } }, ctxNow())).status).toBe(202);
+    await host.idle();
+    expect((await handler.handle("POST", "/signoff", "maksym.d", { slug: "returns-portal", step: "epic", decision: "pass" }, ctxNow())).status).toBe(202);
+  });
+
   it("records a refusal in hub-state and deletes the branch, and the site sees why", async () => {
     const dir = mkdtempSync(join(tmpdir(), "hub-demohost-"));
     temp.push(dir);

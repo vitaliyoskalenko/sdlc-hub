@@ -46,7 +46,8 @@ const GATE_BY: Record<string, string> = {
 
 export function Feature({ slug, tab, params }: { slug: string; tab: string; params: URLSearchParams }) {
   const { version, features, go, project, me, seen } = useApp();
-  const [editing, setEditing] = useState(false);
+  // ?edit=details opens the details form: the task page of epic sends the PM here to name the teams.
+  const [editing, setEditing] = useState(params.get("edit") === "details");
   // Opening a feature takes what changed in it as seen.
   const changed = seen.changed(slug);
   useEffect(() => {
@@ -532,6 +533,11 @@ export function stepCommand(a: Parameters<typeof hubCmd>[0], s: FlowStep, st: St
   return hubCmd(a, "run", `${s.id} ${slug}`);
 }
 
+/** Why Sign off waits, as the server would refuse it: epic approves the teams and their leads, so they come first. */
+export function passWhyOf(step: string, detail: FeatureDetail): string | undefined {
+  return step === "epic" && !Object.keys(detail.feature?.teams ?? {}).length ? "Name the teams and their leads first, with Edit details: the sign-off approves them." : undefined;
+}
+
 /** The engine commands a step passes its stage to, and the prompt the hub hands over with them. */
 export function stagePrompt(project: ReturnType<typeof useApp>["project"], assistant: ReturnType<typeof useApp>["assistant"], s: FlowStep, detail: FeatureDetail): { engine: string[]; prompt: string } {
   const slug = detail.state.slug;
@@ -652,7 +658,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
           </>
         )}
       </div>
-      {detail.awaiting.includes(id) && gateOwner && <SignoffBox slug={slug} step={id} />}
+      {detail.awaiting.includes(id) && gateOwner && <SignoffBox slug={slug} step={id} passWhy={passWhyOf(id, detail)} />}
       {SCREEN[id] && (
         <div class="row">
           <button type="button" class="btn" data-screen={SCREEN[id]![0]} onClick={() => go(`/features/${slug}/${SCREEN[id]![0]}`)}>

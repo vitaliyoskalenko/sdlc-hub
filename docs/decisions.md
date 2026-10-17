@@ -2,6 +2,18 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-17: Revision 77, epic names the teams before its sign-off; --plugin-dir counts as installed
+
+### The epic sign-off waits for the teams and their leads
+- **Decision:** A pass of epic is refused, by the same save the site and `hub_signoff` use, until `feature.yaml` on `main` names at least one team with its lead. The task page lists "Name the teams and their leads" first, with a button to the feature's details, and Sign off says why it waits. A step whose assistant command is the sign-off itself (epic, accept) no longer lists the same action twice. The CI guard does not check it yet: a sign-off written by hand still passes.
+- **Why:** The owner's task page for epic offered "Record epic in your assistant" (`/hub:signoff epic`) and then Sign off, the same action twice, and Sign off was active with no team named, which would have sent the feature on with no team to hand tasks and shared files to.
+- **By:** Proposed (from the owner's report).
+
+### A plugin loaded with --plugin-dir counts as installed
+- **Decision:** The readiness checks count a plugin folder passed to `hub serve --plugin-dir` (by the name in its `.claude-plugin/plugin.json`) as installed, for the hub's plugin and for the engine.
+- **Why:** On the cycle, Claude Code's own registry has no hub plugin by design; the console loads it with `--plugin-dir`, but Run in Claude Code was disabled as "does not have the hub's commands".
+- **By:** Proposed.
+
 ## 2026-10-17: Revision 76, the site pulls what others merged
 
 ### The server pulls main and hub-state when a page opens and every two minutes
