@@ -250,6 +250,11 @@ export function useAction() {
   return { run, busy, problem: view };
 }
 
+/** My sign-off or return of a step that is on its way to main: the step waits for it to merge, not for me. */
+export function sentDecision(saves: Save[], slug: string, step: string): Save | undefined {
+  return saves.find((x) => (x.state === "pending" || x.state === "queued") && x.meta?.["kind"] === "signoff" && x.meta?.["slug"] === slug && x.meta?.["step"] === step && x.meta?.["decision"] !== "confirm");
+}
+
 /** My saves of one kind in a feature that are not merged yet. */
 export function usePending(slug: string, kind: string) {
   const { saves } = useApp();

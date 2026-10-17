@@ -12,7 +12,7 @@ import { QA } from "./qa.tsx";
 import { ValidateCard } from "./validate.tsx";
 import { causeText, RecheckCard, recheckDoc, recheckFor, recheckList } from "./recheck.tsx";
 import { Release } from "./release.tsx";
-import { PendingList, SignoffBox, useAction, usePending } from "./saves.tsx";
+import { PendingList, SaveState, sentDecision, SignoffBox, useAction, usePending } from "./saves.tsx";
 import { Cmd, CopyButton, jiraKey, Link, names, Pill, personName, RoleChip, StatusPill, teamName, useApp, waitText, WatchText } from "./ui.tsx";
 
 
@@ -187,7 +187,7 @@ export function Feature({ slug, tab, params }: { slug: string; tab: string; para
 }
 
 function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: string }) {
-  const { me, project, go } = useApp();
+  const { me, project, go, saves } = useApp();
   if (f.released)
     return (
       <div class="now">
@@ -217,10 +217,12 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   const i = steps.findIndex((s) => s.id === f.current);
   const next = steps.slice(i + 1).find((s, k) => detail.state.steps[i + 1 + k]?.status !== "skipped");
   const role = f.role ?? steps[i]?.role ?? "";
-  const mine = f.waitingOn.includes(me.user) || me.roles.includes(role);
+  // The person's sign-off or return of this step is on its way to main: the step waits for the merge, not for them.
+  const sent = sentDecision(saves, f.slug, f.current);
+  const mine = !sent && (f.waitingOn.includes(me.user) || me.roles.includes(role));
   // A document of theirs built on an older spec: the person's move even when the current step is someone else's.
   const myRecheck = f.rechecks.find((r) => recheckFor(me, project, r) === "owner");
-  const lead = f.status === "signoff" ? "Waiting for the sign-off of " : f.status === "returned" ? "Returned to " : "With ";
+  const lead = sent ? "" : f.status === "signoff" ? "Waiting for the sign-off of " : f.status === "returned" ? "Returned to " : "With ";
   const who = f.waitingOn.length ? names(project, f.waitingOn) : f.by ? names(project, [f.by]) : "";
   return (
     <div class={`now${mine || myRecheck ? " mine" : ""}`}>
@@ -233,12 +235,10 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
           </b>
           <StatusPill status={f.status} />
         </span>
-        <span class="muted">
-          {lead}
-          {roleOf(role).n}
-          {who ? ` (${who})` : ""}
-          {f.reason ? ` · ${f.reason}` : ""}
-          {next ? ` · then step ${steps.indexOf(next) + 1}, ${next.id}` : ""}
+        <span class="muted" id={sent ? "now-sent" : undefined}>
+          {sent ? `Your ${sent.meta?.["decision"] === "return" ? "return" : "sign-off"} is waiting to merge` : `${lead}${roleOf(role).n}${who ? ` (${who})` : ""}`}
+          {f.reason && !sent ? ` · ${f.reason}` : ""}
+          {next && sent?.meta?.["decision"] !== "return" ? ` · then step ${steps.indexOf(next) + 1}, ${next.id}` : ""}
         </span>
         {f.crossWaits.map((w) => (
           <span key={w.on} class="waitline">
@@ -267,6 +267,11 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
             <button type="button" class="btn pri sm" id="now-recheck-open" onClick={() => go(`/features/${f.slug}`, { step: myRecheck.step })}>
               Recheck {recheckDoc(project, f.slug, myRecheck)}
             </button>
+          </>
+        ) : sent ? (
+          <>
+            <SaveState save={sent} />
+            <span class="muted">Nothing else is needed from you</span>
           </>
         ) : (
           <span class="muted">Nothing for you to do here now</span>

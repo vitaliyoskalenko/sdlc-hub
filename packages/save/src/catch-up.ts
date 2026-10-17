@@ -1,0 +1,56 @@
+// Brings the person's checkout to main of the remote, as far as git allows without losing anything of theirs. The
+// site reads the working tree, so a save that merged on the host shows only once the checkout has it. hub sync does
+// this, and so does the local server when one of the person's saves merges.
+
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+
+export type CatchUp =
+  | { result: "current" }
+  /** kept: changes of the person's own stayed in the checkout. */
+  | { result: "moved"; kept: boolean }
+  | { result: "other-branch"; branch: string }
+  /** The newer main changes files the person changed too; nothing moved. */
+  | { result: "own-changes" }
+  | { result: "failed"; detail: string };
+
+const git = (root: string, args: string[]) => spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd: root, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+
+/**
+ * A stage's files, saved through a merge request, stay in the checkout until main has them. Each file whose content
+ * main now has goes back to the last commit, so main can move on; any other change of the person's own stays.
+ */
+function dropMerged(root: string, mainRef: string) {
+  const parts = git(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]).stdout.split("\0").filter(Boolean);
+  for (let i = 0; i < parts.length; i++) {
+    const code = parts[i]!.slice(0, 2);
+    const path = parts[i]!.slice(3);
+    if (/R|C/.test(code)) {
+      i++;
+      continue;
+    }
+    const local = existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : undefined;
+    const merged = git(root, ["show", `${mainRef}:${path}`]);
+    const onMain = merged.status === 0 ? merged.stdout : undefined;
+    if (local !== onMain) continue;
+    if (code === "??") rmSync(join(root, path));
+    else git(root, ["checkout", "-q", "HEAD", "--", path]);
+  }
+}
+
+/** Fast-forwards the checkout's main to the remote's, as last fetched. Fetches nothing. */
+export function catchUpMain(root: string, remote = "origin", target = "main"): CatchUp {
+  const mainRef = `refs/remotes/${remote}/${target}`;
+  const branch = git(root, ["rev-parse", "--abbrev-ref", "HEAD"]).stdout.trim();
+  if (branch !== target) return { result: "other-branch", branch };
+  if (git(root, ["merge-base", "--is-ancestor", mainRef, "HEAD"]).status === 0) return { result: "current" };
+  dropMerged(root, mainRef);
+  const dirty = git(root, ["status", "--porcelain"]).stdout.trim() !== "";
+  // Git moves main on over changes of the person's own only when the newer main leaves those files alone.
+  const ff = git(root, ["merge", "-q", "--ff-only", mainRef]);
+  if (ff.status === 0) return { result: "moved", kept: dirty };
+  const out = `${ff.stdout}${ff.stderr}`.trim();
+  if (/would be overwritten/.test(out)) return { result: "own-changes" };
+  return { result: "failed", detail: out.split("\n").at(-1) ?? "" };
+}

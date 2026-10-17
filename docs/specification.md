@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Oct 16, 2026 · @Vitaliy · revision 74
+Oct 17, 2026 · @Vitaliy · revision 75
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -881,10 +881,11 @@ guard:
 
 ### Saving, conflicts and work offline
 
-- The local server commits in its own git worktree (`.git/sdlc-hub/worktree`) and never touches the checkout the assistant works in. Its record of saves is `.git/sdlc-hub/saves.json`, outside the repository.
+- The local server commits in its own git worktree (`.git/sdlc-hub/worktree`) and never commits in the checkout the assistant works in. Its record of saves is `.git/sdlc-hub/saves.json`, outside the repository.
 - A save is one branch, `hub/<user>/<label>-<time>`, cut from `main` of the remote as it is at that moment. On GitLab it is pushed with push options that open the merge request and set it to merge when the pipeline succeeds. So git alone is enough, over HTTPS or SSH, and a person needs no API token.
 - Before it pushes, the server runs the same guard on the change against `main` of the remote. A change the guard would refuse is not pushed, and the site shows the path and the rule at once.
-- A save is pending until its merge request merges: until `main` has its commit, or the same contents after a squash. The site shows it as pending with a link.
+- A save is pending until its merge request merges: until `main` has its commit, or the same contents after a squash. The site shows it as pending with a link, and while a sign-off or a return is pending the feature's Now strip and Home say it is on its way instead of asking for it again.
+- The site reads the working tree, so when it sees one of the person's saves merge, the server brings the checkout's `main` up to date as sync does, and the step moves on in the site too. A sign-off that `main` already has (the person's pass of the same file content, the step's last entry) is not saved again.
 - If `hub-guard` refuses the change at merge, the job writes the reason to `hub-state` at `saves/<user>/<label>-<time>.json` and deletes the branch with `HUB_STATE_TOKEN`, which closes the merge request. The person's site reads the record and shows the path and the rule. Only `hub/<user>/…` branches are closed this way; a refused merge request opened by hand just fails its pipeline.
 - The site saves sign-offs and returns, Team, QA's verdicts, bugs (QA files and edits them, the owning team changes the status), the QA decision, and the release fields of each role. The plugin saves the same through its tools.
 - One change per file at a time: while a person's save of a file waits to merge, a second save of that file is refused with the reason, because it would conflict with the first. The site's controls wait and say so.
@@ -895,7 +896,7 @@ guard:
 
   If lines still conflict, the save shows as "conflicts". The person chooses: Keep mine puts their version on the newest `main`, and Use the newer one drops the save (on GitHub its pull request is closed).
 - Without a connection, a save is made on `main` as the machine last saw it and queued. It is sent at the next look at the saves (the site checks every few seconds) or at `hub sync`.
-- Sync fast-forwards `main` only when the tree is clean, and says so otherwise.
+- Sync fast-forwards `main` when the checkout is on `main`: files whose content `main` already has (a stage's files whose merge request merged) are put back first, other changes of the person's own stay, and `main` waits, saying why, when the newer `main` changes those files too.
 
 ### Team repositories and fan-out
 

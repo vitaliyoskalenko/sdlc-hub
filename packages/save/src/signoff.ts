@@ -1,7 +1,7 @@
 // A sign-off or a return of a gate, saved: checked with the same guard that runs at merge, on main as it is on the
 // remote, and only then pushed. The site's action and the plugin's hub_signoff and hub_return both use this.
 
-import { adoptChanges, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
+import { adoptChanges, approvedFile, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
 import { Pending, Unchanged, type Save, type Saver } from "./index.ts";
 
 export type SaveOutcome =
@@ -60,9 +60,24 @@ export async function saveSignoff(i: SignoffInput): Promise<SaveOutcome> {
     label: `${action.decision === "pass" ? "signoff" : "return"}-${step}-${slug}`,
     title: `${action.decision === "pass" ? "Sign off" : "Return"} ${step} of ${slug}`,
     meta: { kind: "signoff", slug, step, decision: action.decision },
-    build: (main, p) => signoffChange(p, main, slug, i.user, action, i.at),
+    build: (main, p) => {
+      // This checkout may not have the newer main yet: a sign-off main already has is not made twice.
+      if (action.decision === "pass" && signedOnMain(p, main, slug, step, i.user)) throw new Unchanged(`main has your sign-off of ${step} already; this checkout shows it once it has the newer main (node hub/cli.js sync)`);
+      return signoffChange(p, main, slug, i.user, action, i.at);
+    },
     fallback: i.project,
   });
+}
+
+/** The step's last entry on main is this person's pass of the file as main has it now. */
+function signedOnMain(p: Project, main: FileSource, slug: string, step: string, user: string): boolean {
+  const path = `docs/features/${slug}/hub/signoffs.yaml`;
+  const text = main.read(path);
+  const last = (text ? (parseSignoffs(text, path).value ?? []) : []).filter((e) => e.step === step).at(-1);
+  if (last?.decision !== "pass" || last.user !== user) return false;
+  const file = approvedFile(p, main, slug, step);
+  const content = file ? main.read(file) : undefined;
+  return content === undefined ? !last.hash : last.hash === contentHash(content);
 }
 
 /** "No change needed": the owner checked their step against what changed under it. The guard checks the owner. */

@@ -159,7 +159,7 @@ function Root() {
 
   // Hooks that need the person and the features run before the early returns below, with what is loaded so far.
   const seen = useSeen(project, session?.me?.user, features);
-  const acts = session?.me && project && features ? actionsFor(session.me, project, features) : null;
+  const acts = session?.me && project && features ? actionsFor(session.me, project, features, saves.list) : null;
   useActionNotifications(acts, session?.me?.user, openTask);
 
   // A #section part names a heading of the page, not a page.

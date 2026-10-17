@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-17: Revision 75, a merged save shows in the site at once
+
+### The server brings the checkout to main when a save of the person's merges
+- **Decision:** When the site sees one of the person's saves merge, the local server fast-forwards the checkout's `main` the way `hub sync` does: files whose content `main` already has go back first, the person's other changes stay, and nothing moves when the checkout is on another branch or the newer `main` changes files they changed. The server still commits only in its own worktree. While a sign-off or a return waits to merge, the Now strip and Home no longer ask for it. A pass that `main` already has for the same content is refused as unchanged.
+- **Why:** The owner signed off clarify on the self-managed GitLab: the merge request merged, but the site reads the working tree, which nothing had pulled, so Sign off came back and was pressed three times (three merged sign-offs). The Now strip said "Your move" while the sign-off waited to merge.
+- **By:** Proposed (from the owner's report).
+
 ## 2026-10-16: Revision 74, one person in several roles
 
 ### A person may hold adjacent roles, and does all of them

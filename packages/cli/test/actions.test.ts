@@ -121,6 +121,43 @@ describe("sign-off and return from the site", () => {
     expect((await handler.handle("POST", "/signoff", "olena.k", { slug: "returns-portal", step: "clarify", decision: "return", reason: "" }, ctx)).status).toBe(400);
     expect((await handler.handle("POST", "/nope", "olena.k", {}, ctx)).status).toBe(404);
   });
+
+  it("does not sign off again what main has already, while the checkout is behind", async () => {
+    const { root, remote, ctx, handler } = project();
+    const r = await handler.handle("POST", "/signoff", "olena.k", { slug: "returns-portal", step: "clarify", decision: "pass" }, ctx);
+    const branch = (r.body as { save: { branch: string } }).save.branch;
+    // The host merges it, and the stage's spec the person still has in the checkout is on main too.
+    const host = mkdtempSync(join(tmpdir(), "hub-act-host-"));
+    temp.push(host);
+    git(host, "clone", "-q", remote, ".");
+    git(host, "fetch", "-q", "origin", branch);
+    git(host, "-c", "user.name=h", "-c", "user.email=h@x", "merge", "-q", "--no-ff", "-m", "merge", "FETCH_HEAD");
+    git(host, "push", "-q", "origin", "HEAD:main");
+    const opened = () => openProject(root);
+    const step = () => detectFeature(opened().project!, opened().view, "returns-portal").steps.find((s) => s.id === "clarify")!.status;
+    expect(step()).not.toBe("done");
+    // Signed again before the checkout has the newer main: main has it already.
+    const again = await handler.handle("POST", "/signoff", "olena.k", { slug: "returns-portal", step: "clarify", decision: "pass" }, ctx);
+    expect(again).toMatchObject({ status: 409, body: { error: expect.stringMatching(/main has your sign-off of clarify already/) } });
+    expect(git(remote, "branch", "--list", "hub/*")).toBe(branch);
+  });
+
+  it("brings the checkout to main when the site sees its save merge", async () => {
+    const { root, remote, ctx, handler } = project();
+    const r = await handler.handle("POST", "/signoff", "olena.k", { slug: "returns-portal", step: "clarify", decision: "pass" }, ctx);
+    const branch = (r.body as { save: { branch: string } }).save.branch;
+    expect(((await handler.handle("GET", "/saves", "olena.k", null, ctx)).body as { saves: { state: string }[] }).saves[0]!.state).toBe("pending");
+    const host = mkdtempSync(join(tmpdir(), "hub-act-host-"));
+    temp.push(host);
+    git(host, "clone", "-q", remote, ".");
+    git(host, "fetch", "-q", "origin", branch);
+    git(host, "-c", "user.name=h", "-c", "user.email=h@x", "merge", "-q", "--no-ff", "-m", "merge", "FETCH_HEAD");
+    git(host, "push", "-q", "origin", "HEAD:main");
+    expect(((await handler.handle("GET", "/saves", "olena.k", null, ctx)).body as { saves: { state: string }[] }).saves[0]!.state).toBe("merged");
+    expect(git(root, "rev-parse", "HEAD")).toBe(git(remote, "rev-parse", "main"));
+    const opened = openProject(root);
+    expect(detectFeature(opened.project!, opened.view, "returns-portal").steps.find((s) => s.id === "clarify")!.status).toBe("done");
+  });
 });
 
 describe("QA and release from the site", () => {

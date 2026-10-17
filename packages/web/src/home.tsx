@@ -1,7 +1,7 @@
 // Home: project statistics, your next actions, your numbers and the features in progress.
 
-import type { Person, ProjectInfo, Summary } from "./api.ts";
-import { YourSaves } from "./saves.tsx";
+import type { Person, ProjectInfo, Save, Summary } from "./api.ts";
+import { sentDecision, YourSaves } from "./saves.tsx";
 import { roleOf, STEP } from "./text.ts";
 import { recheckActions } from "./recheck.tsx";
 import { Kpi, Link, listOf, names, personName, Pill, Progress, RoleChip, roleLabel, StatusPill, taskLabel, teamName, useApp, waitingTeams, waitText, WatchText } from "./ui.tsx";
@@ -17,8 +17,8 @@ export interface Action {
   text: string;
 }
 
-/** What waits for this person, derived from the detected state of every feature. */
-export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]): Action[] {
+/** What waits for this person, derived from the detected state of every feature; saves: their own, not merged yet. */
+export function actionsFor(me: Person, project: ProjectInfo, features: Summary[], saves: Save[] = []): Action[] {
   const out: Action[] = [];
   for (const f of features) {
     if (f.released) continue;
@@ -36,7 +36,8 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
     }
     const step = STEP[f.current];
     const kind: Action["kind"] = ["verify", "autotests", "qa-final"].includes(f.current) ? "qa" : "step";
-    const mine = f.waitingOn.includes(me.user);
+    // A sign-off or return of theirs on its way to main: nothing more waits for them at this gate.
+    const mine = f.waitingOn.includes(me.user) && !sentDecision(saves, f.slug, f.current);
     const roleHasIt = f.role !== null && me.roles.includes(f.role);
     if (mine && f.status === "signoff")
       out.push({ slug: f.slug, step: f.current, kind, tag: "Sign-off", title: `Sign off ${f.current} for ${f.slug}`, text: `${step?.title ?? f.current}: the evidence is there and the gate waits for you.` });
@@ -226,8 +227,8 @@ export function FeatureTable({ list }: { list: Summary[] }) {
 }
 
 export function Home() {
-  const { me, project, features, go, openTask, role } = useApp();
-  const acts = actionsFor(me, project, features);
+  const { me, project, features, go, openTask, role, saves } = useApp();
+  const acts = actionsFor(me, project, features, saves);
   const open = features.filter((f) => !f.released);
   const avg = open.length ? Math.round(open.reduce((n, f) => n + f.progress, 0) / open.length) : 100;
   const sign = open.filter((f) => f.status === "signoff").length;

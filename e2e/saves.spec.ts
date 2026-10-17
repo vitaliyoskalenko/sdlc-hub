@@ -45,6 +45,9 @@ test.describe.serial("saves from the site", () => {
     await step(page, "olena.k", "returns-portal", "clarify");
     await page.click("#signoff");
     await expect(page.locator('[data-save="pending"]')).toContainText("waiting to merge");
+    // While it merges, the Now strip no longer asks her to sign off.
+    await expect(page.locator("#now-sent")).toContainText("Your sign-off is waiting to merge");
+    await expect(page.locator(".now")).not.toContainText("Your move");
     await expect(page.locator(".sd")).toContainText("Done", { timeout: 20_000 });
     await expect(page.locator("#signoff")).toHaveCount(0);
     await expect(page.locator(".kv")).toContainText("Olena K.");

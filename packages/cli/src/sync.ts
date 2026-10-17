@@ -1,13 +1,12 @@
 // hub sync: pull both branches, publish this machine's usage, encrypted, and on the admin's or the PM's machine the
 // open totals for everyone. It also refreshes Claude Code's copy of the hub plugin when hub/plugin changed.
 
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { identityToRecipient } from "age-encryption";
 import { gitIdentity, openProject, personOf, refSource } from "@sdlc-hub/git";
-import { createSaver, flushEvents, queuedEvents, writeHubState, type Line } from "@sdlc-hub/save";
+import { catchUpMain, createSaver, flushEvents, queuedEvents, writeHubState, type Line } from "@sdlc-hub/save";
 import { hostSaves } from "./host-saves.ts";
 import { decryptWith, encryptTo, keyStore, machineName, openTotals, recipientsFor, usageRecordSchema, type UsageRecord } from "@sdlc-hub/usage";
 import { remoteUrl, runCommand, type Run } from "./person.ts";
@@ -36,29 +35,6 @@ const records = (text: string): UsageRecord[] =>
       }
     });
 
-/**
- * A stage's files, saved through a merge request, stay in the checkout until main has them. Each file whose content
- * main now has goes back to the last commit, so main can move on; any other change of the person's own stays.
- */
-function dropMerged(root: string, run: Run) {
-  // Read as it is: the shared runner trims the output, and the status lines start with a space.
-  const parts = spawnSync("git", ["status", "--porcelain=v1", "-z", "--untracked-files=all"], { cwd: root, encoding: "utf8" }).stdout.split("\0").filter(Boolean);
-  for (let i = 0; i < parts.length; i++) {
-    const code = parts[i]!.slice(0, 2);
-    const path = parts[i]!.slice(3);
-    if (/R|C/.test(code)) {
-      i++;
-      continue;
-    }
-    const local = existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : undefined;
-    const merged = spawnSync("git", ["show", `refs/remotes/origin/main:${path}`], { cwd: root, encoding: "utf8" });
-    const onMain = merged.status === 0 ? merged.stdout : undefined;
-    if (local !== onMain) continue;
-    if (code === "??") rmSync(join(root, path));
-    else run("git", ["checkout", "-q", "HEAD", "--", path], root);
-  }
-}
-
 /** `again`: main brought a new hub/cli.js, and the new hub should do the rest (`hub sync` runs it). */
 export async function sync(o: SyncOptions): Promise<{ ok: boolean; lines: Line[]; again?: boolean }> {
   const run = o.run ?? runCommand;
@@ -71,19 +47,13 @@ export async function sync(o: SyncOptions): Promise<{ ok: boolean; lines: Line[]
     say(false, `Could not reach the git host: ${fetched.out.split("\n").at(-1)}`);
     return { ok: false, lines };
   }
-  const branch = run("git", ["rev-parse", "--abbrev-ref", "HEAD"], o.root).out.trim();
   const hubFile = join(o.root, "hub/cli.js");
   const hubBefore = existsSync(hubFile) ? readFileSync(hubFile, "utf8") : undefined;
-  if (branch === "main") dropMerged(o.root, run);
-  const dirty = run("git", ["status", "--porcelain"], o.root).out.trim();
-  if (branch !== "main") say(false, `You are on ${branch}, not main: main was fetched but not checked out`, false);
-  else {
-    // Git moves main on over changes of the person's own only when the newer main leaves those files alone.
-    const ff = run("git", ["merge", "-q", "--ff-only", "refs/remotes/origin/main"], o.root);
-    if (ff.status === 0) say(true, dirty ? "main is up to date; your own changes are kept" : "main is up to date", false);
-    else if (/would be overwritten/.test(ff.out)) say(false, "main has changes of your own in files the newer main changes too, so it was fetched but not moved; commit or stash them, then sync again", false);
-    else say(false, `main could not move forward: ${ff.out.split("\n").at(-1)}`, false);
-  }
+  const c = catchUpMain(o.root);
+  if (c.result === "current" || c.result === "moved") say(true, c.result === "moved" && c.kept ? "main is up to date; your own changes are kept" : "main is up to date", false);
+  else if (c.result === "other-branch") say(false, `You are on ${c.branch}, not main: main was fetched but not checked out`, false);
+  else if (c.result === "own-changes") say(false, "main has changes of your own in files the newer main changes too, so it was fetched but not moved; commit or stash them, then sync again", false);
+  else say(false, `main could not move forward: ${c.detail}`, false);
   // The hub itself changed: this one may not read the newer .hub/, so the new one does the rest.
   if (hubBefore !== undefined && existsSync(hubFile) && readFileSync(hubFile, "utf8") !== hubBefore && !process.env["HUB_SYNC_AGAIN"]) {
     say(true, "The hub itself changed with main: the new hub does the rest of the sync", false);

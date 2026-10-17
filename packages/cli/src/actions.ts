@@ -1,6 +1,6 @@
 // The site's actions: a sign-off or a return of a gate, through the same save the plugin uses.
 
-import { createSaver, saveDesignSystem, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
+import { catchUpMain, createSaver, saveDesignSystem, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
 import type { ActionHandler } from "@sdlc-hub/server";
 import type { BugInput } from "@sdlc-hub/core";
 import type { HeadlessRun } from "./headless.ts";
@@ -33,6 +33,8 @@ const iso = (d: Date) => d.toISOString().replace(/\.\d+Z$/, "Z");
 
 export function actionHandler(o: ActionOptions): ActionHandler {
   const now = o.now ?? (() => new Date());
+  /** The saves this site saw waiting to merge, to catch the checkout up once they merge. */
+  const waiting = new Set<string>();
   const saver = (user: string) => createSaver({ root: o.root, identity: o.identity(user), now, ...(o.pushOptions ? { pushOptions: o.pushOptions } : {}), ...(o.propose ? { propose: o.propose } : {}), ...(o.close ? { close: o.close } : {}), ...(o.nudge ? { nudge: o.nudge } : {}) });
 
   /** A read-only validation run, for the PO and the feature's leads, when the admin turned headless runs on. Saves nothing. */
@@ -60,7 +62,16 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         const s = saver(user);
         await s.sendQueued();
         await s.nudge();
-        return { status: 200, body: { saves: s.refresh().filter((x) => x.user === user), enabled: true } };
+        for (const x of s.list()) if (x.state === "pending") waiting.add(x.branch);
+        const list = s.refresh();
+        // A save merged (seen here, or by the plugin's own look): the checkout takes the newer main, as hub sync
+        // would, so the step moves on in the site too.
+        const merged = list.filter((x) => x.state === "merged" && waiting.has(x.branch));
+        if (merged.length) {
+          merged.forEach((x) => waiting.delete(x.branch));
+          catchUpMain(o.root);
+        }
+        return { status: 200, body: { saves: list.filter((x) => x.user === user), enabled: true } };
       }
       if (method !== "POST") return { status: 404, body: { error: "No such action" } };
       const b = (body ?? {}) as Record<string, unknown>;
