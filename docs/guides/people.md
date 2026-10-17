@@ -56,7 +56,7 @@ It takes a few minutes and is safe to run again. It:
 | Command | What it does |
 |---|---|
 | `node hub/cli.js serve` | Starts the site at `http://127.0.0.1:4173`, on your machine only. `/hub:start` in Claude Code does the same. |
-| `node hub/cli.js sync` | Pulls `main` and `hub-state`, and refreshes Claude Code's copy of the hub plugin. Also sends what waited on this machine: saves made offline, stage events, and your usage (encrypted to you, the admins and the PMs). |
+| `node hub/cli.js sync` | Pulls `main` and `hub-state`, and refreshes Claude Code's copy of the hub plugin. Your site pulls the two by itself too, when a page opens and every two minutes. Also sends what waited on this machine: saves made offline, stage events, and your usage (encrypted to you, the admins and the PMs). |
 | `node hub/cli.js doctor` | Checks Node.js, `.hub/`, who you are, the git host, your assistant with the hub plugin and the engine, and the MCP servers of your role. |
 | `node hub/cli.js tools` | Your assistant and its tools, line by line; `--fix <check>` fixes one, as Your guide does. |
 | `/hub:connect [server]` | In the assistant: adds the MCP servers of your role, says how to sign in to each, and checks each one answers. |

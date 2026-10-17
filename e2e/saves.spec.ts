@@ -280,3 +280,12 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator("#set-mcp [data-mcp-toggle]")).toHaveCount(0);
   });
 });
+
+test("opening or reloading a page asks the server to pull what others merged", async ({ page }) => {
+  const pulled = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/actions/pull");
+  await page.goto(`${DEMO}/?as=olena.k`);
+  expect((await (await pulled).response())?.status()).toBe(200);
+  const again = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/actions/pull");
+  await page.reload();
+  await again;
+});

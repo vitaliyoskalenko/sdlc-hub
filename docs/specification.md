@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Oct 17, 2026 · @Vitaliy · revision 75
+Oct 17, 2026 · @Vitaliy · revision 76
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -56,7 +56,7 @@ Five components share one Node.js codebase, and none of them is a hosted service
 | Component | Where it runs | Responsibility |
 | --- | --- | --- |
 | `hub` CLI | Each person's machine | `init`, `setup`, `serve`, `sync`, `report`, `guard`, `doctor`, `script`, `usage`, `upgrade`. Every plugin command ends in a CLI or server call. |
-| Local server | `127.0.0.1:4173`, started by `hub serve` | Reads the working tree and the `hub-state` branch, watches files, serves the web app with a REST and SSE API, makes git and GitLab API calls, starts the assistant headless when allowed. |
+| Local server | `127.0.0.1:4173`, started by `hub serve` | Reads the working tree and the `hub-state` branch, pulls both when a page opens and every two minutes, watches files, serves the web app with a REST and SSE API, makes git and GitLab API calls, starts the assistant headless when allowed. |
 | Web app | The browser, served by the local server | Dashboards, flow map, documents, tasks graph, QA, release, costs and admin screens. |
 | Assistant plugin | Inside Claude Code, Codex or Cursor | Commands, hooks, and an MCP server (`node hub/cli.js mcp`) that the assistant asks what to do next. The MCP server reads the product-specs checkout itself and saves through the same code as the site, so it works whether or not the site is running. |
 | CI jobs | GitLab runners | `hub-guard` checks changed paths against roles, `hub-validate` checks file schemas, `hub-fanout` copies shared files to the team repositories, `hub-report` in each team repository publishes tasks, merge request, pipeline and test state. |
@@ -67,7 +67,7 @@ Five components share one Node.js codebase, and none of them is a hosted service
 2. The local server puts it on a branch, pushes it and opens a merge request set to merge when the pipeline succeeds.
 3. `hub-guard` passes if every changed path is allowed for that person's role, and the merge request merges itself.
 4. Machine data (test runs, team snapshots, usage) skips the merge request and goes straight to the `hub-state` branch.
-5. Every other local server picks both up on its next sync and updates the page over SSE.
+5. Every other local server picks both up when a page opens, every two minutes, or at `hub sync`, and updates the page over SSE.
 
 The local server binds to the loopback address only and never accepts connections from the network.
 
@@ -885,7 +885,7 @@ guard:
 - A save is one branch, `hub/<user>/<label>-<time>`, cut from `main` of the remote as it is at that moment. On GitLab it is pushed with push options that open the merge request and set it to merge when the pipeline succeeds. So git alone is enough, over HTTPS or SSH, and a person needs no API token.
 - Before it pushes, the server runs the same guard on the change against `main` of the remote. A change the guard would refuse is not pushed, and the site shows the path and the rule at once.
 - A save is pending until its merge request merges: until `main` has its commit, or the same contents after a squash. The site shows it as pending with a link, and while a sign-off or a return is pending the feature's Now strip and Home say it is on its way instead of asking for it again.
-- The site reads the working tree, so when it sees one of the person's saves merge, the server brings the checkout's `main` up to date as sync does, and the step moves on in the site too. A sign-off that `main` already has (the person's pass of the same file content, the step's last entry) is not saved again.
+- The site reads the working tree, so the server brings the checkout's `main` up to date as sync does: when it sees one of the person's saves merge, when a page opens or is reloaded, and every two minutes (`hub serve --sync-every <minutes>`, 0 for only when a page opens). The fetch does not block the server, and a page and the timer at once fetch once. What others merged, a sign-off or a person's new role, shows without a `hub sync`. A sign-off that `main` already has (the person's pass of the same file content, the step's last entry) is not saved again.
 - If `hub-guard` refuses the change at merge, the job writes the reason to `hub-state` at `saves/<user>/<label>-<time>.json` and deletes the branch with `HUB_STATE_TOKEN`, which closes the merge request. The person's site reads the record and shows the path and the rule. Only `hub/<user>/…` branches are closed this way; a refused merge request opened by hand just fails its pipeline.
 - The site saves sign-offs and returns, Team, QA's verdicts, bugs (QA files and edits them, the owning team changes the status), the QA decision, and the release fields of each role. The plugin saves the same through its tools.
 - One change per file at a time: while a person's save of a file waits to merge, a second save of that file is refused with the reason, because it would conflict with the first. The site's controls wait and say so.
@@ -945,7 +945,7 @@ The largest risks come from building on things the hub does not control: SDD's f
 | SDD assumes one repository | Team repositories need the shared files locally | The fan-out job from the map; prove it in phase 0 |
 | Transcript and session formats are internal | Token collection can break when an assistant updates | Version checks in `hub doctor`; OpenTelemetry and headless JSON as fallbacks |
 | Cursor reports little usage | Costs for Cursor users are partial | Label them as partial and take totals from the Admin API |
-| Git as the database | State is as fresh as the last pull, and shared files can conflict | One file per bug and per run, append-only logs, automatic sync every few minutes |
+| Git as the database | State is as fresh as the last pull, and shared files can conflict | One file per bug and per run, append-only logs, the site pulls when a page opens and every two minutes |
 | A CI guard instead of Code Owners | A wrong rule blocks a valid change or admits a wrong one | Only the admin changes `roles.yaml`; the guard has its own tests; the server hook is the stricter option |
 | Self-merging merge requests | Many small merge requests in the history | One merge request per save action, squashed, with no reviewer needed |
 | Plugin dependency on SDD | How one Claude Code plugin declares another must be confirmed during the build | `hub doctor` checks the engine is installed either way |

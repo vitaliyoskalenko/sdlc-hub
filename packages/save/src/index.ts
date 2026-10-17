@@ -354,7 +354,7 @@ export function createSaver(o: SaverOptions) {
 export type Saver = ReturnType<typeof createSaver>;
 export { saveStage, type StageFile } from "./signoff.ts";
 export { saveAdoption, saveDesignSystem, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveRelease, saveSettings, saveSignoff, saveValidation, saveVerdicts, type BugSaveInput, type FeatureSaveInput, type PeopleSaveInput, type SaveOutcome, type SignoffInput } from "./signoff.ts";
-export { catchUpMain, type CatchUp } from "./catch-up.ts";
+export { catchUpMain, pullMain, puller, type CatchUp } from "./catch-up.ts";
 export { tokenEnv, writeHubState, type HubStateWrite } from "./hub-state.ts";
 export { flushEvents, queueEvent, queuedEvents, type QueuedEvent } from "./events.ts";
 export { localTests, type Line, type LocalTestOptions } from "./local-tests.ts";

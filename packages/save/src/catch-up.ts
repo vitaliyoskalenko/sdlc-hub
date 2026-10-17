@@ -1,8 +1,8 @@
 // Brings the person's checkout to main of the remote, as far as git allows without losing anything of theirs. The
-// site reads the working tree, so a save that merged on the host shows only once the checkout has it. hub sync does
-// this, and so does the local server when one of the person's saves merges.
+// site reads the working tree, so a change that merged on the host shows only once the checkout has it. hub sync does
+// this; the local server does it when one of the person's saves merges, every few minutes, and when a page opens.
 
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -53,4 +53,35 @@ export function catchUpMain(root: string, remote = "origin", target = "main"): C
   const out = `${ff.stdout}${ff.stderr}`.trim();
   if (/would be overwritten/.test(out)) return { result: "own-changes" };
   return { result: "failed", detail: out.split("\n").at(-1) ?? "" };
+}
+
+/** Fetches main and hub-state without blocking the server, then catches the checkout up. */
+export function pullMain(root: string, remote = "origin", target = "main"): Promise<CatchUp | { result: "offline"; detail: string }> {
+  const refs = [`+refs/heads/${target}:refs/remotes/${remote}/${target}`, `+refs/heads/hub-state:refs/remotes/${remote}/hub-state`];
+  return new Promise((done) =>
+    execFile("git", ["fetch", "-q", remote, ...refs], { cwd: root, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeout: 60_000 }, (e, _out, err) =>
+      done(e ? { result: "offline", detail: (err || e.message).trim().split("\n").at(-1) ?? "" } : catchUpMain(root, remote, target)),
+    ),
+  );
+}
+
+/**
+ * One pull at a time, and none sooner than gapMs after the last one: a page opened twice, or the timer and a page at
+ * once, fetch once.
+ */
+export function puller(root: string, gapMs = 10_000, now: () => number = Date.now) {
+  let running: ReturnType<typeof pullMain> | undefined;
+  let last: { at: number; r: Awaited<ReturnType<typeof pullMain>> } | undefined;
+  return {
+    pull(): ReturnType<typeof pullMain> {
+      if (running) return running;
+      if (last && now() - last.at < gapMs) return Promise.resolve(last.r);
+      running = pullMain(root).then((r) => {
+        last = { at: now(), r };
+        running = undefined;
+        return r;
+      });
+      return running;
+    },
+  };
 }

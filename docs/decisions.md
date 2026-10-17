@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-17: Revision 76, the site pulls what others merged
+
+### The server pulls main and hub-state when a page opens and every two minutes
+- **Decision:** The local server fetches `main` and `hub-state` and catches the checkout up (as in revision 75) when a page opens or is reloaded, and every two minutes. `hub serve --sync-every <minutes>` changes the interval; 0 leaves only the page. The fetch runs without blocking the server, and requests within ten seconds share one fetch. It works while the site is read only. The interval is a flag, not a setting in `config.yaml`: the file is read strictly, so a new key would stop every older hub from loading the project.
+- **Why:** The admin gave Olena the PM role; it merged, but her site showed it only after she ran `hub sync`. The specification already named "automatic sync every few minutes" as the answer to state being as fresh as the last pull.
+- **By:** Owner ("Do it", with a pull on every page reload); proposed (two minutes, the flag).
+
 ## 2026-10-17: Revision 75, a merged save shows in the site at once
 
 ### The server brings the checkout to main when a save of the person's merges

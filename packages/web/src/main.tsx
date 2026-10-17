@@ -122,6 +122,8 @@ function Root() {
     if (SAMPLE) addEventListener("hashchange", onPop);
     addEventListener("keydown", onKey, true);
     const stop = onChanges(() => setVersion((v) => v + 1), setLive);
+    // Opening or reloading the page brings what others merged: the server pulls, and its change event reloads.
+    void api.pull();
     return () => {
       removeEventListener("popstate", onPop);
       removeEventListener("keydown", onKey, true);

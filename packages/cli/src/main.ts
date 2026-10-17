@@ -35,7 +35,7 @@ import { applyFix, readiness, readinessLines, type Readiness } from "./readiness
 import { clonesOf, teamRun } from "./team-run.ts";
 import { report, reportTests } from "./report.ts";
 import { createHubMcp, sessionContext, type ToolContext } from "@sdlc-hub/plugin";
-import { createSaver, flushEvents, queueEvent } from "@sdlc-hub/save";
+import { createSaver, flushEvents, puller, queueEvent } from "@sdlc-hub/save";
 import { gitCredentials, setupHandler } from "./setup.ts";
 import { hostSaves } from "./host-saves.ts";
 import { WEB_ASSETS } from "./web-assets.ts";
@@ -97,9 +97,10 @@ const HELP = `SDLC Hub
       What your assistant has for the hub: the CLI and its sign-in, the hub's plugin, the engine and the MCP servers
       of your role. --fix runs the fix of one check (plugin, engine, mcp:<server>), as the site's Your guide does.
 
-  hub serve [--port <n>] [--as <user>] [--open <path>] [--plugin-dir <dir>[,<dir>]]
+  hub serve [--port <n>] [--as <user>] [--open <path>] [--plugin-dir <dir>[,<dir>]] [--sync-every <minutes>]
       Serve the site for the product-specs checkout you are in.
       You are the person in .hub/roles.yaml that matches your git identity, or --as.
+      main and hub-state are pulled when a page opens and every 2 minutes (--sync-every; 0 only when a page opens).
 
   hub demo [--as <user>] [--fixture <name>] [--port <n>] [--open]
       Write a fixture repository to a temporary folder and serve it in demo mode.
@@ -169,8 +170,13 @@ async function serve(f: Record<string, string>) {
   } catch {
     hasRemote = false;
   }
+  // What others merged reaches this checkout without a hub sync: when a page opens, and every few minutes.
+  const every = Number(f["sync-every"] ?? 2);
+  if (!Number.isFinite(every) || every < 0) throw new Error("--sync-every takes minutes: 0 or more");
+  const pulls = hasRemote ? puller(root) : undefined;
+  if (pulls && every > 0) setInterval(() => void pulls.pull(), every * 60_000).unref();
   // Headless validation starts the person's own Claude Code, read-only; only when the admin turned it on.
-  const actions = hasRemote ? actionHandler({ root, identity: () => gitIdentity(root), headless: claudeHeadless(), hubBehind: () => hubBehind(root), members: membersOf(first.project.config), checklist: checklistOf(first.project.config), ...hostSaves(first.project.config) }) : undefined;
+  const actions = hasRemote ? actionHandler({ root, ...(pulls ? { pull: () => pulls.pull() } : {}), identity: () => gitIdentity(root), headless: claudeHeadless(), hubBehind: () => hubBehind(root), members: membersOf(first.project.config), checklist: checklistOf(first.project.config), ...hostSaves(first.project.config) }) : undefined;
   // The per-person costs the admin and the PM may see are decrypted with this machine's usage key.
   const usageKey = () => {
     try {

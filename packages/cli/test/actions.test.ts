@@ -104,6 +104,17 @@ describe("sign-off and return from the site", () => {
     expect(r).toMatchObject({ status: 409, body: { error: expect.stringContaining("0.7.0") } });
   });
 
+  it("pulls main when a page asks, even while it saves nothing; without a pull it says so", async () => {
+    const { ctx, root } = project();
+    let pulls = 0;
+    const pull = async () => (pulls++, { result: "current" });
+    const handler = actionHandler({ root, identity: (u) => ({ name: u, email: `${u}@example.com` }), pull, hubBehind: () => "This site runs hub 0.6.0, and product-specs has hub 0.7.0." });
+    expect(await handler.handle("POST", "/pull", "olena.k", {}, ctx)).toEqual({ status: 200, body: { result: "current" } });
+    expect(pulls).toBe(1);
+    const none = actionHandler({ root, identity: (u) => ({ name: u, email: `${u}@example.com` }) });
+    expect(await none.handle("POST", "/pull", "olena.k", {}, ctx)).toEqual({ status: 200, body: { result: "off" } });
+  });
+
   it("records a return with its reason", async () => {
     const { remote, ctx, handler } = project();
     const r = await handler.handle("POST", "/signoff", "olena.k", { slug: "returns-portal", step: "clarify", decision: "return", reason: "AC-03 needs a time limit" }, ctx);

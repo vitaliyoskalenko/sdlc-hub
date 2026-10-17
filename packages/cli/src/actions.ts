@@ -26,6 +26,8 @@ export interface ActionOptions {
   hubBehind?: () => string | undefined;
   /** A read-only run of the person's assistant, for validation; only when the admin enabled headless runs. */
   headless?: HeadlessRun;
+  /** Fetches main and hub-state and catches the checkout up; a page asks for it when it opens. */
+  pull?: () => Promise<{ result: string }>;
 }
 
 const STATUS: Record<Exclude<SaveOutcome, { ok: true }>["code"], number> = { "bad-input": 400, "no-feature": 404, "not-waiting": 409, pending: 409, unchanged: 409, refused: 403, failed: 502 };
@@ -55,6 +57,8 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         return { status: 200, body: o.checklist ? await o.checklist() : { error: "This site does not read the host" } };
       }
       if (method === "GET" && path === "/members") return { status: 200, body: o.members ? await o.members() : { error: "This site does not check membership" } };
+      // Pulling changes nothing on the host, so it runs even while this site's hub is older than main's.
+      if (method === "POST" && path === "/pull") return { status: 200, body: o.pull ? await o.pull() : { result: "off" } };
       const behind = o.hubBehind?.();
       if (method === "GET" && path === "/saves" && behind) return { status: 200, body: { saves: saver(user).list().filter((x) => x.user === user), enabled: false, why: behind } };
       if (method === "POST" && behind) return { status: 409, body: { error: behind } };

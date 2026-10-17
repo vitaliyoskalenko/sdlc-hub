@@ -392,6 +392,11 @@ async function action(name: string, as: string | undefined, body: unknown): Prom
 }
 
 export const api = {
+  /** Asks the server to fetch main and hub-state and catch the checkout up; what changed arrives as a change event. */
+  async pull(): Promise<void> {
+    if (SAMPLE) return;
+    await fetch("/api/actions/pull", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
+  },
   /** My saves; `as` matters only in the demo. */
   saves: (as?: string) => get<{ saves: Save[]; enabled: boolean; why?: string }>(`/api/saves${asQuery(as)}`),
   signoff: (as: string | undefined, body: { slug: string; step: string; decision: "pass" | "return"; reason?: string }) => action("signoff", as, body),
