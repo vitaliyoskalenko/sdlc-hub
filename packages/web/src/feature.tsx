@@ -48,6 +48,10 @@ export function Feature({ slug, tab, params }: { slug: string; tab: string; para
   const { version, features, go, project, me, seen } = useApp();
   // ?edit=details opens the details form: the task page of epic sends the PM here to name the teams.
   const [editing, setEditing] = useState(params.get("edit") === "details");
+  const askEdit = params.get("edit") === "details";
+  useEffect(() => {
+    if (askEdit) setEditing(true);
+  }, [askEdit, slug]);
   // Opening a feature takes what changed in it as seen.
   const changed = seen.changed(slug);
   useEffect(() => {
@@ -559,6 +563,12 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
   const cmd = stepCommand(assistant, s, st, detail.state.current, slug);
   const { engine, prompt } = stagePrompt(project, assistant, s, detail);
   const gateOwner = s.gate && s.gate.role !== "auto" && (st.waitingOn ?? []).includes(me.user);
+  const signs = detail.awaiting.includes(id) && !!gateOwner;
+  // The assistant's command is the sign-off itself (epic, accept): it is a second way to the same thing.
+  const sameAsSignoff = signs && cmd === hubCmd(assistant, "signoff", `${id} ${slug}`);
+  // What the epic sign-off approves: the teams and their leads in feature.yaml.
+  const teams = Object.entries(detail.feature?.teams ?? {});
+  const editsDetails = me.roles.some((r) => r === "pm" || r === "admin");
   const time = detail.state.times.find((t) => t.step === id);
   // A stage of a team repository: the engine's command can start in the person's clone of it.
   const contract = project.teams.find((t) => t.api_contract);
@@ -641,6 +651,23 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
             </span>
           </>
         )}
+        {id === "epic" && (
+          <>
+            <span class="k">Teams</span>
+            <span id="epic-teams">
+              {teams.length ? teams.map(([t, x]) => `${teamName(project, t)}: ${names(project, [x.lead]).replace(/\.$/, "")}`).join(" · ") : "None named yet"}
+              {teams.length && detail.feature?.ui === false ? " · no user interface" : ""}
+              {editsDetails && st.status !== "done" && (
+                <>
+                  {" "}
+                  <button type="button" class="linkbtn" id="epic-teams-edit" onClick={() => go(`/features/${slug}`, { step: id, edit: "details" })}>
+                    {teams.length ? "Change" : "Name them"}
+                  </button>
+                </>
+              )}
+            </span>
+          </>
+        )}
         {text && (
           <>
             <span class="k">Files</span>
@@ -658,7 +685,12 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
           </>
         )}
       </div>
-      {detail.awaiting.includes(id) && gateOwner && <SignoffBox slug={slug} step={id} passWhy={passWhyOf(id, detail)} />}
+      {signs && id === "epic" && !passWhyOf(id, detail) && (
+        <p id="epic-next">
+          <b>What to do:</b> check the size ({detail.summary.size ?? "not set"}), the route ({detail.summary.route}) and the teams above. If they are right, Sign off: the feature moves on to {steps[steps.indexOf(s) + 1]?.id ?? "the next step"}. If the size or the route is wrong, Return it to the PO with the reason.
+        </p>
+      )}
+      {signs && <SignoffBox slug={slug} step={id} passWhy={passWhyOf(id, detail)} />}
       {SCREEN[id] && (
         <div class="row">
           <button type="button" class="btn" data-screen={SCREEN[id]![0]} onClick={() => go(`/features/${slug}/${SCREEN[id]![0]}`)}>
@@ -669,12 +701,14 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
       )}
       {/* The command is for the people who run or sign the step; the others see whose it is. */}
       {me.roles.includes(s.role) || gateOwner || (s.gate && s.gate.role !== "auto" && me.roles.includes(s.gate.role)) ? (
-        <div class="card">
-          <span class="k">In your assistant</span>
+        <div class="card" id="step-assistant">
+          <span class="k">{sameAsSignoff ? "Or in your assistant" : "In your assistant"}</span>
           <Cmd text={cmd} />
           {st.status === "signoff" && s.gate && s.gate.role !== "auto" && <Cmd text={hubCmd(assistant, "return", `${id} ${slug} "<reason>"`)} />}
           <p class="muted">
-            {st.status === "signoff"
+            {sameAsSignoff
+              ? "The same as Sign off above, from your assistant: one of the two is enough. It does not call the LLM."
+              : st.status === "signoff"
               ? "The evidence is there and the gate waits for the sign-off. The first command records it, the second sends the step back with a reason. No LLM is involved."
               : !s.llm
                 ? "This command records a result. It does not call the LLM."

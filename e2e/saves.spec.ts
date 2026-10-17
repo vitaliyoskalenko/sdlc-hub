@@ -68,6 +68,14 @@ test.describe.serial("saves from the site", () => {
     await sheet.locator("#todo-teams-edit").click();
     await expect(page.locator("#sheet")).toHaveCount(0);
     await expect(page.locator("#details-form #df-teams")).toBeVisible();
+    // The step's panel says the same: no team yet, Sign off waits, and the assistant's command is the other way to it.
+    await page.goto(`${DEMO}/features/returns-portal?as=maksym.d&step=epic`);
+    await expect(page.locator("#epic-teams")).toContainText("None named yet");
+    await expect(page.locator("#signoff")).toBeDisabled();
+    await expect(page.locator("#step-assistant")).toContainText("Or in your assistant");
+    await expect(page.locator("#step-assistant")).toContainText("one of the two is enough");
+    await page.locator("#epic-teams-edit").click();
+    await expect(page.locator("#details-form #df-teams")).toBeVisible();
   });
 
   test("someone whose gate it is not sees no Sign off", async ({ page }) => {
