@@ -171,6 +171,18 @@ export function names(project: ProjectInfo, users: string[] | undefined): string
   return (users ?? []).map((u) => personName(project, u)).join(", ");
 }
 
+/**
+ * Who a sign-off waits on, so it is plain whether one of them is enough (a gate of the role) or each must sign (the
+ * leads' gates). explain adds "(one of them is enough)".
+ */
+export function signersText(project: ProjectInfo, users: string[], by: string | undefined, explain = false): string {
+  const list = users.map((u) => personName(project, u));
+  if (list.length < 2) return list.join("");
+  const each = !!by && by !== "role";
+  const joined = `${list.slice(0, -1).join(", ")} ${each ? "and" : "or"} ${list.at(-1)}`;
+  return each ? `each of ${joined}` : explain ? `${joined} (one of them is enough)` : joined;
+}
+
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 /** A short message at the bottom of the screen, read out by screen readers. */
 export function showToast(text: string) {

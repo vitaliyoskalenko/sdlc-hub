@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { parseBugFile, parseFeature, parseSignoffs } from "@sdlc-hub/core";
+import { parseBugFile, parseFeature, parseSignoffs, signoffChange } from "@sdlc-hub/core";
 import { fixtures, materialize } from "@sdlc-hub/fixtures";
 import { openProject } from "@sdlc-hub/git";
 import { createSaver } from "@sdlc-hub/save";
@@ -37,6 +37,16 @@ describe("hub_status", () => {
     expect(text).toContain("- returns-portal: step 2 of 20, clarify: ready to start, waiting on Olena K.");
     expect(text).toContain("- staff-permissions: released");
     expect(text).toContain("Waiting for you: returns-portal (clarify).");
+  });
+
+  it("says that one PM's sign-off is enough at epic, not every PM's", () => {
+    const { ctx } = demo("maksym.d");
+    const opened = ctx.open();
+    const root = opened.root;
+    const c = signoffChange(opened.project!, opened.view.specs, "returns-portal", "olena.k", { decision: "pass", step: "clarify" }, "2026-10-08T09:00:00Z");
+    writeFileSync(join(root, c.path), c.next!);
+    const { text } = hubStatus(ctx);
+    expect(text).toMatch(/- returns-portal: step 3 of 20, epic: ready to start, waiting on \S+ \S+ or \S+ \S+ \(one sign-off from any of them is enough\)/);
   });
   it("describes one feature, with the waits between teams and what is mine", () => {
     const { text } = hubStatus(demo("petro.v").ctx, "bulk-order-export");

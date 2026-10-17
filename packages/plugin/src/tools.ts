@@ -5,7 +5,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
+import { ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
 import type { OpenProject } from "@sdlc-hub/git";
 import { localTests, saveAdoption, saveBug, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
 import { readSeen, writeSeen } from "./seen.ts";
@@ -76,7 +76,16 @@ function stepLine(l: Loaded, s: FeatureState): string {
   const i = l.project.flow.steps.findIndex((x) => x.id === s.current);
   const st = s.steps.find((x) => x.id === s.current)!;
   const label: Record<string, string> = { signoff: "waiting for sign-off", ready: "ready to start", todo: "not started", running: "running", returned: "returned", blocked: "blocked", missed: "missed" };
-  const who = st.waitingOn?.length ? `, waiting on ${l.names(st.waitingOn)}` : st.by ? `, by ${l.names([st.by])}` : "";
+  // A gate says whether one of the people is enough or each must sign: "Olena K., Maksym D." read as both.
+  const gate = l.project.flow.steps[i]?.gate;
+  const signers = (users: string[]) => {
+    const list = users.map((u) => l.names([u]));
+    if (list.length < 2 || !gate || !awaitsSignoff(l.project, s, s.current)) return list.join(", ");
+    const each = gate.by !== "role";
+    const joined = `${list.slice(0, -1).join(", ")} ${each ? "and" : "or"} ${list.at(-1)}`;
+    return each ? `each of ${joined}` : `${joined} (one sign-off from any of them is enough)`;
+  };
+  const who = st.waitingOn?.length ? `, waiting on ${signers(st.waitingOn)}` : st.by ? `, by ${l.names([st.by])}` : "";
   return `step ${i + 1} of ${l.project.flow.steps.length}, ${s.current}: ${label[st.status] ?? st.status}${who}`;
 }
 

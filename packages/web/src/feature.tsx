@@ -13,7 +13,7 @@ import { ValidateCard } from "./validate.tsx";
 import { causeText, RecheckCard, recheckDoc, recheckFor, recheckList } from "./recheck.tsx";
 import { Release } from "./release.tsx";
 import { PendingList, SaveState, sentDecision, SignoffBox, useAction, usePending } from "./saves.tsx";
-import { Cmd, CopyButton, jiraKey, Link, names, Pill, personName, RoleChip, StatusPill, teamName, useApp, waitText, WatchText } from "./ui.tsx";
+import { Cmd, CopyButton, jiraKey, Link, names, Pill, personName, RoleChip, signersText, StatusPill, teamName, useApp, waitText, WatchText } from "./ui.tsx";
 
 
 /** Steps recorded on the QA or Release screen. */
@@ -228,7 +228,9 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   // A document of theirs built on an older spec: the person's move even when the current step is someone else's.
   const myRecheck = f.rechecks.find((r) => recheckFor(me, project, r) === "owner");
   const lead = sent ? "" : f.status === "signoff" ? "Waiting for the sign-off of " : f.status === "returned" ? "Returned to " : "With ";
-  const who = f.waitingOn.length ? names(project, f.waitingOn) : f.by ? names(project, [f.by]) : "";
+  // A gate that waits says whether one of the people is enough or each must sign.
+  const gateBy = detail.awaiting.includes(f.current) ? (steps[i]?.gate?.by ?? "role") : undefined;
+  const who = f.waitingOn.length ? (gateBy ? signersText(project, f.waitingOn, gateBy) : names(project, f.waitingOn)) : f.by ? names(project, [f.by]) : "";
   return (
     <div class={`now${mine || myRecheck ? " mine" : ""}`}>
       <div class="now-m">
@@ -625,7 +627,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
         {st.waitingOn && st.waitingOn.length > 0 && (
           <>
             <span class="k">Waiting on</span>
-            <span>{names(project, st.waitingOn)}</span>
+            <span id="waiting-on">{detail.awaiting.includes(id) ? signersText(project, st.waitingOn, s.gate?.by ?? "role", true) : names(project, st.waitingOn)}</span>
           </>
         )}
         {st.reason && (

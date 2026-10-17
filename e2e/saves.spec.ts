@@ -71,6 +71,9 @@ test.describe.serial("saves from the site", () => {
     // The step's panel says the same: no team yet, Sign off waits, and the assistant's command is the other way to it.
     await page.goto(`${DEMO}/features/returns-portal?as=maksym.d&step=epic`);
     await expect(page.locator("#epic-teams")).toContainText("None named yet");
+    // Two people are PMs: either one's sign-off is enough, and the panel says so.
+    await expect(page.locator("#waiting-on")).toContainText(" or ");
+    await expect(page.locator("#waiting-on")).toContainText("(one of them is enough)");
     await expect(page.locator("#signoff")).toBeDisabled();
     await expect(page.locator("#step-assistant")).toContainText("Or in your assistant");
     await expect(page.locator("#step-assistant")).toContainText("one of the two is enough");
