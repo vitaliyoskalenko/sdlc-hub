@@ -47,7 +47,7 @@ const SKILLS: Skill[] = [
       "- Otherwise run the engine command it gives exactly as written, with the hub's prompt as context, and follow that stage to its end. Use the tools and links it lists for this step (Figma, Jira, Confluence, staging) without asking the person for them.",
       "- When it asks for the feature's Figma page and the person gives its link, save it with `hub_link` (kind figma).",
       "- When the stage has run to its end, call `hub_record` with the slug and the step, from product-specs. It records the finish and saves the files the stage left there as a merge request in your name; show its answer as it is.",
-      "- When the answer says the gate needs a sign-off, tell the person and stop: only they sign, with `/hub:signoff`.",
+      "- Then say what its answer says comes next, as it is, and stop. Whose sign-off the gate needs is in that answer: it may be another person's, not this one's. Do not run another stage, even when the engine's own handoff suggests one (\"/clear, then …\"): the hub hands out the next step once the gate is signed.",
     ].join("\n"),
   },
   {
@@ -63,6 +63,7 @@ const SKILLS: Skill[] = [
       "- If it reports an error, show it and stop.",
       "- Otherwise run the engine command it gives exactly as written, with the hub's prompt as context, and follow that stage to its end.",
       "- When the stage has run to its end, call `hub_record` with the slug and the step. It saves the new feature's files as a merge request in your name; show its answer as it is.",
+      "- Then stop. Do not run another stage, even when the engine's own handoff suggests one: the hub hands out the next step, to whoever owns it, once the gate is signed.",
     ].join("\n"),
   },
   {
@@ -78,6 +79,7 @@ const SKILLS: Skill[] = [
       "- If it reports an error, show it and stop. Do not run any stage the hub did not give you.",
       "- Otherwise run the engine command it gives exactly as written, with the hub's prompt as context, and follow that stage to its end.",
       "- When the stage has run to its end, call `hub_record` with the slug and the step, from product-specs, and show its answer as it is.",
+      "- Then stop. Do not run another stage, even when the engine's own handoff suggests one: the hub hands out the next step, to whoever owns it, once the gate is signed.",
     ].join("\n"),
   },
   {

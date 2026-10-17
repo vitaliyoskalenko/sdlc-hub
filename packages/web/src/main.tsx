@@ -383,7 +383,7 @@ function Root() {
       </div>
       {task !== null && (
         <div inert={help !== null}>
-          <TaskPage action={task} close={() => setTask(null)} />
+          <TaskPage action={task} close={() => setTask(null)} open={!acts || acts.some((a) => a.slug === task.slug && a.step === task.step && a.kind === task.kind)} />
         </div>
       )}
       {help !== null && <CommandHelp text={help} close={() => setHelp(null)} />}

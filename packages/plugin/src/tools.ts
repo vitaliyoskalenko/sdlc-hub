@@ -71,6 +71,24 @@ function featureOrList(l: Loaded, slug: string | undefined): FeatureState | Tool
   return l.state(slug) ?? fail(`There is no feature ${slug}. The features are: ${all.join(", ") || "none yet"}.`);
 }
 
+const ROLE_NAME: Record<string, string> = { po: "PO / Analyst", pm: "Project manager", designer: "Designer", dev: "Engineering", qa: "QA", ops: "Ops", admin: "Admin" };
+
+/**
+ * After a stage saved its files: who signs its gate, and whether that is this person. The engine's own handoff names
+ * another stage to run; the hub's flow decides instead, once the gate is signed.
+ */
+function nextAfterStage(ctx: ToolContext, l: Loaded, s: FeatureState, step: string): string {
+  const fs = l.project.flow.steps.find((x) => x.id === step);
+  const st = s.steps.find((x) => x.id === step);
+  const handoff = " Do not run the next stage the engine suggested: the hub hands out the next step, to whoever owns it, once this one is signed off.";
+  if (!fs?.gate || fs.gate.role === "auto" || !st) return "";
+  const who = st.waitingOn ?? [];
+  if (who.includes(l.user)) return `\nNext: ${step} waits for your own sign-off. Read the merge request, then run ${hubCmd(ctx.assistant, "signoff", `${step} ${s.slug}`)}.${handoff}`;
+  const list = who.map((u) => l.names([u]));
+  const each = fs.gate.by !== "role";
+  const people = list.length > 1 ? ` (${each ? "each of " : ""}${list.slice(0, -1).join(", ")} ${each ? "and" : "or"} ${list.at(-1)})` : list.length ? ` (${list[0]})` : "";
+  return `\nNext: once it merges, ${step} waits for the sign-off of ${ROLE_NAME[fs.gate.role] ?? fs.gate.role}${people}, not yours. Nothing more is needed from you now; if it is returned, it comes back to you.${handoff}`;
+}
 function stepLine(l: Loaded, s: FeatureState): string {
   if (s.current === "released") return "released";
   const i = l.project.flow.steps.findIndex((x) => x.id === s.current);
@@ -308,7 +326,7 @@ export async function hubRecord(ctx: ToolContext, slug: string, step: string): P
   // the checkout until hub sync finds them on main.
   if (execFileSync("git", ["rev-parse", "HEAD"], { cwd: l.open.root, encoding: "utf8" }).trim() !== since) execFileSync("git", ["reset", "-q", since], { cwd: l.open.root });
   const where = r.save.mr ? `merge request !${r.save.mr.iid} (${r.save.mr.url})` : `branch ${r.save.branch}`;
-  return { text: `${done} Saved ${mine.length} file${mine.length === 1 ? "" : "s"} as ${where}. It merges by itself when hub-guard passes.${notMine}` };
+  return { text: `${done} Saved ${mine.length} file${mine.length === 1 ? "" : "s"} as ${where}. It merges by itself when hub-guard passes.${nextAfterStage(ctx, l, s, step)}${notMine}` };
 }
 
 export async function hubSignoff(ctx: ToolContext, step: string, slug: string, decision: "pass" | "return" | "confirm", reason?: string): Promise<ToolResult> {

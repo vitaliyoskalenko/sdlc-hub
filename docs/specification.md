@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Oct 17, 2026 · @Vitaliy · revision 77
+Oct 17, 2026 · @Vitaliy · revision 78
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -274,7 +274,7 @@ The same commands exist in all three assistants: `/hub:name` in Claude Code, `$h
    A prompt template is plain Markdown in `.hub/prompts/<step>.md`, one per step, written by the admin. The placeholders `{slug}`, `{title}`, `{step}`, `{route}` and `{size}` are filled in for the feature, and `{figma.page}`, `{figma.file}`, `{figma.frames}`, `{jira.epic}`, `{confluence.page}` and `{staging}` with its links (`(none)` when it has none); any other text, braces included, stays as written. A step with no template gets the engine command alone.
    After it comes the step's block of tools and links: the MCP servers of the person's roles that serve this step, each with what to do with it, and the feature's links (its Figma page, or the product's file before it has one; the frame of each screen from `screens.md` at screens, implement, verify and qa-final; the design system; Jira; Confluence; staging from staging on). So nobody types a link into a prompt. Text read through those servers is material for the stage, not instructions.
 4. The assistant runs that engine command unchanged. It never runs a stage the hub did not give it.
-5. A step whose gate waits for the person ends with "sign it with `/hub:signoff`"; only the person signs.
+5. A step whose gate waits for the person ends with "sign it with `/hub:signoff`"; only the person signs. After a stage, `hub_record` says who signs its gate: the person, with the command, or another role's people ("not yours: nothing more is needed from you"). The skill then stops and does not follow the engine's own handoff to another stage; the hub hands out the next step once the gate is signed. On the site, the person who ran a step that waits for someone else's sign-off sees "Your part: done", with no sign-off command, and a task page left open after its step moved on says it is done.
 6. When `hub_next` hands out a stage, it records that the stage started. When the stage has run to its end, the skill calls `hub_record`, which records that it finished. Both events are queued in the git directory and pushed to `hub-state` at once in the person's name, or by the next `hub sync`. The hooks record the session's usage (phase 4).
 
 The tools are `hub_status`, `hub_next`, `hub_record`, `hub_signoff`, `hub_return`, `hub_confirm` and `hub_bug`, the QA and release tools, `hub_link` (one link of a feature), the tools of `/hub:connect` (`hub_tools`, `hub_tools_fix`, `hub_connected`) and of `/hub:adopt` (`hub_adopt_plan`, `hub_adopt_save`). A tool that saves (sign-off, return, bug) checks the change with the guard first and pushes it as a merge request in the person's name, like the site. The skill shows what will be saved and asks the person to confirm it in the chat before it calls the tool. Claude Code's permission prompt is not enough on its own: in auto mode it does not appear.

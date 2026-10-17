@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-17: Revision 78, after a stage the hub says whose sign-off comes next
+
+### hub_record names the gate's signer, and the assistant stops there
+- **Decision:** After saving a stage, `hub_record` says who signs its gate: the person themselves, with the command, or another role's people, "not yours". It adds that the engine's own suggestion of a next stage does not apply. `/hub:next`, `/hub:run` and `/hub:new` stop after showing that answer. On the site, a step that waits for someone else's sign-off shows its runner "Your part: done" with no sign-off command, on the step panel and the task page, and a task page left open after its step moved on says it is done.
+- **Why:** On the cycle, Daria finished ux-flows; SDD's handoff said "/clear, then /hub:next", her assistant first said no sign-off was needed and then corrected itself, and the site offered her `/hub:signoff ux-flows`, which is the PO's.
+- **By:** Proposed (from the owner's report).
+
 ## 2026-10-17: Revision 77, epic names the teams before its sign-off; --plugin-dir counts as installed
 
 ### The epic sign-off waits for the teams and their leads

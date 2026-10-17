@@ -72,7 +72,8 @@ describe("the files for Codex and Cursor (from their docs; not yet run)", () => 
   it("speak each assistant's syntax and have no Claude Code placeholder", () => {
     const signoff = skills[".agents/skills/hub-signoff/SKILL.md"]!;
     expect(signoff).not.toContain("$ARGUMENTS");
-    expect(skills[".agents/skills/hub-next/SKILL.md"]).toContain("`$hub-signoff` in Codex or `/hub-signoff` in Cursor");
+    expect(skills[".agents/skills/hub-verify/SKILL.md"]).toContain("`$hub-signoff verify <slug>` in Codex or `/hub-signoff verify <slug>` in Cursor");
+    expect(skills[".agents/skills/hub-next/SKILL.md"]).not.toContain("/hub:");
   });
   it("keep the saving skills for the person: Cursor's flag and Codex's policy", () => {
     expect(skills[".agents/skills/hub-signoff/SKILL.md"]).toContain("disable-model-invocation: true");

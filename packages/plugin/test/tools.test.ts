@@ -165,6 +165,39 @@ describe("the result of a stage", () => {
     expect(git(remote, "show", `${branch}:${dir}/spec.md`)).toContain("AC-03 has a time limit.");
     expect(git(remote, "log", "-1", "--format=%an", branch)).toBe("olena.k");
   });
+  it("after the designer's ux-flows, says the PO signs it, not her, and that no other stage runs", async () => {
+    const { ctx } = demo("daria.l");
+    const opened = ctx.open();
+    const root = opened.root;
+    const dir = "docs/features/returns-portal";
+    // clarify and epic are signed and the teams named; the stage left ux-flows.md.
+    for (const [step, user] of [["clarify", "olena.k"], ["epic", "maksym.d"]] as const) {
+      const o = ctx.open();
+      const c = signoffChange(o.project!, o.view.specs, "returns-portal", user, { decision: "pass", step }, "2026-10-08T09:00:00Z");
+      writeFileSync(join(root, c.path), c.next!);
+    }
+    writeFileSync(join(root, dir, "hub/feature.yaml"), `${readFileSync(join(root, dir, "hub/feature.yaml"), "utf8")}teams:\n  backend: { lead: taras.m }\n`);
+    // They merged on main before the designer's stage.
+    git(root, "add", "-A");
+    git(root, "-c", "user.name=h", "-c", "user.email=h@x", "commit", "-q", "-m", "clarify and epic");
+    git(root, "push", "-q", "origin", "HEAD:main");
+    git(root, "fetch", "-q", "origin");
+    writeFileSync(join(root, dir, "ux-flows.md"), "# User flows\n\n## Flow 1\n\nThe customer starts a return.\n");
+    const r = await hubRecord(ctx, "returns-portal", "ux-flows");
+    expect(r.text).toMatch(/Saved 1 file as branch/);
+    expect(r.text).toContain("Next: once it merges, ux-flows waits for the sign-off of PO / Analyst (Olena K.), not yours.");
+    expect(r.text).toContain("Do not run the next stage the engine suggested");
+  });
+
+  it("after the PO's clarify, says the sign-off is her own, with the command", async () => {
+    const { ctx } = demo("olena.k");
+    const root = ctx.open().root;
+    const spec = "docs/features/returns-portal/spec.md";
+    writeFileSync(join(root, spec), `${readFileSync(join(root, spec), "utf8")}\n## Clarified\n`);
+    const r = await hubRecord(ctx, "returns-portal", "clarify");
+    expect(r.text).toContain("Next: clarify waits for your own sign-off. Read the merge request, then run /hub:signoff clarify returns-portal.");
+  });
+
   it("includes what the stage committed itself, and leaves main where the remote has it", async () => {
     const { ctx, remote } = demo("olena.k");
     const root = ctx.open().root;

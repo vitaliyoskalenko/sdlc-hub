@@ -701,8 +701,17 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
           <span class="muted">This step is recorded there.</span>
         </div>
       )}
-      {/* The command is for the people who run or sign the step; the others see whose it is. */}
-      {me.roles.includes(s.role) || gateOwner || (s.gate && s.gate.role !== "auto" && me.roles.includes(s.gate.role)) ? (
+      {/* The command is for the people who run or sign the step; the others see whose it is. A step that waits for
+          someone else's sign-off has no command for the person who ran it. */}
+      {st.status === "signoff" && !gateOwner && me.roles.includes(s.role) && s.gate && s.gate.role !== "auto" ? (
+        <div class="card" id="step-assistant">
+          <span class="k">Your part</span>
+          <p>
+            Done. {id} waits for the sign-off of {roleOf(s.gate.role).n}
+            {st.waitingOn?.length ? ` (${signersText(project, st.waitingOn, s.gate.by)})` : ""}: nothing to run now. If it comes back, it is yours again.
+          </p>
+        </div>
+      ) : me.roles.includes(s.role) || gateOwner || (s.gate && s.gate.role !== "auto" && me.roles.includes(s.gate.role)) ? (
         <div class="card" id="step-assistant">
           <span class="k">{sameAsSignoff ? "Or in your assistant" : "In your assistant"}</span>
           <Cmd text={cmd} />

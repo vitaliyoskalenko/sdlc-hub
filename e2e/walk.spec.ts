@@ -608,3 +608,13 @@ test("the PO starts a feature by its short name, in the console", async ({ page 
   await ready(page);
   await expect(page.locator("#new-feature")).toHaveCount(0);
 });
+
+test("a developer whose team ran the step, but whose sign-off the gate does not need, gets no sign-off command", async ({ page }) => {
+  // tech-design of order-webhooks waits for the other teams' lead (Taras M.), not for Petro V.
+  await page.goto("/features/order-webhooks?as=petro.v&step=tech-design");
+  await ready(page);
+  await expect(page.locator("#step-assistant")).toContainText("Your part");
+  await expect(page.locator("#step-assistant")).toContainText("tech-design waits for the sign-off of");
+  await expect(page.locator("#step-assistant")).not.toContainText("/hub:signoff");
+  await expect(page.locator("#signoff")).toHaveCount(0);
+});

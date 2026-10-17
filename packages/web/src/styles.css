@@ -526,6 +526,7 @@ svg.flow .node.recheck text.ic{fill:var(--warn)!important;font-size:13px}
 svg.look-status .node.recheck rect.b{fill:color-mix(in srgb,var(--warn) 12%,var(--surface))}
 .legend .lgrecheck b{color:var(--warn)}
 .recheckline{color:var(--warn);font-size:.86rem;font-weight:500}
+.donenote{color:var(--ok);font-weight:500}
 .card.recheck{border-color:color-mix(in srgb,var(--warn) 55%,var(--line));background:color-mix(in srgb,var(--warn) 5%,var(--surface))}
 #validate.compact{padding-block:12px} #validate.compact p{margin:4px 0 8px}
 /* A guide's diagram: drawn on light paper, which also reads in the dark theme. */

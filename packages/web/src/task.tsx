@@ -8,8 +8,8 @@ import { collectTasks, passWhyOf, SCREEN, stagePrompt, stepCommand, TASK_LABEL, 
 import { SignoffBox } from "./saves.tsx";
 import { RunButton } from "./console.tsx";
 import type { Action } from "./home.tsx";
-import { hubCmd, STEP } from "./text.ts";
-import { Cmd, jiraKey, names, Pill, roleLabel, StatusPill, taskLabel, teamName, useApp, WaitMark } from "./ui.tsx";
+import { hubCmd, roleOf, STEP } from "./text.ts";
+import { Cmd, jiraKey, names, Pill, roleLabel, signersText, StatusPill, taskLabel, teamName, useApp, WaitMark } from "./ui.tsx";
 
 const SEVERITY: Record<string, string> = { critical: "bad", high: "bad", medium: "warn", low: "mute" };
 const BUG_STATUS: Record<string, string> = { open: "bad", fixing: "warn", retest: "info", closed: "ok", rejected: "mute" };
@@ -23,7 +23,8 @@ const SITE_HINT: Record<Action["kind"], string> = {
 
 type Leave = (path: string, params?: Record<string, string | undefined>) => void;
 
-export function TaskPage({ action, close }: { action: Action; close: () => void }) {
+/** open: the action still waits for the person; a sheet left open after its step moved on says so. */
+export function TaskPage({ action, close, open = true }: { action: Action; close: () => void; open?: boolean }) {
   const { me, project, assistant, go, version } = useApp();
   const [d, setD] = useState<FeatureDetail | null>(null);
   const ref = useRef<HTMLButtonElement>(null);
@@ -72,6 +73,11 @@ export function TaskPage({ action, close }: { action: Action; close: () => void 
           </div>
           <h1 id="sheet-h">{action.title}</h1>
           <p>{action.text}</p>
+          {!open && (
+            <p class="donenote" id="sheet-done">
+              {"\u2713"} Done: this no longer waits for you.{f ? ` ${f.slug} is at ${f.current} now${f.waitingOn.length ? `, with ${names(project, f.waitingOn)}` : ""}.` : ""}
+            </p>
+          )}
           {/* Where the work is, first: the step on its screen, or the feature. */}
           <div class="row" id="sheet-go">
             <button type="button" class="btn pri" data-go={target.path} onClick={() => leave(target.path, target.params)}>
@@ -357,11 +363,19 @@ function WhatToDo({ detail, id, leave }: { detail: FeatureDetail; id: string; le
             <SignoffBox slug={slug} step={id} passWhy={passWhyOf(id, detail)} />
           </li>
         )}
-        {!runs && !signs && (
+        {!runs && !signs && (st.status === "signoff" && s.gate && s.gate.role !== "auto" ? (
+          <li id="todo-waits">
+            <b>Your part is done</b>
+            <span class="muted">
+              {id} waits for the sign-off of {roleOf(s.gate.role).n}
+              {st.waitingOn?.length ? ` (${signersText(project, st.waitingOn, s.gate.by)})` : ""}. Nothing to run now.
+            </span>
+          </li>
+        ) : (
           <li>
             <Cmd text={cmd} />
           </li>
-        )}
+        ))}
       </ol>
       {SCREEN[id] && (
         <p class="muted">
