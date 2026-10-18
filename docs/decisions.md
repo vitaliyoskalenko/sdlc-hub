@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-18: Revision 82, a stage finished in a clone says it is not published
+
+### The hub tells the person to push, and the others see "finished, not published yet"
+- **Decision:** After a stage of a team repository, `hub_record` checks the person's clone of that repository and, when it has commits no remote has, says to push `feat/<slug>` and open its merge request. The person's Home has a "Not shared yet" action while the current step is done or waits for a sign-off only by their clone. Elsewhere, a step whose last event is finished but whose evidence is not published shows as running with the reason "Finished on <date>, not published yet", by the person who finished it, and Home says "finished it". A lead who gave the step away gets no command for it.
+- **Why:** On the cycle, Oleh finished tech-design in his clone and did not push: his site showed it waiting for the sign-off, Taras's showed it running with "Run tech-design in your assistant", and Petro could not review anything. Nothing told Oleh to push.
+- **By:** Proposed (from the owner's report).
+
 ## 2026-10-18: Revision 81, the lead gives out a whole step of Engineering
 
 ### "Runs it" on the step's panel; the gate stays with the leads

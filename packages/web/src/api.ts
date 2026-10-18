@@ -143,6 +143,11 @@ export interface Summary {
   statuses: StepStatus[];
   crossWaits: { on: string; teams: string[]; tasks: { team: string; task: string }[] }[];
   delegated: DelegatedTask[];
+  stepOwners: { step: string; team: string; owner: string }[];
+  /** The current step finished in someone's clone of a team repository, not published yet. */
+  unpublished: boolean;
+  /** The current step's evidence is only in this machine's clone of a team repository, not published yet. */
+  localOnly: boolean;
 }
 
 /** A task the lead gave to another developer, and where the lead's check of it stands. */
@@ -168,6 +173,8 @@ export interface StepState {
   stale?: boolean;
   /** Done, but something its document is built on changed after it landed. */
   recheck?: boolean;
+  /** Finished in someone's clone of a team repository, not published by the team's pipeline yet. */
+  unpublished?: boolean;
 }
 
 /** A story or criterion before and after a change of the spec; one side is absent when it was added or removed. */

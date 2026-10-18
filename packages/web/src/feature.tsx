@@ -566,6 +566,9 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
   const { engine, prompt } = stagePrompt(project, assistant, s, detail);
   const gateOwner = s.gate && s.gate.role !== "auto" && (st.waitingOn ?? []).includes(me.user);
   const signs = detail.awaiting.includes(id) && !!gateOwner;
+  // A step the lead gave to another developer of the team: theirs to run, not the lead's.
+  const givenTo = detail.state.stepOwners.find((o) => o.step === id && o.team === me.team)?.owner;
+  const gaveAway = givenTo && givenTo !== me.user && !gateOwner && st.status !== "done" ? givenTo : undefined;
   // The assistant's command is the sign-off itself (epic, accept): it is a second way to the same thing.
   const sameAsSignoff = signs && cmd === hubCmd(assistant, "signoff", `${id} ${slug}`);
   // What the epic sign-off approves: the teams and their leads in feature.yaml.
@@ -711,7 +714,14 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
       )}
       {/* The command is for the people who run or sign the step; the others see whose it is. A step that waits for
           someone else's sign-off has no command for the person who ran it. */}
-      {st.status === "signoff" && !gateOwner && me.roles.includes(s.role) && s.gate && s.gate.role !== "auto" ? (
+      {gaveAway ? (
+        <div class="card" id="step-assistant">
+          <span class="k">Your part</span>
+          <p>
+            You gave {id} to {personName(project, gaveAway)}: they run it{st.unpublished ? ", and finished it in their clone; it shows here once they push it" : ""}. Take it back in Runs it above.
+          </p>
+        </div>
+      ) : st.status === "signoff" && !gateOwner && me.roles.includes(s.role) && s.gate && s.gate.role !== "auto" ? (
         <div class="card" id="step-assistant">
           <span class="k">Your part</span>
           <p>

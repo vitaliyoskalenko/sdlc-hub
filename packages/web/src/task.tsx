@@ -318,7 +318,9 @@ function WhatToDo({ detail, id, leave }: { detail: FeatureDetail; id: string; le
   const cmd = stepCommand(assistant, s, st, detail.state.current, slug);
   // A stage to run comes first, unless its result is already there and only the sign-off waits. A step whose command
   // is the sign-off itself (epic, accept) has nothing to run: the sign-off below is the same thing.
-  const runs = st.status !== "signoff" && st.status !== "done" && me.roles.includes(s.role) && !(signs && cmd === hubCmd(assistant, "signoff", `${id} ${slug}`));
+  // A step the lead gave to another developer is theirs to run.
+  const givenAway = detail.state.stepOwners.some((o) => o.step === id && o.team === me.team && o.owner !== me.user);
+  const runs = st.status !== "signoff" && st.status !== "done" && me.roles.includes(s.role) && !givenAway && !(signs && cmd === hubCmd(assistant, "signoff", `${id} ${slug}`));
   // Epic approves the teams and their leads: they are named first, in the feature's details.
   const names_ = id === "epic" && me.roles.some((r) => r === "pm" || r === "admin");
   const teams = Object.entries(detail.feature?.teams ?? {});
@@ -386,7 +388,12 @@ function WhatToDo({ detail, id, leave }: { detail: FeatureDetail; id: string; le
             <SignoffBox slug={slug} step={id} passWhy={passWhyOf(id, detail)} />
           </li>
         )}
-        {!runs && !signs && (st.status === "signoff" && s.gate && s.gate.role !== "auto" ? (
+        {!runs && !signs && (givenAway ? (
+          <li id="todo-given">
+            <b>Given to {personName(project, detail.state.stepOwners.find((o) => o.step === id && o.team === me.team)!.owner)}</b>
+            <span class="muted">They run {id}{st.unpublished ? " and finished it in their clone; it shows once they push it" : ""}. The sign-off stays with the leads.</span>
+          </li>
+        ) : st.status === "signoff" && s.gate && s.gate.role !== "auto" ? (
           <li id="todo-waits">
             <b>Your part is done</b>
             <span class="muted">

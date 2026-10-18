@@ -47,8 +47,20 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
       out.push({ slug: f.slug, step: f.current, kind, tag: "Returned", bad: true, title: `${f.current} came back to you`, text: f.reason ?? "The gate owner sent the step back." });
     else if (roleHasIt && (f.status === "blocked" || f.status === "missed"))
       out.push({ slug: f.slug, step: f.current, kind, tag: f.status === "blocked" ? "Blocked" : "Missed", bad: true, title: `${f.current} is ${f.status} in ${f.slug}`, text: f.reason ?? "" });
-    else if (roleHasIt && f.status === "running")
-      out.push({ slug: f.slug, step: f.current, kind, tag: "In progress", title: `${f.current} is running in ${f.slug}`, text: f.by ? `Started by ${names(project, [f.by]).replace(/\.$/, "")}.` : "Work is in progress." });
+    // A step the lead gave to another developer of the team is theirs, not the lead's move.
+    else if (roleHasIt && f.status === "running" && f.stepOwners.some((o) => o.step === f.current && o.team === me.team && o.owner !== me.user)) {
+      /* the developer it was given to has it */
+    } else if (roleHasIt && f.status === "running")
+      out.push(
+        f.unpublished
+          ? { slug: f.slug, step: f.current, kind, tag: "Not published", title: `${f.current} finished in ${f.slug}, not published yet`, text: `${f.by ? personName(project, f.by) : "Someone"} finished it; it shows once feat/${f.slug} is pushed and the team's pipeline publishes it.` }
+          : { slug: f.slug, step: f.current, kind, tag: "In progress", title: `${f.current} is running in ${f.slug}`, text: f.by ? `Started by ${names(project, [f.by]).replace(/\.$/, "")}.` : "Work is in progress." },
+      );
+    // The current step's result is only in this machine's clone of the team's repository: nobody else sees it yet.
+    if (f.localOnly && me.roles.includes("dev") && me.team) {
+      const repo = project.teams.find((t) => t.id === me.team)?.repo.split("/").pop() ?? me.team;
+      out.push({ slug: f.slug, step: f.current, kind: "step", tag: "Not shared yet", bad: true, title: `${f.current} of ${f.slug} is only in your clone`, text: `Push feat/${f.slug} in ${repo} (git push -u origin feat/${f.slug}) and open its merge request: the others see it once the team's pipeline publishes it.` });
+    }
     // Tasks a lead gave to a developer: the developer's to do (or to fix), then the lead's to check.
     const own = f.delegated.filter((d) => d.owner === me.user && (d.check === "working" || d.check === "returned"));
     const back = own.filter((d) => d.check === "returned");
@@ -130,7 +142,7 @@ function NextMove({ f }: { f: Summary }) {
             <span class="who" key={u}>
               <b>{personName(project, u)}</b>
               {p && <RoleChip role={f.role && p.roles.includes(f.role) ? f.role : p.roles[0]!} />}
-              <span class="muted">{doing[f.status] ?? ""}</span>
+              <span class="muted">{f.unpublished ? "finished it" : (doing[f.status] ?? "")}</span>
             </span>
           );
         })

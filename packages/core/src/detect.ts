@@ -54,6 +54,8 @@ export interface StepState {
   stale?: boolean;
   /** The step is done, but something its document is built on changed after it landed: see FeatureState.rechecks. */
   recheck?: boolean;
+  /** The stage finished in someone's clone of a team repository; the team's snapshot does not have it yet. */
+  unpublished?: boolean;
 }
 
 export interface TeamState {
@@ -555,8 +557,14 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
         Object.assign(state, { status: "signoff", waitingOn: [...new Set(missing.flatMap((e) => e.missingSigners ?? e.humanMissing!.flatMap(peopleWithRole)))], ...(stale ? { stale: true, reason: "Changed since sign-off" } : {}) });
       } else if (running || level === "partial") {
         state.status = "running";
-        const by = running ? view.hubState?.author?.(`${eventsPath}#L${running.line}`) : evals.find((e) => e.by)?.by;
+        const last = lastEvent(step.id);
+        const by = running ? view.hubState?.author?.(`${eventsPath}#L${running.line}`) : last?.event === "finished" ? view.hubState?.author?.(`${eventsPath}#L${last.line}`) : evals.find((e) => e.by)?.by;
         if (by) state.by = by;
+        // The stage finished in someone's clone of a team repository, and the team has not published it yet.
+        if (!running && last?.event === "finished" && es && es.in !== "specs") {
+          state.unpublished = true;
+          state.reason ??= `Finished on ${String(last.at).slice(0, 10)}, not published yet: it shows here once feat/${slug} is pushed and the team's pipeline publishes it`;
+        }
       } else {
         state.status = "todo";
         if (evals.some((e) => e.stale)) Object.assign(state, { stale: true, reason: "Changed since sign-off" });

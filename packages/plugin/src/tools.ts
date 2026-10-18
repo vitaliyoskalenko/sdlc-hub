@@ -4,7 +4,7 @@
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
 import type { OpenProject } from "@sdlc-hub/git";
 import { localTests, saveAdoption, saveBug, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
@@ -72,6 +72,28 @@ function featureOrList(l: Loaded, slug: string | undefined): FeatureState | Tool
 }
 
 const ROLE_NAME: Record<string, string> = { po: "PO / Analyst", pm: "Project manager", designer: "Designer", dev: "Engineering", qa: "QA", ops: "Ops", admin: "Admin" };
+
+/**
+ * A stage of a team repository is the team's to publish: until the person pushes feat/<slug> and the team's pipeline
+ * publishes it, the others see the step as running. Says so when the person's clone has commits no remote has.
+ */
+function unpushed(l: Loaded, slug: string, step: string): string {
+  const where = l.project.engine.steps[step]?.in;
+  if (!where || where === "specs") return "";
+  const person = l.project.roles.people.find((p) => p.user === l.user);
+  const s = l.state(slug);
+  const team = where === "contract" && s?.contractTeam ? s.contractTeam : person?.team;
+  const repo = l.project.config.teams.find((t) => t.id === team)?.repo;
+  if (!repo) return "";
+  const name = repo.split("/").pop()!;
+  const dir = join(dirname(resolve(l.open.root)), name);
+  if (!existsSync(join(dir, ".git"))) return "";
+  const git = (...a: string[]) => spawnSync("git", a, { cwd: dir, encoding: "utf8" });
+  const ahead = Number(git("rev-list", "--count", "HEAD", "--not", "--remotes").stdout.trim() || "0");
+  if (!ahead) return "";
+  const branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.trim();
+  return `\nYour ${ahead} commit${ahead === 1 ? " is" : "s are"} only in your clone of ${name}, on ${branch}: push ${branch === `feat/${slug}` ? "it" : `them on feat/${slug}`} (git push -u origin feat/${slug}) and open its merge request. Until the team's pipeline publishes it, the others see ${step} as running and nobody can review it.`;
+}
 
 /**
  * After a stage saved its files: who signs its gate, and whether that is this person. The engine's own handoff names
@@ -345,7 +367,7 @@ export async function hubRecord(ctx: ToolContext, slug: string, step: string): P
   const mine = files.filter((f) => checkChange(l.user, f, access).ok);
   const others = files.filter((f) => !mine.includes(f)).map((f) => f.path);
   const notMine = others.length ? `\nNot saved, because your role may not change them: ${others.join(", ")}.` : "";
-  if (!mine.length) return { text: `${done} No file of yours changed here, so there is nothing to save.${notMine}` };
+  if (!mine.length) return { text: `${done} No file of yours changed here, so there is nothing to save.${unpushed(l, slug, step)}${notMine}` };
   const r = await saveStage({ saver: ctx.saver(l.user), project: l.project, state: l.state, local: l.open.view.specs, user: l.user, slug, step, at: iso(ctx.now()), files: mine.map(({ path, next }) => ({ path, ...(next !== undefined ? { next } : {}) })) });
   if (!r.ok && r.code === "unchanged") return { text: `${done} main has these files already, so there is nothing to save.${notMine}` };
   if (!r.ok) return fail(`${done} The files were not saved: ${outcomeText(r, "").text}${notMine}`);
@@ -353,7 +375,7 @@ export async function hubRecord(ctx: ToolContext, slug: string, step: string): P
   // the checkout until hub sync finds them on main.
   if (execFileSync("git", ["rev-parse", "HEAD"], { cwd: l.open.root, encoding: "utf8" }).trim() !== since) execFileSync("git", ["reset", "-q", since], { cwd: l.open.root });
   const where = r.save.mr ? `merge request !${r.save.mr.iid} (${r.save.mr.url})` : `branch ${r.save.branch}`;
-  return { text: `${done} Saved ${mine.length} file${mine.length === 1 ? "" : "s"} as ${where}. It merges by itself when hub-guard passes.${nextAfterStage(ctx, l, s, step)}${notMine}` };
+  return { text: `${done} Saved ${mine.length} file${mine.length === 1 ? "" : "s"} as ${where}. It merges by itself when hub-guard passes.${nextAfterStage(ctx, l, s, step)}${unpushed(l, slug, step)}${notMine}` };
 }
 
 export async function hubSignoff(ctx: ToolContext, step: string, slug: string, decision: "pass" | "return" | "confirm", reason?: string): Promise<ToolResult> {

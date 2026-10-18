@@ -298,4 +298,11 @@ describe("a step of Engineering a lead gave to a developer", () => {
     expect(back.steps.find((x) => x.id === "tech-design")!.waitingOn).toEqual(["taras.m"]);
     expect(back.stepOwners).toEqual([]);
   });
+
+  it("says a stage that finished in someone's clone is not published yet, instead of running", () => {
+    const fx = before();
+    const events = ['{"step":"tech-design","event":"started","role":"dev","assistant":"claude","at":"2026-10-07T10:00:00Z"}', '{"step":"tech-design","event":"finished","role":"dev","assistant":"claude","at":"2026-10-07T12:00:00Z"}'].join("\n") + "\n";
+    const s = step({ ...fx, hubState: { ...fx.hubState, [`features/${slug}/events.jsonl`]: events } });
+    expect(s.steps.find((x) => x.id === "tech-design")).toMatchObject({ status: "running", unpublished: true, reason: `Finished on 2026-10-07, not published yet: it shows here once feat/${slug} is pushed and the team's pipeline publishes it` });
+  });
 });

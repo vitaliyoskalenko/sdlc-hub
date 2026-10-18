@@ -199,6 +199,19 @@ describe("the result of a stage", () => {
     expect(r.text).toContain("Do not run the next stage the engine suggested");
   });
 
+  it("after a stage in a team repository, says when its commits are only in the person's clone", async () => {
+    const { ctx } = demo("taras.m");
+    const root = ctx.open().root;
+    const backend = join(root, "..", "backend");
+    mkdirSync(backend, { recursive: true });
+    git(backend, "init", "-q", "-b", "feat/order-webhooks");
+    writeFileSync(join(backend, "sad.md"), "# SAD\n");
+    git(backend, "add", "-A");
+    git(backend, "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "-m", "design");
+    const r = await hubRecord(ctx, "order-webhooks", "tech-design");
+    expect(r.text).toContain("Your 1 commit is only in your clone of backend, on feat/order-webhooks: push it (git push -u origin feat/order-webhooks) and open its merge request.");
+  });
+
   it("after the PO's clarify, says the sign-off is her own, with the command", async () => {
     const { ctx } = demo("olena.k");
     const root = ctx.open().root;

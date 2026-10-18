@@ -648,6 +648,11 @@ function summary(slug: string, s: FeatureState, opened: OpenedProject) {
     crossWaits: crossWaits(s),
     /** Tasks a lead gave to another developer, for both their next actions on Home. */
     delegated: s.delegated,
+    /** Steps a lead gave to a developer: the lead does not get them as their own move. */
+    stepOwners: s.stepOwners,
+    /** The current step's evidence is only in this machine's clone of a team repository, not published yet. */
+    unpublished: !!cur?.unpublished,
+    localOnly: !!cur && cur.source === "local-clone" && ["signoff", "done"].includes(cur.status),
   };
 }
 

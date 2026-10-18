@@ -134,6 +134,8 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator("#step-runner")).toContainText("waiting to merge");
     await expect(pick).toHaveValue("oleh.b", { timeout: 20_000 });
     await expect(page.locator("#step-runner")).not.toContainText("waiting to merge", { timeout: 20_000 });
+    // The lead gets no command for it: it is Oleh's to run.
+    await expect(page.locator("#step-assistant")).toContainText("You gave data-model to Oleh B.: they run it.");
     // Oleh reads it; he does not pick.
     await page.goto(`${DEMO}/features/order-webhooks?as=oleh.b&step=data-model`);
     await expect(page.locator("#step-runner")).toContainText("Oleh B.");
