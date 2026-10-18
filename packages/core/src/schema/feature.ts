@@ -76,16 +76,22 @@ export const taskChecksSchema = z.array(taskCheckEntry);
 export type TaskCheck = z.output<typeof taskCheckEntry>;
 
 /**
- * assignments.yaml: who the lead gave each task of the team to, from the site's Tasks screen. Append-only; the last
- * entry of a task counts, over the tracker's Owner column. owner null: the lead keeps the task.
+ * assignments.yaml: who the lead gave a task of the team to, from the Tasks screen, or a whole step of Engineering
+ * (tech-design, tasks…) for the team, from the step's panel. Append-only; the last entry of a task or step counts, a
+ * task's over the tracker's Owner column. owner null: the lead keeps it.
  */
-const assignmentEntry = z.strictObject({
-  team: kebab,
-  task: z.string().min(1),
-  owner: z.string().min(1).nullable(),
-  user: z.string().min(1),
-  at: isoTime,
-});
+const assignmentEntry = z
+  .strictObject({
+    team: kebab,
+    task: z.string().min(1).optional(),
+    step: kebab.optional(),
+    owner: z.string().min(1).nullable(),
+    user: z.string().min(1),
+    at: isoTime,
+  })
+  .superRefine((e, ctx) => {
+    if ((e.task === undefined) === (e.step === undefined)) ctx.addIssue({ code: "custom", message: "An assignment names a task or a step, not both" });
+  });
 export const assignmentsSchema = z.array(assignmentEntry);
 export type Assignment = z.output<typeof assignmentEntry>;
 

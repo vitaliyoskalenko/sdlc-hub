@@ -364,9 +364,10 @@ export async function saveTaskCheck(i: FeatureSaveInput & { team: unknown; task:
 }
 
 /** The lead gives a task of the team to a developer of it, or keeps it (owner null), from the Tasks screen. */
-export async function saveAssignment(i: FeatureSaveInput & { team: unknown; task: unknown; owner: unknown }): Promise<SaveOutcome> {
+export async function saveAssignment(i: FeatureSaveInput & { team: unknown; task?: unknown; step?: unknown; owner: unknown }): Promise<SaveOutcome> {
   const f = feature(i);
   if (isOutcome(f)) return f;
+  if (i.step !== undefined) return saveStepAssignment(i, f);
   if (typeof i.team !== "string" || typeof i.task !== "string" || (i.owner !== null && typeof i.owner !== "string")) return { ok: false, code: "bad-input", error: "Give the team, the task and the developer (or none, for the lead)" };
   const team = f.state.teams.find((t) => t.id === i.team);
   if (!team?.snapshot?.tracker?.some((r) => r.id === i.task)) return { ok: false, code: "no-feature", error: `${i.team} has no task ${i.task} in ${f.slug}` };
@@ -382,6 +383,28 @@ export async function saveAssignment(i: FeatureSaveInput & { team: unknown; task
     title: `Give ${i.team} ${i.task} of ${f.slug} to ${who}`,
     meta: { kind: "assign", slug: f.slug, team: i.team, task: i.task },
     build: (main) => assignmentChange(main, f.slug, i.user, { team: i.team as string, task: i.task as string, owner }, i.at),
+    fallback: i.project,
+  });
+}
+
+/** The lead gives a whole step of Engineering for the team to a developer of it, or keeps it (owner null). */
+async function saveStepAssignment(i: FeatureSaveInput & { team: unknown; step?: unknown; owner: unknown }, f: { slug: string; state: FeatureState }): Promise<SaveOutcome> {
+  if (typeof i.team !== "string" || typeof i.step !== "string" || (i.owner !== null && typeof i.owner !== "string")) return { ok: false, code: "bad-input", error: "Give the team, the step and the developer (or none, for the lead)" };
+  const step = i.project.flow.steps.find((s) => s.id === i.step);
+  if (!step || step.role !== "dev" || i.step === "implement") return { ok: false, code: "bad-input", error: i.step === "implement" ? "implement is given out task by task, on the Tasks screen" : `${i.step} is not a step of Engineering` };
+  const st = f.state.steps.find((s) => s.id === i.step);
+  if (st?.status === "done" || st?.status === "skipped") return { ok: false, code: "not-waiting", error: `${i.step} of ${f.slug} is ${st.status}` };
+  const inContract = i.project.engine.steps[i.step]?.in === "contract" && f.state.contractTeam;
+  if (inContract ? i.team !== f.state.contractTeam : !f.state.teams.some((t) => t.id === i.team)) return { ok: false, code: "bad-input", error: inContract ? `${i.step} runs in the ${f.state.contractTeam} team's repository: its lead gives it out` : `${i.team} is not a team of ${f.slug}` };
+  const lead = i.project.roles.people.find((p) => p.team === i.team && p.lead && p.roles.includes("dev"))?.user;
+  const owner = i.owner === "" || i.owner === lead ? null : (i.owner as string | null);
+  const now = f.state.stepOwners.find((o) => o.step === i.step && o.team === i.team)?.owner ?? null;
+  if (now === owner) return { ok: false, code: "unchanged", error: `${i.step} of ${i.team} is ${owner ? `${owner}'s` : "the lead's"} already` };
+  return checkedSave(i.saver, i.user, {
+    label: `assign-${i.step}-${i.team}-${f.slug}`,
+    title: `Give ${i.step} of ${f.slug} (${i.team}) to ${owner ?? "the lead"}`,
+    meta: { kind: "assign", slug: f.slug, team: i.team, step: i.step },
+    build: (main) => assignmentChange(main, f.slug, i.user, { team: i.team as string, step: i.step as string, owner }, i.at),
     fallback: i.project,
   });
 }

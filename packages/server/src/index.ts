@@ -312,7 +312,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
       const { config, flow, engine, roles } = project;
       return send(res, 200, {
         project: { name: config.project.name, provider: config.git.provider, host: config.git.host, namespace: config.git.namespace, repo: config.git.repo },
-        flow: { lanes: flow.lanes, watchDays: flow.release.watch_days, steps: flow.steps.map((s) => ({ id: s.id, role: s.role, kind: s.kind, llm: s.llm !== false, gate: s.gate ?? null, stages: engine.steps[s.id]?.stages ?? [] })) },
+        flow: { lanes: flow.lanes, watchDays: flow.release.watch_days, steps: flow.steps.map((s) => ({ id: s.id, role: s.role, kind: s.kind, llm: s.llm !== false, gate: s.gate ?? null, stages: engine.steps[s.id]?.stages ?? [], in: engine.steps[s.id]?.in ?? null })) },
         teams: config.teams,
         people: roles.people.map(({ user, name, roles: r, team, lead, assistant }) => ({ user, name, roles: r, team: team ?? null, lead: !!lead, assistant: assistant ?? "claude" })),
         engine: { id: engine.id, source: engine.source, version: engine.version, invoke: engine.invoke, requires: engine.requires ?? {} },

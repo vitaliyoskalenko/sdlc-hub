@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Oct 18, 2026 · @Vitaliy · revision 80
+Oct 18, 2026 · @Vitaliy · revision 81
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -89,7 +89,7 @@ product-specs/                             branch: main (human edits, through me
 │     └─ hub/
 │        ├─ feature.yaml                    title, owner, teams and leads, links, estimates
 │        ├─ signoffs.yaml                   gates passed or returned: who, when, content hash
-│        ├─ assignments.yaml                who the lead gave each task to, from the Tasks screen
+│        ├─ assignments.yaml                who the lead gave each task, or a step, to
 │        ├─ task-checks.yaml                the lead's check of each task given to another developer
 │        ├─ bugs/BUG-0012.md                one file per bug
 │        ├─ release.yaml                    staging, checklist, go or no-go, versions, rollout
@@ -150,7 +150,7 @@ State is kept in small text files: one per bug, per test run and per person-mont
 | `docs/features/<slug>/hub/feature.yaml` | main | PO, PM; the designer `links.figma` only | Title, owner, teams involved and the lead of each, Jira, Confluence and Figma links, estimates |
 | `docs/adopt/<source>.yaml` and `.md` | main | The role that reads the source: the designer (figma), the PO or the PM (jira, confluence), a team lead (repos) | What `/hub:adopt` read, read only, from a project already under way: items that link a feature, start one, give the design system, or need a look; and the report for people |
 | `.../hub/signoffs.yaml` | main | The role named in the gate | One entry per gate passed or returned: step, person, time, content hash of the approved file; for a return also the reason, the bugs and the cycle |
-| `.../hub/assignments.yaml` | main | The lead of the task's team | Append-only. One entry per choice of who does a task: team, task, owner (a developer of that team, or null for the lead), person, time. The last entry of a task counts, over the tracker's `Owner` column |
+| `.../hub/assignments.yaml` | main | The lead of the team | Append-only. One entry per choice of who does a task or runs a step of Engineering for the team: team, task or step, owner (a developer of that team, or null for the lead), person, time. The last entry counts; a task's over the tracker's `Owner` column |
 | `.../hub/task-checks.yaml` | main | The lead of the task's team (accept, return); a developer of that team (ready) | Append-only. One entry per check of a task the lead gave to another developer: team, task, person, time, decision; for a return the reason. The last entry of a task counts |
 | `.../hub/bugs/BUG-NNNN.md` | main | QA; the owning team changes the status | Front matter (AC, platforms, team, severity, status) and the steps as text |
 | `.../hub/release.yaml` | main | Ops; the PM for the go or no-go | Staging state, ordered checklist (the default list is `release.checklist` in `flow.yaml`), the go or no-go, versions, rollout stage, watch period |
@@ -423,6 +423,8 @@ A gate of Engineering is signed by people, not approved on the host, because Git
 
 **Tasks a lead gives to a developer.** On the feature's Tasks screen the lead of a team picks, for each of its tasks, a developer of the team or keeps it; the choice is an entry of `hub/assignments.yaml` through a merge request, which `hub-guard` lets only that lead make, and it shows on every site once it merges. The `Owner` column of the team's `tasks/tracker.md` also counts, where the site has no choice for the task; where they differ, the site's wins and the Tasks screen shows what the tracker says. A task without an owner, or with the lead, stays the lead's. The developer sees "T2 is yours" on Home, and `/hub:next` at implement gives them their tasks only, with the lead's reason for any that came back. Once a delegated task is done in the tracker, it waits for the lead's check: on the Tasks screen and on Home the lead accepts it, or returns it with what has to change. The developer fixes a returned task and asks for the check again. Each answer is an entry of `hub/task-checks.yaml` through a merge request: `hub-guard` lets only the lead of that team accept or return, and only a developer of that team ask again. Implement is done when every task is done and every delegated one is accepted; until then it waits on each owner and on the lead for the tasks to check. The review gate is unchanged: the lead still signs the review of the team's merge request.
 
+**Steps a lead gives to a developer.** A step of Engineering other than implement (tech-design, data-model, api, tasks, review, ship) is the lead's of each team that runs it, until the lead gives it, on the step's panel ("Runs it"), to a developer of the team. The step then waits on that developer: Home says it is ready for them, and `/hub:next` hands it to them, as it already would to any developer of the team. The gate stays with the leads named in `flow.yaml`. The developer given tech-design, data-model or api of the contract team also writes that step's file in product-specs (`sad.md`, `data-model.md`, `contracts/**`), which is otherwise the contract team's lead's.
+
 Every gate owner can send a step back instead of signing it off, with `/hub:return <step> <slug> "<reason>"`. A return is an entry in `signoffs.yaml` with `decision: return`, the reason and a cycle number. A return opens the next cycle and earlier entries stay as history. `flow.yaml` names, for each gate, the step and the role it goes back to (`returns_to`); by default it is the step itself and the role that runs it. The QA final check keeps its own command:
 
 - **qa-final.** `/hub:decide <slug>` records pass, or return with a reason and the bugs; a return goes back to verify (`returns_to: verify`). The team that owns each bug runs the fix stage, and QA then retests.
@@ -563,7 +565,7 @@ The admin assigns roles in `roles.yaml`, and a CI job on protected `main` is wha
 | PM | `docs/roadmap.md`, `hub/feature.yaml`, the go or no-go in `hub/release.yaml`; sign-offs and returns at epic and sprint |
 | Designer | `docs/design-system.md`, `ux-flows.md`, `screens.md`, the field `links.figma` of `feature.yaml` (the feature's Figma page), `docs/adopt/figma.*`; confirmations on their own steps. The PO and the PM also write `docs/adopt/jira.*` and `docs/adopt/confluence.*`; every lead `docs/adopt/repos.*` |
 | Developer | The status of bugs on their team; confirmations on their team's steps; "check it again" in `hub/task-checks.yaml` for their team's tasks |
-| Team lead (a developer with `lead: true`) | Also `hub/validation/**`. The lead of the contract team also `docs/features/*/sad.md`, `docs/features/*/data-model.md` and `docs/features/*/contracts/**`, the only files of steps 5 to 7 that live in product-specs (the PO also keeps `feature_size:` in `sad.md`). With no contract team, no one but the admin may write them. Leads sign off and return at the Engineering gates of the steps of their feature (see "The twenty steps") |
+| Team lead (a developer with `lead: true`) | Also `hub/validation/**`. The lead of the contract team also `docs/features/*/sad.md`, `docs/features/*/data-model.md` and `docs/features/*/contracts/**`, the only files of steps 5 to 7 that live in product-specs (the PO also keeps `feature_size:` in `sad.md`); a developer the lead gave one of those steps to writes that step's file. With no contract team, no one but the admin may write them. Leads sign off and return at the Engineering gates of the steps of their feature (see "The twenty steps") |
 | QA | `test-plan.md`, the `## Test plan` section of `spec.md`, `hub/bugs/**`, `hub/verification.yaml`; sign-offs and returns at plan-tests and verify, and the decision at `qa-final` |
 | Ops | `hub/release.yaml` except the go or no-go and, by merge request to the admin, the `hub-ci` project |
 

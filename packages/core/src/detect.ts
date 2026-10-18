@@ -120,6 +120,8 @@ export interface FeatureState {
   delegated: DelegatedTask[];
   /** Each task's owner as the hub reads it: from the site (assignments.yaml) over the tracker's Owner column. */
   owners: TaskOwner[];
+  /** Steps of Engineering a lead gave to a developer of the team. */
+  stepOwners: { step: string; team: string; owner: string }[];
 }
 
 /** owner undefined: the lead keeps it. tracker: what the tracker's Owner column says, when the site says otherwise. */
@@ -319,6 +321,12 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
   const taskChecks: TaskCheck[] = parse(view.specs, `${dir}/hub/task-checks.yaml`, parseTaskChecks) ?? [];
   // Who has each task: the lead's choice on the site wins over the tracker's Owner column.
   const assignments: Assignment[] = parse(view.specs, `${dir}/hub/assignments.yaml`, parseAssignments) ?? [];
+  /** Who the lead gave a whole step to, for the team: undefined while the lead keeps it. */
+  const stepOwnerOf = (step: string, team: string): string | undefined => assignments.filter((a) => a.step === step && a.team === team).sort(byTime).at(-1)?.owner ?? undefined;
+  const stepOwners = assignments.flatMap((a) => (a.step ? [{ step: a.step, team: a.team }] : [])).filter((x, i, all) => all.findIndex((y) => y.step === x.step && y.team === x.team) === i).flatMap((x) => {
+    const owner = stepOwnerOf(x.step, x.team);
+    return owner ? [{ ...x, owner }] : [];
+  });
   const owners: TaskOwner[] = teams.flatMap((t) =>
     (t.snapshot?.tracker ?? []).map((r): TaskOwner => {
       const set = assignments.filter((a) => a.team === t.id && a.task === r.id).sort(byTime).at(-1);
@@ -361,8 +369,11 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     }
   }
   // A step that runs in the contract team's repository is that team's; any other Engineering step every team's.
+  // A step of Engineering is each team's lead's, or the developer the lead gave it to; its gate stays with the leads.
   const stepPeople = (step: FlowStep): string[] =>
-    step.role !== "dev" ? peopleWithRole(step.role) : leads(engine.steps[step.id]?.in === "contract" && contractId ? [contractId] : teamIds);
+    step.role !== "dev"
+      ? peopleWithRole(step.role)
+      : (engine.steps[step.id]?.in === "contract" && contractId ? [contractId] : teamIds).map((t) => stepOwnerOf(step.id, t) ?? leadOf(t)).filter((u): u is string => !!u);
 
   // --- evidence
 
@@ -699,6 +710,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     waited: contractId ? waitedFor(teams, contractId, view.now) : [],
     delegated,
     owners,
+    stepOwners,
     ...(lead ? { leadTime: lead } : {}),
   };
 

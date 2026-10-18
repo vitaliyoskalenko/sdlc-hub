@@ -13,6 +13,26 @@ import { contractTeam, type Config, type Person, type Roles } from "./schema/pro
 export interface AccessContext {
   config: Config;
   roles: Roles;
+  /** Who the lead gave a step of a feature to, for a team (assignments.yaml on main): that developer writes its file. */
+  stepOwner?: (slug: string, step: string, team: string) => string | undefined;
+}
+
+/** The file of each step that lives in product-specs, written by the contract team's lead or whom they gave the step. */
+const STEP_FILE: [RegExp, string][] = [
+  [/^docs\/features\/([^/]+)\/sad\.md$/, "tech-design"],
+  [/^docs\/features\/([^/]+)\/data-model\.md$/, "data-model"],
+  [/^docs\/features\/([^/]+)\/contracts\/.+$/, "api"],
+];
+
+/** The step a developer of the contract team was given, when the path is that step's file. */
+function givenStep(person: Person, ctx: AccessContext, path: string): string | undefined {
+  const contract = contractTeam(ctx.config)?.id;
+  if (!contract || !ctx.stepOwner || person.team !== contract || !person.roles.includes("dev")) return undefined;
+  for (const [re, step] of STEP_FILE) {
+    const m = re.exec(path);
+    if (m && ctx.stepOwner(m[1]!, step, contract) === person.user) return step;
+  }
+  return undefined;
 }
 
 /** One changed path. `base` is the version on main (absent for a new file); `next` is absent for a deletion. */
@@ -115,6 +135,8 @@ export function checkChange(user: string, change: Change, ctx: AccessContext): A
 
 function checkPath(person: Person, ctx: AccessContext, path: string, base: string | undefined, next: string | undefined): AccessResult {
   if (base === undefined && next !== undefined && ownKeyFile(person, path)) return { ok: true, rule: ".hub/keys/<own user>/<machine>.pub" };
+  const given = givenStep(person, ctx, path);
+  if (given) return { ok: true, rule: `${given}, which the lead gave to ${person.user} (assignments.yaml)` };
 
   let refusal: AccessResult | undefined;
   for (const rule of rulesFor(person, ctx)) {

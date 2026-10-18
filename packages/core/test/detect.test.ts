@@ -279,3 +279,23 @@ describe("tasks a lead gave to another developer", () => {
     expect(state(fx).warnings).toContain("backend T1 names petro.v as its owner, who is not a developer of backend in roles.yaml");
   });
 });
+
+describe("a step of Engineering a lead gave to a developer", () => {
+  const f = fixtures["demo"]!;
+  const slug = "order-webhooks";
+  // Before the backend team's design: tech-design is ready, and the backend lead's.
+  const before = (extra: Files = {}): Fixture => ({ ...f, main: { ...f.main, ...extra }, hubState: Object.fromEntries(Object.entries(f.hubState ?? {}).filter(([p]) => !p.startsWith(`features/${slug}/`))) });
+  const step = (fx: Fixture) => {
+    const view = viewOf(fx);
+    return detectFeature(loadProject(view.specs).value!, view, slug);
+  };
+  it("waits on that developer instead of the lead; the lead can take it back", () => {
+    expect(step(before()).steps.find((x) => x.id === "tech-design")).toMatchObject({ status: "ready", waitingOn: ["taras.m"] });
+    const given = step(before({ [`docs/features/${slug}/hub/assignments.yaml`]: "- { team: backend, step: tech-design, owner: oleh.b, user: taras.m, at: 2026-10-07T10:00:00Z }\n" }));
+    expect(given.steps.find((x) => x.id === "tech-design")).toMatchObject({ status: "ready", waitingOn: ["oleh.b"] });
+    expect(given.stepOwners).toEqual([{ step: "tech-design", team: "backend", owner: "oleh.b" }]);
+    const back = step(before({ [`docs/features/${slug}/hub/assignments.yaml`]: "- { team: backend, step: tech-design, owner: oleh.b, user: taras.m, at: 2026-10-07T10:00:00Z }\n- { team: backend, step: tech-design, owner: null, user: taras.m, at: 2026-10-07T11:00:00Z }\n" }));
+    expect(back.steps.find((x) => x.id === "tech-design")!.waitingOn).toEqual(["taras.m"]);
+    expect(back.stepOwners).toEqual([]);
+  });
+});

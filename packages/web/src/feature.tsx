@@ -653,6 +653,14 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
             </span>
           </>
         )}
+        {s.role === "dev" && id !== "implement" && s.in && s.in !== "specs" && (
+          <>
+            <span class="k">Runs it</span>
+            <span id="step-runner">
+              <StepRunners detail={detail} step={s} done={st.status === "done" || st.status === "skipped"} />
+            </span>
+          </>
+        )}
         {id === "epic" && (
           <>
             <span class="k">Teams</span>
@@ -1303,6 +1311,53 @@ function Tasks({ detail, params }: { detail: FeatureDetail; params: URLSearchPar
       </div>
       <SourceNote detail={detail} />
     </>
+  );
+}
+
+/**
+ * Who runs a step of Engineering, for each team that runs it: the lead, or the developer the lead gave it to. The
+ * lead of the team picks; the gate stays with the leads.
+ */
+function StepRunners({ detail, step, done }: { detail: FeatureDetail; step: FlowStep; done: boolean }) {
+  const { me, project } = useApp();
+  const { run, busy, problem } = useAction();
+  const slug = detail.state.slug;
+  const pending = usePending(slug, "assign").filter((x) => x.meta?.["step"] === step.id);
+  const teams = step.in === "contract" && detail.state.contractTeam ? [detail.state.contractTeam] : detail.state.teams.map((t) => t.id);
+  const leadOf = (team: string) => detail.feature?.teams?.[team]?.lead ?? project.people.find((p) => p.team === team && p.lead && p.roles.includes("dev"))?.user;
+  return (
+    <span class="runners">
+      {teams.map((team) => {
+        const lead = leadOf(team);
+        const owner = detail.state.stepOwners.find((o) => o.step === step.id && o.team === team)?.owner;
+        const label = teams.length > 1 ? `${teamName(project, team)}: ` : "";
+        if (me.user !== lead || done)
+          return (
+            <span key={team} data-runner={team}>
+              {label}
+              {owner ? personName(project, owner) : lead ? `${personName(project, lead)} (lead)` : "—"}
+            </span>
+          );
+        const devs = project.people.filter((p) => p.roles.includes("dev") && p.team === team && p.user !== lead);
+        return (
+          <span key={team} data-runner={team} class="ownerpick">
+            {label}
+            <select aria-label={`Who runs ${step.id} for ${teamName(project, team)}`} data-assign-step={`${step.id}:${team}`} value={owner ?? ""} disabled={busy || pending.length > 0 || !devs.length} onChange={(e) => void run("assign", { slug, team, step: step.id, owner: e.currentTarget.value || null })}>
+              <option value="">{personName(project, lead!)} (you)</option>
+              {devs.map((p) => (
+                <option key={p.user} value={p.user}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            {!devs.length && <span class="reason">No other developer in {teamName(project, team)} to give it to</span>}
+          </span>
+        );
+      })}
+      <PendingList saves={pending} />
+      {problem}
+      <span class="muted small">The sign-off stays with the leads.</span>
+    </span>
   );
 }
 

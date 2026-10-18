@@ -8,6 +8,7 @@ import { invalidFiles } from "./validate.ts";
 import { parseAssignments, parseFeature, parseSignoffs, parseTaskChecks } from "./files.ts";
 import type { FeatureState } from "./detect.ts";
 import { platformsOf, verificationMatrix } from "./verification.ts";
+import { stepOwnerReader } from "./signoff.ts";
 import { contractTeam, guardSettings, type Flow, type Person } from "./schema/project.ts";
 
 export interface GuardContext extends AccessContext {
@@ -51,7 +52,9 @@ export function blocks(r: { ok: boolean; findings: Finding[]; hard?: boolean }, 
   return mode === "enforce" || !!r.hard || r.findings.some((f) => HUBS_OWN(f.path));
 }
 
-export function guard(input: GuardInput, ctx: GuardContext): { ok: boolean; findings: Finding[]; hard?: boolean } {
+export function guard(input: GuardInput, given: GuardContext): { ok: boolean; findings: Finding[]; hard?: boolean } {
+  // Who the leads gave steps to, as main has it: they write those steps' files.
+  const ctx: GuardContext = given.stepOwner || !given.main ? given : { ...given, stepOwner: stepOwnerReader(given.main) };
   const { checks } = guardSettings(ctx.config);
   const findings: Finding[] = [];
   // A file the site could not read is refused in any mode.
@@ -188,10 +191,14 @@ function assignmentEntries(slug: string, change: Change, author: string, ctx: Gu
     }
     if (e.owner) {
       const o = ctx.roles.people.find((p) => p.user === e.owner);
-      if (!o || !o.roles.includes("dev") || o.team !== e.team) at(`${e.owner} is not a developer of ${e.team}, so ${e.team} ${e.task} cannot be theirs`);
+      if (!o || !o.roles.includes("dev") || o.team !== e.team) at(`${e.owner} is not a developer of ${e.team}, so ${e.team} ${e.task ?? e.step} cannot be theirs`);
+    }
+    if (e.step) {
+      const step = ctx.flow.steps.find((s) => s.id === e.step);
+      if (!step || step.role !== "dev") at(`${e.step} is not a step of Engineering, so no lead gives it out`);
     }
     if (!person || person.roles.includes("admin") || !byRole) continue;
-    if (!leadOf(person, feature, ctx).includes(e.team)) at(`The lead of ${e.team} gives out ${e.team} ${e.task}; ${author} is not that lead`);
+    if (!leadOf(person, feature, ctx).includes(e.team)) at(`The lead of ${e.team} gives out ${e.team} ${e.task ?? e.step}; ${author} is not that lead`);
   }
   return out;
 }

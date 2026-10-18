@@ -5,7 +5,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
+import { ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
 import type { OpenProject } from "@sdlc-hub/git";
 import { localTests, saveAdoption, saveBug, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
 import { readSeen, writeSeen } from "./seen.ts";
@@ -339,7 +339,8 @@ export async function hubRecord(ctx: ToolContext, slug: string, step: string): P
   } catch (e) {
     done = `Could not record that ${step} of ${slug} finished: ${(e as Error).message}.`;
   }
-  const access = { config: l.project.config, roles: l.project.roles };
+  // A developer the lead gave tech-design, data-model or api to writes its file here, as the lead would.
+  const access = { config: l.project.config, roles: l.project.roles, stepOwner: stepOwnerReader(l.open.view.specs) };
   const { since, files } = changedFiles(l.open.root);
   const mine = files.filter((f) => checkChange(l.user, f, access).ok);
   const others = files.filter((f) => !mine.includes(f)).map((f) => f.path);

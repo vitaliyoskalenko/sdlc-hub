@@ -37,6 +37,8 @@ export interface FlowStep {
   llm: boolean;
   gate: { role: string; by: string; text: string; returns_to?: string } | null;
   stages: string[];
+  /** Where an engine step runs: specs, contract (the contract team's repository), teams (each team's). */
+  in: string | null;
 }
 
 export interface Team {
@@ -244,6 +246,8 @@ export interface FeatureState {
   delegated: DelegatedTask[];
   /** Each task's owner: from the site over the tracker's Owner column; none is the lead's. */
   owners: { team: string; task: string; owner?: string; from: "site" | "tracker" | "none"; tracker?: string }[];
+  /** Steps of Engineering a lead gave to a developer of the team. */
+  stepOwners: { step: string; team: string; owner: string }[];
 }
 
 export interface FeatureFile {

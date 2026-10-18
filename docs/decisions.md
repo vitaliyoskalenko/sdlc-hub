@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-18: Revision 81, the lead gives out a whole step of Engineering
+
+### "Runs it" on the step's panel; the gate stays with the leads
+- **Decision:** On the panel of a step of Engineering other than implement, the lead of each team that runs it picks a developer of the team, or keeps it. The choice is an entry of `assignments.yaml` with `step` instead of `task`; `hub-guard` lets only that lead write it. The step then waits on that developer (Home, `hub_status`); the gate is unchanged. The developer given tech-design, data-model or api of the contract team may write that step's file in product-specs, read from `assignments.yaml` on main by the access rules and by `hub_record`.
+- **Why:** The owner asked whether only Taras can do tech-design. Any developer of the contract team could already run it with `/hub:next`, but the site showed it as the lead's alone, the developer saw no action, and the step's file in product-specs was the lead's only.
+- **By:** Owner ("Роби"); proposed (implement stays task by task, the file right follows the step).
+
 ## 2026-10-18: Revision 80, the lead gives out tasks on the site
 
 ### The Tasks screen picks the owner; assignments.yaml keeps it, over the tracker

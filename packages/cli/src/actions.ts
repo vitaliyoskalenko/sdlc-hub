@@ -109,7 +109,7 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         "/bug-edit": () => saveBugEdit({ ...feature, id: b["id"], edit: b["edit"] }),
         "/release": () => saveRelease({ ...feature, edit: b["edit"] }),
         "/details": () => saveFeatureDetails({ ...feature, edit: b["edit"] }),
-        "/assign": () => saveAssignment({ ...feature, team: b["team"], task: b["task"], owner: b["owner"] ?? null }),
+        "/assign": () => saveAssignment({ ...feature, team: b["team"], ...(b["step"] !== undefined ? { step: b["step"] } : { task: b["task"] }), owner: b["owner"] ?? null }),
         "/task-check": () => saveTaskCheck({ ...feature, team: b["team"], task: b["task"], decision: b["decision"], reason: b["reason"] }),
         "/estimate": () => saveEstimate({ ...feature, tokensM: b["tokens_m"] }),
         "/validation": () => saveValidation({ ...feature, report: b["report"] }),

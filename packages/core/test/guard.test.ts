@@ -218,4 +218,22 @@ describe("hub-guard checks that each hub file it touches is valid", () => {
       expect(guard({ author: "taras.m", pushers: ["taras.m"], changes: [{ path, base: first, next: line("taras.m", null) }] }, ctx).findings[0]?.reason).toMatch(/assignments.yaml is append-only/);
     });
   });
+
+  describe("a step the lead gave out", () => {
+    const path = `${F}/hub/assignments.yaml`;
+    const step = (user: string, id: string, owner: string | null) => `- { team: backend, step: ${id}, owner: ${owner ?? "null"}, user: ${user}, at: 2026-10-08T10:00:00Z }\n`;
+    const main = (assigned: string) => memorySource({ [path]: assigned });
+    it("is given by the team's lead, and only a step of Engineering", () => {
+      expect(guard({ author: "taras.m", pushers: ["taras.m"], changes: [{ path, next: step("taras.m", "tech-design", "oleh.b") }] }, ctx).ok).toBe(true);
+      expect(guard({ author: "oleh.b", pushers: ["oleh.b"], changes: [{ path, next: step("oleh.b", "tech-design", "oleh.b") }] }, ctx).findings[0]?.reason).toBe("The lead of backend gives out backend tech-design; oleh.b is not that lead");
+      expect(guard({ author: "taras.m", pushers: ["taras.m"], changes: [{ path, next: step("taras.m", "epic", "oleh.b") }] }, ctx).findings[0]?.reason).toBe("epic is not a step of Engineering, so no lead gives it out");
+    });
+    it("lets the developer it was given to write its file in product-specs, and nobody else of the team", () => {
+      const sad = { path: `${F}/sad.md`, next: "# SAD\n" };
+      const given = main(step("taras.m", "tech-design", "oleh.b"));
+      expect(guard({ author: "oleh.b", pushers: ["oleh.b"], changes: [sad] }, { ...ctx, main: given }).ok).toBe(true);
+      expect(guard({ author: "oleh.b", pushers: ["oleh.b"], changes: [{ path: `${F}/data-model.md`, next: "x\n" }] }, { ...ctx, main: given }).ok).toBe(false);
+      expect(guard({ author: "oleh.b", pushers: ["oleh.b"], changes: [sad] }, { ...ctx, main: main(step("taras.m", "tech-design", "oleh.b") + step("taras.m", "tech-design", null)) }).ok).toBe(false);
+    });
+  });
 });

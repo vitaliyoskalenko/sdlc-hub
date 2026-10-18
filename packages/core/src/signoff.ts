@@ -4,7 +4,7 @@
 import { contentHash } from "./content/hash.ts";
 import type { Change } from "./access.ts";
 import type { FeatureState, Project } from "./detect.ts";
-import { parseBugFile, parseFeature, parseSignoffs } from "./files.ts";
+import { parseAssignments, parseBugFile, parseFeature, parseSignoffs } from "./files.ts";
 import { splitFrontMatter } from "./parse.ts";
 import { BUG_STATUSES, SEVERITIES } from "./schema/feature.ts";
 import type { FileSource } from "./source.ts";
@@ -63,11 +63,22 @@ export function passBlocker(specs: FileSource, slug: string, step: string): stri
   return undefined;
 }
 
-/** The change to assignments.yaml that gives a task to a developer of the team, or back to the lead (owner null). */
-export function assignmentChange(specs: FileSource, slug: string, user: string, a: { team: string; task: string; owner: string | null }, at: string): Change {
+/** Who the lead gave a step of a feature to, for a team, as main has it: for the access rules of the step's file. */
+export function stepOwnerReader(specs: FileSource): (slug: string, step: string, team: string) => string | undefined {
+  return (slug, step, team) => {
+    const path = `docs/features/${slug}/hub/assignments.yaml`;
+    const text = specs.read(path);
+    const list = text ? (parseAssignments(text, path).value ?? []) : [];
+    return list.filter((a) => a.step === step && a.team === team).sort((a, b) => a.at.localeCompare(b.at)).at(-1)?.owner ?? undefined;
+  };
+}
+
+/** The change to assignments.yaml that gives a task (or a step) to a developer of the team, or back to the lead (owner null). */
+export function assignmentChange(specs: FileSource, slug: string, user: string, a: { team: string; task?: string; step?: string; owner: string | null }, at: string): Change {
   const path = `docs/features/${slug}/hub/assignments.yaml`;
   const base = specs.read(path);
-  const entry = `- { team: ${a.team}, task: ${q(a.task)}, owner: ${a.owner ? q(a.owner) : "null"}, user: ${q(user)}, at: ${at} }`;
+  const what = a.step ? `step: ${a.step}` : `task: ${q(a.task!)}`;
+  const entry = `- { team: ${a.team}, ${what}, owner: ${a.owner ? q(a.owner) : "null"}, user: ${q(user)}, at: ${at} }`;
   const head = base === undefined || base.trim() === "" || base.trim() === "[]" ? "" : base.endsWith("\n") ? base : `${base}\n`;
   return { path, ...(base !== undefined ? { base } : {}), next: `${head}${entry}\n` };
 }

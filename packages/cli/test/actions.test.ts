@@ -199,6 +199,18 @@ describe("the lead gives a task to a developer from the site", () => {
     expect(await post("taras.m", { task: "T4", owner: "taras.m" })).toMatchObject({ status: 409, body: { error: "backend T4 is the lead's already" } });
     expect((await post("taras.m", { task: "T9", owner: "oleh.b" })).status).toBe(404);
   });
+
+  it("gives a whole step of Engineering to a developer of the team, not implement, and only from the lead", async () => {
+    const { remote, ctx, handler } = project();
+    const post = (user: string, body: object) => handler.handle("POST", "/assign", user, { slug: "order-webhooks", team: "backend", ...body }, ctx);
+    const ok = await post("taras.m", { step: "tech-design", owner: "oleh.b" });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(202);
+    const branch = (ok.body as { save: { branch: string } }).save.branch;
+    expect(git(remote, "show", `${branch}:docs/features/order-webhooks/hub/assignments.yaml`)).toMatch(/^- \{ team: backend, step: tech-design, owner: "oleh.b", user: "taras.m", at: .* \}$/);
+    expect(await post("taras.m", { step: "implement", owner: "oleh.b" })).toMatchObject({ status: 400, body: { error: "implement is given out task by task, on the Tasks screen" } });
+    expect(await post("oleh.b", { step: "data-model", owner: "oleh.b" })).toMatchObject({ status: 403 });
+    expect(await post("taras.m", { step: "data-model", owner: null })).toMatchObject({ status: 409 });
+  });
 });
 
 describe("QA and release from the site", () => {

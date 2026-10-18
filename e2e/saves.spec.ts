@@ -126,6 +126,20 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator("[data-task]", { hasText: "T2 and T3 in bulk-order-export are yours" })).toBeVisible();
   });
 
+  test("the lead gives tech-design to a developer of the team on the step's panel; the developer runs it", async ({ page }) => {
+    await page.goto(`${DEMO}/features/order-webhooks?as=taras.m&step=data-model`);
+    const pick = page.locator('[data-assign-step="data-model:backend"]');
+    await expect(pick).toHaveValue("");
+    await pick.selectOption("oleh.b");
+    await expect(page.locator("#step-runner")).toContainText("waiting to merge");
+    await expect(pick).toHaveValue("oleh.b", { timeout: 20_000 });
+    await expect(page.locator("#step-runner")).not.toContainText("waiting to merge", { timeout: 20_000 });
+    // Oleh reads it; he does not pick.
+    await page.goto(`${DEMO}/features/order-webhooks?as=oleh.b&step=data-model`);
+    await expect(page.locator("#step-runner")).toContainText("Oleh B.");
+    await expect(page.locator("[data-assign-step]")).toHaveCount(0);
+  });
+
   test("someone whose gate it is not sees no Sign off", async ({ page }) => {
     await step(page, "maksym.d", "order-webhooks", "tech-design");
     await expect(page.locator("#signoff")).toHaveCount(0);
