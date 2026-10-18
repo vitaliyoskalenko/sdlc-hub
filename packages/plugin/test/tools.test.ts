@@ -7,7 +7,7 @@ import { parseBugFile, parseFeature, parseSignoffs, signoffChange } from "@sdlc-
 import { fixtures, materialize } from "@sdlc-hub/fixtures";
 import { openProject } from "@sdlc-hub/git";
 import { createSaver } from "@sdlc-hub/save";
-import { hubBug, hubDecide, hubNew, hubNext, hubRecord, hubQa, hubRelease, hubReleaseEdit, hubSignoff, hubStatus, hubVerdicts, sessionContext, type ToolContext } from "../src/index.ts";
+import { hubBug, hubDecide, hubNew, hubNext, hubPush, hubRecord, hubQa, hubRelease, hubReleaseEdit, hubSignoff, hubStatus, hubVerdicts, sessionContext, type ToolContext } from "../src/index.ts";
 
 const temp: string[] = [];
 afterAll(() => temp.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -204,12 +204,21 @@ describe("the result of a stage", () => {
     const root = ctx.open().root;
     const backend = join(root, "..", "backend");
     mkdirSync(backend, { recursive: true });
-    git(backend, "init", "-q", "-b", "feat/order-webhooks");
+    git(backend, "init", "-q", "-b", "main");
+    git(backend, "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "--allow-empty", "-m", "seed");
+    git(backend, "checkout", "-q", "-b", "feat/order-webhooks");
     writeFileSync(join(backend, "sad.md"), "# SAD\n");
     git(backend, "add", "-A");
     git(backend, "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "-m", "design");
     const r = await hubRecord(ctx, "order-webhooks", "tech-design");
-    expect(r.text).toContain("Your 1 commit is only in your clone of backend, on feat/order-webhooks: push it (git push -u origin feat/order-webhooks) and open its merge request.");
+    expect(r.text).toContain("Your 2 commits are only in your clone of backend, on feat/order-webhooks.");
+    expect(r.text).toContain("Ask the person whether to push feat/order-webhooks now; if they say yes, call hub_push.");
+    expect(r.text).not.toContain("merge request");
+    // Pushed with hub_push: there is a remote now, and the answer says what comes.
+    git(backend, "init", "-q", "--bare", "-b", "main", join(root, "..", "backend.git"));
+    git(backend, "remote", "add", "origin", join(root, "..", "backend.git"));
+    expect((await hubPush(ctx, "order-webhooks")).text).toMatch(/^Pushed 2 commits of feat\/order-webhooks to backend\./);
+    expect((await hubPush(demo("olena.k").ctx, "order-webhooks")).isError).toBe(true);
   });
 
   it("after the PO's clarify, says the sign-off is her own, with the command", async () => {

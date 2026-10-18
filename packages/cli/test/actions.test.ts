@@ -213,6 +213,15 @@ describe("the lead gives a task to a developer from the site", () => {
   });
 });
 
+describe("pushing the feature's branch from the site", () => {
+  it("is for a developer of a team, from their clone, and says why when there is nothing to push", async () => {
+    const { ctx, handler } = project();
+    expect(await handler.handle("POST", "/push", "olena.k", { slug: "order-webhooks" }, ctx)).toMatchObject({ status: 403 });
+    expect(await handler.handle("POST", "/push", "oleh.b", { slug: "order-webhooks" }, ctx)).toMatchObject({ status: 409, body: { error: "There is no clone of backend beside product-specs" } });
+    expect((await handler.handle("POST", "/push", "oleh.b", { slug: "../x" }, ctx)).status).toBe(400);
+  });
+});
+
 describe("QA and release from the site", () => {
   const post = (path: string, user: string, body: object) => {
     const { remote, ctx, handler } = project();

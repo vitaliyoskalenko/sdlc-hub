@@ -421,6 +421,13 @@ async function action(name: string, as: string | undefined, body: unknown): Prom
 }
 
 export const api = {
+  /** Pushes feat/<slug> of the person's clone of their team's repository, when they click it. */
+  async push(as: string | undefined, slug: string): Promise<{ ok: boolean; text: string }> {
+    if (SAMPLE) return { ok: false, text: SAMPLE_WHY };
+    const r = await fetch(`/api/actions/push${asQuery(as)}`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug }) });
+    const data = (await r.json().catch(() => ({}))) as { text?: string; error?: string };
+    return { ok: r.ok, text: data.text ?? data.error ?? `The server answered ${r.status}` };
+  },
   /** Asks the server to fetch main and hub-state and catch the checkout up; what changed arrives as a change event. */
   async pull(): Promise<void> {
     if (SAMPLE) return;

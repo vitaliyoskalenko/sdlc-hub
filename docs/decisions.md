@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-18: Revision 83, the person pushes the feature's branch with one click or one yes
+
+### A Push button on Home and hub_push in the assistant, never by itself
+- **Decision:** The "Not shared yet" action opens a card with a Push feat/<slug> button: the local server pushes that branch of the person's clone of their team's repository, with their git access, no force. After a stage, the assistant asks whether to push and calls the new `hub_push` tool on a clear yes. The hub never pushes a team repository on its own. The hint no longer says to open a merge request: that comes at ship.
+- **Why:** The owner asked why the site does not push automatically. The clone is the person's working copy and a push shares work and starts CI, so it stays their choice, but it should take one click, not a terminal.
+- **By:** Owner ("Зроби"); proposed (button and confirmed tool, not automatic).
+
 ## 2026-10-18: Revision 82, a stage finished in a clone says it is not published
 
 ### The hub tells the person to push, and the others see "finished, not published yet"

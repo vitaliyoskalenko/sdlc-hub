@@ -39,7 +39,7 @@ const SKILLS: Skill[] = [
     name: "next",
     description: "Runs your next step on a feature through the engine, after the hub checks the gate. Use when the person wants to work on a feature.",
     hint: "[slug] [step]",
-    allowed: [tool("hub_next"), tool("hub_status"), tool("hub_record"), tool("hub_link")],
+    allowed: [tool("hub_next"), tool("hub_status"), tool("hub_record"), tool("hub_link"), tool("hub_push")],
     body: [
       'Call `hub_next` with the slug and, if given, the step from "$ARGUMENTS" (in that order).',
       "",
@@ -47,6 +47,7 @@ const SKILLS: Skill[] = [
       "- Otherwise run the engine command it gives exactly as written, with the hub's prompt as context, and follow that stage to its end. Use the tools and links it lists for this step (Figma, Jira, Confluence, staging) without asking the person for them.",
       "- When it asks for the feature's Figma page and the person gives its link, save it with `hub_link` (kind figma).",
       "- When the stage has run to its end, call `hub_record` with the slug and the step, from product-specs. It records the finish and saves the files the stage left there as a merge request in your name; show its answer as it is.",
+      "- When the answer says your commits are only in your clone, ask the person whether to push the feature's branch now. Wait for their answer; on a clear yes, call `hub_push` with the slug and show its answer. Never push without that yes.",
       "- Then say what its answer says comes next, as it is, and stop. Whose sign-off the gate needs is in that answer: it may be another person's, not this one's. Do not run another stage, even when the engine's own handoff suggests one (\"/clear, then …\"): the hub hands out the next step once the gate is signed.",
     ].join("\n"),
   },
@@ -70,7 +71,7 @@ const SKILLS: Skill[] = [
     name: "run",
     description: "Runs one named step of a feature through the engine, after the hub checks the gate: for example fix after a bug.",
     hint: "<step> <slug>",
-    allowed: [tool("hub_next"), tool("hub_record")],
+    allowed: [tool("hub_next"), tool("hub_record"), tool("hub_push")],
     body: [
       'The arguments are "$ARGUMENTS": the step, then the feature slug.',
       "",
@@ -79,6 +80,7 @@ const SKILLS: Skill[] = [
       "- If it reports an error, show it and stop. Do not run any stage the hub did not give you.",
       "- Otherwise run the engine command it gives exactly as written, with the hub's prompt as context, and follow that stage to its end.",
       "- When the stage has run to its end, call `hub_record` with the slug and the step, from product-specs, and show its answer as it is.",
+      "- When the answer says your commits are only in your clone, ask the person whether to push the feature's branch now; on a clear yes, call `hub_push` with the slug.",
       "- Then stop. Do not run another stage, even when the engine's own handoff suggests one: the hub hands out the next step, to whoever owns it, once the gate is signed.",
     ].join("\n"),
   },

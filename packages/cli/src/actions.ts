@@ -1,6 +1,6 @@
 // The site's actions: a sign-off or a return of a gate, through the same save the plugin uses.
 
-import { catchUpMain, createSaver, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
+import { catchUpMain, createSaver, pushFeatureBranch, teamCloneDir, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
 import type { ActionHandler } from "@sdlc-hub/server";
 import type { BugInput } from "@sdlc-hub/core";
 import type { HeadlessRun } from "./headless.ts";
@@ -52,11 +52,22 @@ export function actionHandler(o: ActionOptions): ActionHandler {
 
   return {
     async handle(method, path, user, body, ctx) {
+      const b0 = (body ?? {}) as Record<string, unknown>;
       if (method === "GET" && path === "/checklist") {
         if (!ctx.project.roles.people.find((p) => p.user === user)?.roles.includes("admin")) return { status: 403, body: { error: "The host checklist is the admin's" } };
         return { status: 200, body: o.checklist ? await o.checklist() : { error: "This site does not read the host" } };
       }
       if (method === "GET" && path === "/members") return { status: 200, body: o.members ? await o.members() : { error: "This site does not check membership" } };
+      // The person's own push of a feature's branch of their team repository, from their clone, when they click it.
+      if (method === "POST" && path === "/push") {
+        const slug = b0["slug"];
+        const person = ctx.project.roles.people.find((p) => p.user === user);
+        const repo = ctx.project.config.teams.find((t) => t.id === person?.team)?.repo;
+        if (typeof slug !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(slug)) return { status: 400, body: { error: "Name the feature" } };
+        if (!person?.roles.includes("dev") || !repo) return { status: 403, body: { error: "Only a developer of a team pushes its repository" } };
+        const r = await pushFeatureBranch(teamCloneDir(o.root, repo), slug);
+        return r.ok ? { status: 200, body: { text: r.text } } : { status: 409, body: { error: r.error } };
+      }
       // Pulling changes nothing on the host, so it runs even while this site's hub is older than main's.
       if (method === "POST" && path === "/pull") return { status: 200, body: o.pull ? await o.pull() : { result: "off" } };
       const behind = o.hubBehind?.();

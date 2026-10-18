@@ -10,7 +10,7 @@ export interface Action {
   slug: string;
   step: string;
   /** What the task page shows: the step, the tasks that wait, or the bugs and test runs. */
-  kind: "step" | "waits" | "qa" | "recheck" | "tasks" | "check";
+  kind: "step" | "waits" | "qa" | "recheck" | "tasks" | "check" | "push";
   tag: string;
   bad?: boolean;
   title: string;
@@ -59,7 +59,7 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
     // The current step's result is only in this machine's clone of the team's repository: nobody else sees it yet.
     if (f.localOnly && me.roles.includes("dev") && me.team) {
       const repo = project.teams.find((t) => t.id === me.team)?.repo.split("/").pop() ?? me.team;
-      out.push({ slug: f.slug, step: f.current, kind: "step", tag: "Not shared yet", bad: true, title: `${f.current} of ${f.slug} is only in your clone`, text: `Push feat/${f.slug} in ${repo} (git push -u origin feat/${f.slug}) and open its merge request: the others see it once the team's pipeline publishes it.` });
+      out.push({ slug: f.slug, step: f.current, kind: "push", tag: "Not shared yet", bad: true, title: `${f.current} of ${f.slug} is only in your clone`, text: `Push feat/${f.slug} of ${repo}: the others see it, and the gate can be signed, once the team's pipeline publishes it.` });
     }
     // Tasks a lead gave to a developer: the developer's to do (or to fix), then the lead's to check.
     const own = f.delegated.filter((d) => d.owner === me.user && (d.check === "working" || d.check === "returned"));

@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
 import type { OpenProject } from "@sdlc-hub/git";
-import { localTests, saveAdoption, saveBug, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
+import { localTests, pushFeatureBranch, teamCloneDir, unpushedCommits, saveAdoption, saveBug, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
 import { readSeen, writeSeen } from "./seen.ts";
 
 export type Assistant = "claude" | "codex" | "cursor";
@@ -86,13 +86,20 @@ function unpushed(l: Loaded, slug: string, step: string): string {
   const repo = l.project.config.teams.find((t) => t.id === team)?.repo;
   if (!repo) return "";
   const name = repo.split("/").pop()!;
-  const dir = join(dirname(resolve(l.open.root)), name);
-  if (!existsSync(join(dir, ".git"))) return "";
-  const git = (...a: string[]) => spawnSync("git", a, { cwd: dir, encoding: "utf8" });
-  const ahead = Number(git("rev-list", "--count", "HEAD", "--not", "--remotes").stdout.trim() || "0");
+  const ahead = unpushedCommits(teamCloneDir(l.open.root, repo), slug);
   if (!ahead) return "";
-  const branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.trim();
-  return `\nYour ${ahead} commit${ahead === 1 ? " is" : "s are"} only in your clone of ${name}, on ${branch}: push ${branch === `feat/${slug}` ? "it" : `them on feat/${slug}`} (git push -u origin feat/${slug}) and open its merge request. Until the team's pipeline publishes it, the others see ${step} as running and nobody can review it.`;
+  return `\nYour ${ahead} commit${ahead === 1 ? " is" : "s are"} only in your clone of ${name}, on feat/${slug}. Until the team's pipeline publishes them, the others see ${step} as running and nobody can review it. Ask the person whether to push feat/${slug} now; if they say yes, call hub_push. (By hand: git push -u origin feat/${slug} in ${name}.)`;
+}
+
+/** Pushes feat/<slug> of the person's clone of their team's repository, once they said yes to it. */
+export async function hubPush(ctx: ToolContext, slug: string): Promise<ToolResult> {
+  const l = load(ctx);
+  if (isResult(l)) return l;
+  const person = l.project.roles.people.find((p) => p.user === l.user);
+  const repo = l.project.config.teams.find((t) => t.id === person?.team)?.repo;
+  if (!person?.roles.includes("dev") || !repo) return fail("Only a developer of a team pushes its repository.");
+  const r = await pushFeatureBranch(teamCloneDir(l.open.root, repo), slug);
+  return r.ok ? { text: r.text } : fail(r.error);
 }
 
 /**

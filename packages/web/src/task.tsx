@@ -20,6 +20,7 @@ const SITE_HINT: Record<Action["kind"], string> = {
   qa: "The verdicts, the bugs, the test runs and the final decision are on the feature's QA screen.",
   recheck: "What changed is on the step's panel on the Flow screen, with No change needed.",
   tasks: "Your tasks, their owners and the lead's checks are on the feature's Tasks screen.",
+  push: "The step's panel on the Flow screen says where its result comes from.",
   check: "Every task, its owner and its check are on the feature's Tasks screen.",
 };
 
@@ -45,7 +46,7 @@ export function TaskPage({ action, close, open = true }: { action: Action; close
   const step = steps.find((s) => s.id === action.step);
   const state = d?.state.steps.find((s) => s.id === action.step);
   // A recheck's card carries its own command.
-  const cmd = !d || !step || !state || action.kind === "recheck" || action.kind === "check" ? null : action.kind === "waits" || action.kind === "tasks" ? (me.roles.includes("pm") ? hubCmd(assistant, "status", action.slug) : hubCmd(assistant, "next", action.slug)) : stepCommand(assistant, step, state, d.state.current, action.slug);
+  const cmd = !d || !step || !state || action.kind === "recheck" || action.kind === "check" || action.kind === "push" ? null : action.kind === "waits" || action.kind === "tasks" ? (me.roles.includes("pm") ? hubCmd(assistant, "status", action.slug) : hubCmd(assistant, "next", action.slug)) : stepCommand(assistant, step, state, d.state.current, action.slug);
   const target =
     action.kind === "waits" || action.kind === "tasks" || action.kind === "check"
       ? { path: `/features/${action.slug}/tasks`, label: "Open tasks", params: {} }
@@ -141,6 +142,37 @@ export function RunResult({ run }: { run: TestRun }) {
   return <Pill kind={run.result === "failed" ? "bad" : "ok"}>{n !== undefined ? `${n} ${run.result}` : run.result}</Pill>;
 }
 
+/**
+ * The result of a stage is in the person's clone of their team's repository only. One click pushes feat/<slug> there
+ * (never with force); the team's pipeline then publishes it for everyone.
+ */
+function PushCard({ slug }: { slug: string }) {
+  const { me, session, project } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState<{ ok: boolean; text: string } | null>(null);
+  const repo = project.teams.find((t) => t.id === me.team)?.repo.split("/").pop() ?? me.team ?? "";
+  const push = async () => {
+    setBusy(true);
+    setAnswer(await api.push(session.demo ? me.user : undefined, slug));
+    setBusy(false);
+  };
+  return (
+    <div class="card" id="push-card">
+      <span class="k">Share it</span>
+      <p>Your commits of this feature are only in your clone of {repo}, on <code>feat/{slug}</code>. Nobody else sees them, and nobody can review the step, until they are pushed and the team's pipeline publishes them.</p>
+      <div class="row">
+        <button type="button" class="btn pri" id="push-branch" disabled={busy || !!answer?.ok} onClick={() => void push()}>
+          {busy ? "Pushing…" : `Push feat/${slug}`}
+        </button>
+        <span class="reason">From your clone, with your git access; never with force.</span>
+      </div>
+      {answer && <p class={answer.ok ? "donenote" : "bad-text"} role="status">{answer.text}</p>}
+      <span class="muted">By hand, in {repo}:</span>
+      <Cmd text={`git push -u origin feat/${slug}`} run={false} />
+    </div>
+  );
+}
+
 /** The detail the action needs. */
 function Detail({ action, detail, leave }: { action: Action; detail: FeatureDetail; leave: Leave }) {
   const { me, project } = useApp();
@@ -156,6 +188,8 @@ function Detail({ action, detail, leave }: { action: Action; detail: FeatureDeta
           ))}
       </>
     );
+
+  if (action.kind === "push") return <PushCard slug={detail.state.slug} />;
 
   if (action.kind === "tasks" || action.kind === "check") {
     const rows = detail.state.delegated.filter((d) => (action.kind === "tasks" ? d.owner === me.user && d.check !== "accepted" : d.lead === me.user && d.check === "awaits"));
