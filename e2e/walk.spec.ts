@@ -618,3 +618,10 @@ test("a developer whose team ran the step, but whose sign-off the gate does not 
   await expect(page.locator("#step-assistant")).not.toContainText("/hub:signoff");
   await expect(page.locator("#signoff")).toHaveCount(0);
 });
+
+test("a step's files in a team repository link to the host, on the feature's branch, for whoever reviews it", async ({ page }) => {
+  await page.goto("/features/order-webhooks?as=taras.m&step=tech-design");
+  await ready(page);
+  await expect(page.locator('[data-team-file="backend:sad.md"]')).toHaveAttribute("href", "https://gitlab.example.com/shop/backend/-/blob/feat/order-webhooks/docs/features/order-webhooks/sad.md");
+  await expect(page.locator('[data-team-file="backend:adr/*"]')).toHaveAttribute("href", "https://gitlab.example.com/shop/backend/-/tree/feat/order-webhooks/docs/features/order-webhooks/adr");
+});

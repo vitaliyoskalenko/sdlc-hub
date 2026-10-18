@@ -13,7 +13,7 @@ import { ValidateCard } from "./validate.tsx";
 import { causeText, RecheckCard, recheckDoc, recheckFor, recheckList } from "./recheck.tsx";
 import { Release } from "./release.tsx";
 import { PendingList, SaveState, sentDecision, SignoffBox, useAction, usePending } from "./saves.tsx";
-import { Cmd, CopyButton, jiraKey, Link, names, Pill, personName, RoleChip, signersText, StatusPill, teamName, useApp, waitText, WatchText } from "./ui.tsx";
+import { Cmd, CopyButton, hostFileUrl, jiraKey, Link, names, Pill, personName, RoleChip, signersText, StatusPill, teamName, useApp, waitText, WatchText } from "./ui.tsx";
 
 
 /** Steps recorded on the QA or Release screen. */
@@ -579,6 +579,21 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
   const contract = project.teams.find((t) => t.api_contract);
   const teamOf = text?.where.startsWith("the contract team") ? contract : project.teams.find((t) => t.id === me.team);
   const teamRun = s.kind === "engine" && text && text.where !== "product-specs" && me.roles.includes("dev") && teamOf && !["done", "skipped"].includes(st.status) ? teamOf : undefined;
+  // A step's files in a team repository, once the team published them: a link to each on the host, on the feature's
+  // branch until the team's merge request merged, so a reviewer reads them without a clone.
+  const teamLinks = (file: string): [string, string][] => {
+    if (s.kind !== "engine" || !s.in || s.in === "specs" || ["todo", "ready", "skipped"].includes(st.status)) return [];
+    const ids = s.in === "contract" && detail.state.contractTeam ? [detail.state.contractTeam] : detail.state.teams.map((t) => t.id);
+    const folder = file.endsWith("/*") ? file.slice(0, -1) : undefined;
+    return ids.flatMap((id): [string, string][] => {
+      const t = detail.state.teams.find((x) => x.id === id);
+      const repo = project.teams.find((x) => x.id === id)?.repo;
+      const has = t?.snapshot?.files.some((f) => (folder ? f.startsWith(folder) : f === file));
+      if (!t || t.source !== "hub-state" || !repo || !has) return [];
+      const ref = t.snapshot?.mr?.state === "merged" ? "main" : `feat/${slug}`;
+      return [[id, hostFileUrl(project, repo, ref, `docs/features/${slug}/${file}`)]];
+    });
+  };
   // The rollout is over and Ops watches it: the step is not running any more, nor done yet.
   const watching = id === "release" ? detail.summary.watch : null;
   return (
@@ -690,6 +705,13 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
                   <button type="button" key={x} class="filechip" onClick={() => go(`/features/${slug}/documents`, { doc: x })}>
                     {x}
                   </button>
+                ) : teamLinks(x).length ? (
+                  teamLinks(x).map(([team, url]) => (
+                    <a key={`${team}:${x}`} class="filechip" href={url} target="_blank" rel="noopener noreferrer" data-team-file={`${team}:${x}`} title={`${x} in the ${team} repository, on its branch for this feature`}>
+                      {teamLinks(x).length > 1 ? `${team}: ` : ""}
+                      {x} ↗
+                    </a>
+                  ))
                 ) : (
                   <code key={x}>{x}</code>
                 ),

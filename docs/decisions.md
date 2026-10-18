@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-18: Revision 84, a step's files in a team repository link to the host
+
+### The reviewer reads sad.md and adr/ on GitLab or GitHub from the step's panel
+- **Decision:** On the panel of a stage of a team repository, each of the step's files that the team published links to its page on the git host: the file, or the folder for `adr/*`, on `feat/<slug>` until the team's merge request merged, `main` after. The host's URL shape is in one helper (`hostFileUrl`). Files only in someone's clone get no link.
+- **Why:** Petro signs tech-design of low-stock-alerts as the other team's lead, but its files live in the backend repository, and the Documents tab shows only product-specs: he had nothing to read on the site.
+- **By:** Owner ("Зроби"); proposed (links to the host, not a copy).
+
 ## 2026-10-18: Revision 83, the person pushes the feature's branch with one click or one yes
 
 ### A Push button on Home and hub_push in the assistant, never by itself

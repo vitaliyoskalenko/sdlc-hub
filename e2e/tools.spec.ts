@@ -44,6 +44,7 @@ test("the Adopt page tells each role which source to read, and why not for the o
 test("help explains /hub:connect and /hub:adopt", async ({ page }) => {
   await page.goto("/guide?as=daria.l");
   await ready(page);
-  await page.locator('#main [data-info="/hub:connect figma"]').click();
+  // The command is in the tools list, and in the guide when Figma waits for a sign-in: either opens the same help.
+  await page.locator('#main [data-info="/hub:connect figma"]').first().click();
   await expect(page.locator("[role=dialog]")).toContainText("Set up the tools of your role");
 });

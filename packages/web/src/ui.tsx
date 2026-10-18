@@ -183,6 +183,19 @@ export function signersText(project: ProjectInfo, users: string[], by: string | 
   return each ? `each of ${joined}` : explain ? `${joined} (one of them is enough)` : joined;
 }
 
+/**
+ * A file or folder of a repository on the git host, at a branch: the host's own page for it. GitLab and GitHub differ
+ * only here. A path ending in "/*" is the folder.
+ */
+export function hostFileUrl(project: ProjectInfo, repo: string, ref: string, path: string): string {
+  const host = project.project.host;
+  const base = /^https?:\/\//.test(host) ? host.replace(/\/$/, "") : `https://${host}`;
+  const folder = /\/\*$/.test(path);
+  const p = folder ? path.replace(/\/\*$/, "") : path;
+  const kind = folder ? "tree" : "blob";
+  return project.project.provider === "github" ? `${base}/${repo}/${kind}/${ref}/${p}` : `${base}/${repo}/-/${kind}/${ref}/${p}`;
+}
+
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 /** A short message at the bottom of the screen, read out by screen readers. */
 export function showToast(text: string) {
