@@ -73,11 +73,11 @@ describe("the boundary", () => {
     const r = await get("/", { cookie: "" });
     expect(r.status).toBe(200);
     expect(r.headers["content-type"]).toMatch(/text\/html/);
-    expect(r.headers["set-cookie"]?.[0]).toMatch(/^hub_session=[0-9a-f]{64}; .*HttpOnly.*SameSite=Strict/);
+    expect(r.headers["set-cookie"]?.[0]).toMatch(new RegExp(`^hub_session_${s.port}=[0-9a-f]{64}; .*HttpOnly.*SameSite=Strict`));
   });
   it("refuses the API without the session cookie", async () => {
     expect((await get("/api/features", { cookie: "" })).status).toBe(401);
-    expect((await get("/api/features", { cookie: "hub_session=" + "0".repeat(64) })).status).toBe(401);
+    expect((await get("/api/features", { cookie: `hub_session_${s.port}=` + "0".repeat(64) })).status).toBe(401);
   });
   it("refuses a request whose Host is not its own", async () => {
     expect((await get("/api/features", { host: "evil.example" })).status).toBe(403);
@@ -217,6 +217,32 @@ describe("outside the demo", () => {
       expect(JSON.parse(session.body)).toMatchObject({ me: null, demo: false, problem: expect.stringMatching(/stranger is not in roles.yaml/) });
     } finally {
       await other.close();
+    }
+  });
+});
+
+describe("two sites on 127.0.0.1", () => {
+  it("keep their sessions apart: a browser sends both cookies, and each site takes its own", async () => {
+    const demo = memoryProject(fixtures["demo"]!);
+    const [a, b] = await Promise.all([startServer({ open: () => demo, user: "olena.k", port: 0 }), startServer({ open: () => demo, user: "taras.m", port: 0 })]);
+    const req = (s: RunningServer, path: string, cookie?: string) =>
+      new Promise<{ status: number; cookie: string }>((resolve) => {
+        httpRequest({ host: "127.0.0.1", port: s.port, path, headers: { host: `127.0.0.1:${s.port}`, ...(cookie ? { cookie } : {}) } }, (res) => {
+          res.resume();
+          res.on("end", () => resolve({ status: res.statusCode ?? 0, cookie: (res.headers["set-cookie"]?.[0] ?? "").split(";")[0]! }));
+        }).end();
+      });
+    try {
+      const ca = (await req(a, "/")).cookie;
+      const cb = (await req(b, "/")).cookie;
+      expect(ca.split("=")[0]).not.toBe(cb.split("=")[0]);
+      // The browser keeps both, by host, and sends both to either port.
+      const both = `${ca}; ${cb}`;
+      expect((await req(a, "/api/features", both)).status).toBe(200);
+      expect((await req(b, "/api/features", both)).status).toBe(200);
+      expect((await req(b, "/api/features", ca)).status).toBe(401);
+    } finally {
+      await Promise.all([a.close(), b.close()]);
     }
   });
 });

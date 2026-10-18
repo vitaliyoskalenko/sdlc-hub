@@ -123,7 +123,11 @@ export interface RunningServer {
 }
 
 const HOST = "127.0.0.1";
-const COOKIE = "hub_session";
+/**
+ * The session cookie's name carries the port: a browser keeps cookies by host, not by port, so two sites on
+ * 127.0.0.1 (a person's site and the demo, or the cycle's people) would otherwise overwrite each other's session.
+ */
+const cookieName = (port: number) => `hub_session_${port}`;
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -225,12 +229,12 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
   }
 
   function hasSession(req: IncomingMessage): boolean {
-    const m = new RegExp(`(?:^|;\\s*)${COOKIE}=([0-9a-f]{64})`).exec(req.headers.cookie ?? "");
+    const m = new RegExp(`(?:^|;\\s*)${cookieName(port)}=([0-9a-f]{64})`).exec(req.headers.cookie ?? "");
     return !!m && timingSafeEqual(Buffer.from(m[1]!), Buffer.from(token));
   }
 
   function page(url: URL, res: ServerResponse) {
-    const cookie = `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/`;
+    const cookie = `${cookieName(port)}=${token}; HttpOnly; SameSite=Strict; Path=/`;
     if (!opts.webRoot && opts.assets) {
       let path: string;
       try {
