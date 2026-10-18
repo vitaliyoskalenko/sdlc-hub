@@ -5,7 +5,7 @@ import picomatch from "picomatch";
 import { checkChange, type AccessContext, type Change } from "./access.ts";
 import type { FileSource } from "./source.ts";
 import { invalidFiles } from "./validate.ts";
-import { parseFeature, parseSignoffs, parseTaskChecks } from "./files.ts";
+import { parseAssignments, parseFeature, parseSignoffs, parseTaskChecks } from "./files.ts";
 import type { FeatureState } from "./detect.ts";
 import { platformsOf, verificationMatrix } from "./verification.ts";
 import { contractTeam, guardSettings, type Flow, type Person } from "./schema/project.ts";
@@ -36,6 +36,7 @@ export interface Finding {
 const ROLE_NAME: Record<string, string> = { po: "PO", pm: "PM", designer: "the designer", dev: "Engineering", qa: "QA", ops: "Ops", admin: "the admin" };
 const SIGNOFFS = /^docs\/features\/([^/]+)\/hub\/signoffs\.yaml$/;
 const TASK_CHECKS = /^docs\/features\/([^/]+)\/hub\/task-checks\.yaml$/;
+const ASSIGNMENTS = /^docs\/features\/([^/]+)\/hub\/assignments\.yaml$/;
 
 /**
  * The hub's own files, the assistants' files and CI files: they run on every machine, so whatever the switches and
@@ -65,6 +66,8 @@ export function guard(input: GuardInput, ctx: GuardContext): { ok: boolean; find
     if (m && change.next !== undefined && !findings.some((f) => f.path === change.path)) findings.push(...entries(m[1]!, change, input.author, ctx, checks.signoffs));
     const tc = TASK_CHECKS.exec(change.path);
     if (tc && change.next !== undefined && !findings.some((f) => f.path === change.path)) findings.push(...taskCheckEntries(tc[1]!, change, input.author, ctx, checks.signoffs));
+    const as = ASSIGNMENTS.exec(change.path);
+    if (as && change.next !== undefined && !findings.some((f) => f.path === change.path)) findings.push(...assignmentEntries(as[1]!, change, input.author, ctx, checks.signoffs));
   }
   findings.push(...invalid);
   return { ok: findings.length === 0, findings, ...(invalid.length ? { hard: true } : {}) };
@@ -85,7 +88,7 @@ function judge(user: string, change: Change, ctx: GuardContext, checks: ReturnTy
     return r?.ok ? undefined : { reason: `Only the admin changes ${paths.find((p) => HUBS_OWN(p))}: it runs on every machine, whatever the guard settings say` };
   }
   const admin = ctx.roles.people.find((p) => p.user === user)?.roles.includes("admin");
-  if ((SIGNOFFS.test(change.path) || TASK_CHECKS.test(change.path)) && !admin && change.base !== undefined && (change.next === undefined || !change.next.startsWith(change.base)))
+  if ((SIGNOFFS.test(change.path) || TASK_CHECKS.test(change.path) || ASSIGNMENTS.test(change.path)) && !admin && change.base !== undefined && (change.next === undefined || !change.next.startsWith(change.base)))
     return { reason: `${change.path.split("/").pop()} is append-only: existing entries cannot be edited or removed` };
   return undefined;
 }
@@ -162,6 +165,33 @@ function taskCheckEntries(slug: string, change: Change, author: string, ctx: Gua
     if (e.decision === "ready") {
       if (!person.roles.includes("dev") || person.team !== e.team) at(`Only a developer of ${e.team} asks for the check of ${e.team} ${e.task} again; ${author} is not one`);
     } else if (!leadOf(person, feature, ctx).includes(e.team)) at(`The lead of ${e.team} checks ${e.team} ${e.task}; ${author} is not that lead`);
+  }
+  return out;
+}
+
+/** Every new entry of assignments.yaml names the author, the lead of the task's team, and a developer of that team. */
+function assignmentEntries(slug: string, change: Change, author: string, ctx: GuardContext, byRole = true): Finding[] {
+  const out: Finding[] = [];
+  const at = (reason: string) => out.push({ user: author, path: change.path, reason });
+  const next = parseAssignments(change.next ?? "", change.path);
+  if (!next.value) {
+    at(`The new assignment is not a valid entry: ${next.issues.map((i) => i.message).join("; ")}`);
+    return out;
+  }
+  const before = change.base ? (parseAssignments(change.base, change.path).value?.length ?? 0) : 0;
+  const person = ctx.roles.people.find((p) => p.user === author);
+  const feature = parseFeature(ctx.feature(slug) ?? "", "feature.yaml").value;
+  for (const e of next.value.slice(before)) {
+    if (e.user !== author) {
+      at(`A new entry must name the merge request author (${author}), not ${e.user}`);
+      continue;
+    }
+    if (e.owner) {
+      const o = ctx.roles.people.find((p) => p.user === e.owner);
+      if (!o || !o.roles.includes("dev") || o.team !== e.team) at(`${e.owner} is not a developer of ${e.team}, so ${e.team} ${e.task} cannot be theirs`);
+    }
+    if (!person || person.roles.includes("admin") || !byRole) continue;
+    if (!leadOf(person, feature, ctx).includes(e.team)) at(`The lead of ${e.team} gives out ${e.team} ${e.task}; ${author} is not that lead`);
   }
   return out;
 }

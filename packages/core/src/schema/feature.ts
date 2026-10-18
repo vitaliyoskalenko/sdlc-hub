@@ -75,6 +75,20 @@ const taskCheckEntry = z
 export const taskChecksSchema = z.array(taskCheckEntry);
 export type TaskCheck = z.output<typeof taskCheckEntry>;
 
+/**
+ * assignments.yaml: who the lead gave each task of the team to, from the site's Tasks screen. Append-only; the last
+ * entry of a task counts, over the tracker's Owner column. owner null: the lead keeps the task.
+ */
+const assignmentEntry = z.strictObject({
+  team: kebab,
+  task: z.string().min(1),
+  owner: z.string().min(1).nullable(),
+  user: z.string().min(1),
+  at: isoTime,
+});
+export const assignmentsSchema = z.array(assignmentEntry);
+export type Assignment = z.output<typeof assignmentEntry>;
+
 export const BUG_STATUSES = ["open", "fixing", "retest", "closed", "rejected"] as const;
 export const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 

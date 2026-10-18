@@ -242,6 +242,8 @@ export interface FeatureState {
   leadTime?: { started: string; finished?: string; days: number };
   waited: { team: string; days: number; waiting: boolean }[];
   delegated: DelegatedTask[];
+  /** Each task's owner: from the site over the tracker's Owner column; none is the lead's. */
+  owners: { team: string; task: string; owner?: string; from: "site" | "tracker" | "none"; tracker?: string }[];
 }
 
 export interface FeatureFile {
@@ -423,7 +425,7 @@ export const api = {
   /** Who is in the group or organization on the host; an error when this machine cannot ask. */
   members: (as?: string) => get<{ users: string[] } | { error: string }>(`/api/members${asQuery(as)}`),
   /** Any other save: verdicts, bug, bug-edit, release. */
-  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "details" | "design-system" | "task-check", as: string | undefined, body: unknown) => action(name, as, body),
+  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "details" | "design-system" | "task-check" | "assign", as: string | undefined, body: unknown) => action(name, as, body),
   /** What /hub:adopt read from each source, with where each item stands. */
   adopt: () => get<{ sources: AdoptSource[] }>("/api/adopt"),
   /** The person's assistant and its tools; fresh reads them again now. */

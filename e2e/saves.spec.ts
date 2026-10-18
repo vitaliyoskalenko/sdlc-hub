@@ -110,6 +110,22 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator("[data-accept]")).toHaveCount(0);
   });
 
+  test("the lead gives a task to a developer on the Tasks screen; it merges and the developer sees it", async ({ page }) => {
+    await page.goto(`${DEMO}/features/bulk-order-export/tasks?as=taras.m`);
+    const pick = page.locator('[data-assign="backend:T3"]');
+    await expect(pick).toHaveValue("");
+    await pick.selectOption("oleh.b");
+    await expect(page.locator('[data-owner="backend:T3"]')).toContainText("waiting to merge");
+    await expect(page.locator('[data-owner="backend:T3"]')).toContainText("tracker: taras.m", { timeout: 20_000 });
+    await expect(pick).toHaveValue("oleh.b");
+    // Only the lead picks: Oleh reads the name.
+    await page.goto(`${DEMO}/features/bulk-order-export/tasks?as=oleh.b`);
+    await expect(page.locator("[data-assign]")).toHaveCount(0);
+    await expect(page.locator('[data-owner="backend:T3"]')).toContainText("Oleh B.");
+    await page.goto(`${DEMO}/?as=oleh.b`);
+    await expect(page.locator("[data-task]", { hasText: "T2 and T3 in bulk-order-export are yours" })).toBeVisible();
+  });
+
   test("someone whose gate it is not sees no Sign off", async ({ page }) => {
     await step(page, "maksym.d", "order-webhooks", "tech-design");
     await expect(page.locator("#signoff")).toHaveCount(0);

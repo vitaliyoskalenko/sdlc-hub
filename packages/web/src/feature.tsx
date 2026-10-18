@@ -1290,7 +1290,9 @@ function Tasks({ detail, params }: { detail: FeatureDetail; params: URLSearchPar
                 <td class="nw">
                   <Pill kind={x.status !== "done" && waitsOn(x).length ? "bad" : (TASK_LABEL[x.status]?.[0] ?? "mute")}>{label(x)}</Pill>
                 </td>
-                <td class="nw" data-owner={x.owner ?? ""}>{x.owner ? personName(project, x.owner) : "—"}</td>
+                <td class="nw" data-owner={`${x.team}:${x.id}`}>
+                  <OwnerPick detail={detail} team={x.team} task={x.id} done={x.status === "done"} />
+                </td>
                 <td data-check={`${x.team}:${x.id}`}>
                   <TaskCheck slug={st.slug} d={st.delegated.find((d) => d.team === x.team && d.task === x.id)} />
                 </td>
@@ -1301,6 +1303,45 @@ function Tasks({ detail, params }: { detail: FeatureDetail; params: URLSearchPar
       </div>
       <SourceNote detail={detail} />
     </>
+  );
+}
+
+/**
+ * Who has a task: the lead of its team picks a developer of the team, or keeps it; everyone else reads the name.
+ * The choice is saved in assignments.yaml through a merge request and counts over the tracker's Owner column.
+ */
+function OwnerPick({ detail, team, task, done }: { detail: FeatureDetail; team: string; task: string; done: boolean }) {
+  const { me, project } = useApp();
+  const { run, busy, problem } = useAction();
+  const slug = detail.state.slug;
+  const pending = usePending(slug, "assign").filter((s) => s.meta?.["team"] === team && s.meta?.["task"] === task);
+  const o = detail.state.owners.find((x) => x.team === team && x.task === task);
+  const lead = detail.feature?.teams?.[team]?.lead ?? project.people.find((p) => p.team === team && p.lead && p.roles.includes("dev"))?.user;
+  const owner = o?.owner && o.owner !== lead ? o.owner : undefined;
+  const accepted = detail.state.delegated.some((d) => d.team === team && d.task === task && d.check === "accepted");
+  const hint = o?.tracker ? <span class="muted small"> tracker: {o.tracker}</span> : null;
+  if (me.user !== lead || accepted || (done && !owner))
+    return (
+      <span>
+        {owner ? personName(project, owner) : lead ? `${personName(project, lead)} (lead)` : "—"}
+        {hint}
+      </span>
+    );
+  const devs = project.people.filter((p) => p.roles.includes("dev") && p.team === team && p.user !== lead);
+  return (
+    <span class="ownerpick">
+      <select aria-label={`Who does ${team} ${task}`} data-assign={`${team}:${task}`} value={owner ?? ""} disabled={busy || pending.length > 0} onChange={(e) => void run("assign", { slug, team, task, owner: e.currentTarget.value || null })}>
+        <option value="">{personName(project, lead!)} (you)</option>
+        {devs.map((p) => (
+          <option key={p.user} value={p.user}>
+            {p.name}
+          </option>
+        ))}
+      </select>
+      {hint}
+      <PendingList saves={pending} />
+      {problem}
+    </span>
   );
 }
 

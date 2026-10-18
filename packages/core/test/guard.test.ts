@@ -200,4 +200,22 @@ describe("hub-guard checks that each hub file it touches is valid", () => {
       expect(save("taras.m", line("oleh.b", "ready")).findings[0]?.reason).toMatch(/must name the merge request author \(taras.m\)/);
     });
   });
+
+  describe("assignments.yaml", () => {
+    const path = `${F}/hub/assignments.yaml`;
+    const line = (user: string, owner: string | null, team = "backend") => `- { team: ${team}, task: T3, owner: ${owner ?? "null"}, user: ${user}, at: 2026-10-08T10:00:00Z }\n`;
+    const save = (author: string, add: string) => guard({ author, pushers: [author], changes: [{ path, next: add }] }, ctx);
+    it("lets the team's lead give a task to a developer of the team, or keep it", () => {
+      expect(save("taras.m", line("taras.m", "oleh.b")).ok).toBe(true);
+      expect(save("taras.m", line("taras.m", null)).ok).toBe(true);
+    });
+    it("refuses anyone but that lead, and an owner from another team", () => {
+      expect(save("oleh.b", line("oleh.b", "oleh.b")).findings[0]?.reason).toBe("The lead of backend gives out backend T3; oleh.b is not that lead");
+      expect(save("taras.m", line("taras.m", "petro.v")).findings[0]?.reason).toBe("petro.v is not a developer of backend, so backend T3 cannot be theirs");
+    });
+    it("is append-only", () => {
+      const first = line("taras.m", "oleh.b");
+      expect(guard({ author: "taras.m", pushers: ["taras.m"], changes: [{ path, base: first, next: line("taras.m", null) }] }, ctx).findings[0]?.reason).toMatch(/assignments.yaml is append-only/);
+    });
+  });
 });

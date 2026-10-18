@@ -186,6 +186,21 @@ describe("the lead's check of a developer's task", () => {
   });
 });
 
+describe("the lead gives a task to a developer from the site", () => {
+  it("saves the lead's choice; refuses the developer, someone of another team, and no change", async () => {
+    const { remote, ctx, handler } = project();
+    const post = (user: string, body: object) => handler.handle("POST", "/assign", user, { slug: "bulk-order-export", team: "backend", ...body }, ctx);
+    const ok = await post("taras.m", { task: "T3", owner: "oleh.b" });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(202);
+    const branch = (ok.body as { save: { branch: string } }).save.branch;
+    expect(git(remote, "show", `${branch}:docs/features/bulk-order-export/hub/assignments.yaml`)).toMatch(/^- \{ team: backend, task: "T3", owner: "oleh.b", user: "taras.m", at: .* \}$/);
+    expect(await post("oleh.b", { task: "T4", owner: "oleh.b" })).toMatchObject({ status: 403, body: { findings: [{ reason: "The lead of backend gives out backend T4; oleh.b is not that lead" }] } });
+    expect(await post("taras.m", { task: "T4", owner: "petro.v" })).toMatchObject({ status: 403 });
+    expect(await post("taras.m", { task: "T4", owner: "taras.m" })).toMatchObject({ status: 409, body: { error: "backend T4 is the lead's already" } });
+    expect((await post("taras.m", { task: "T9", owner: "oleh.b" })).status).toBe(404);
+  });
+});
+
 describe("QA and release from the site", () => {
   const post = (path: string, user: string, body: object) => {
     const { remote, ctx, handler } = project();

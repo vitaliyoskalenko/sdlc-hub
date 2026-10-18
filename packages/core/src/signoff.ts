@@ -63,6 +63,15 @@ export function passBlocker(specs: FileSource, slug: string, step: string): stri
   return undefined;
 }
 
+/** The change to assignments.yaml that gives a task to a developer of the team, or back to the lead (owner null). */
+export function assignmentChange(specs: FileSource, slug: string, user: string, a: { team: string; task: string; owner: string | null }, at: string): Change {
+  const path = `docs/features/${slug}/hub/assignments.yaml`;
+  const base = specs.read(path);
+  const entry = `- { team: ${a.team}, task: ${q(a.task)}, owner: ${a.owner ? q(a.owner) : "null"}, user: ${q(user)}, at: ${at} }`;
+  const head = base === undefined || base.trim() === "" || base.trim() === "[]" ? "" : base.endsWith("\n") ? base : `${base}\n`;
+  return { path, ...(base !== undefined ? { base } : {}), next: `${head}${entry}\n` };
+}
+
 export type TaskCheckAction = { team: string; task: string; decision: "accept" | "return" | "ready"; reason?: string };
 
 /** The change to task-checks.yaml that records the lead's check of a task, or the developer's request for it. */

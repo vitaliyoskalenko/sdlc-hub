@@ -48,7 +48,7 @@ export const DEFAULT_ROLE_RULES: Record<BuiltinRole, string[]> = {
   // The designer keeps the feature's Figma page in feature.yaml, and nothing else in it.
   designer: ["docs/design-system.md", `${F}/ux-flows.md`, `${F}/screens.md`, `${F}/hub/feature.yaml#keys:links.figma`, `${F}/hub/signoffs.yaml`, "docs/adopt/figma.*"],
   // task-checks.yaml: the lead's check of a task a developer did, and the developer's "check it again".
-  dev: [`${F}/hub/bugs/*.md#front:status`, `${F}/hub/signoffs.yaml`, `${F}/hub/task-checks.yaml`],
+  dev: [`${F}/hub/bugs/*.md#front:status`, `${F}/hub/signoffs.yaml`, `${F}/hub/task-checks.yaml`, `${F}/hub/assignments.yaml`],
   qa: [`${F}/test-plan.md`, `${F}/spec.md#Test plan`, `${F}/hub/bugs/**`, `${F}/hub/verification.yaml`, `${F}/hub/signoffs.yaml`],
   ops: [`${F}/hub/release.yaml#keys:!go`, `${F}/hub/signoffs.yaml`],
 };
@@ -98,7 +98,7 @@ function rulesFor(person: Person, ctx: AccessContext): Rule[] {
 }
 
 /** Files that only grow: a new version keeps every entry of the old one. */
-const SIGNOFFS = picomatch([`${F}/hub/signoffs.yaml`, `${F}/hub/task-checks.yaml`], { dot: true });
+const SIGNOFFS = picomatch([`${F}/hub/signoffs.yaml`, `${F}/hub/task-checks.yaml`, `${F}/hub/assignments.yaml`], { dot: true });
 const BUG = picomatch(`${F}/hub/bugs/*.md`, { dot: true });
 
 export function checkChange(user: string, change: Change, ctx: AccessContext): AccessResult {

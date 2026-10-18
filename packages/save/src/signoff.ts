@@ -1,7 +1,7 @@
 // A sign-off or a return of a gate, saved: checked with the same guard that runs at merge, on main as it is on the
 // remote, and only then pushed. The site's action and the plugin's hub_signoff and hub_return both use this.
 
-import { adoptChanges, approvedFile, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
+import { adoptChanges, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
 import { Pending, Unchanged, type Save, type Saver } from "./index.ts";
 
 export type SaveOutcome =
@@ -359,6 +359,29 @@ export async function saveTaskCheck(i: FeatureSaveInput & { team: unknown; task:
     title: `${what} ${i.team} ${i.task} of ${f.slug}`,
     meta: { kind: "task-check", slug: f.slug, team: i.team, task: i.task, decision: i.decision },
     build: (main) => taskCheckChange(main, f.slug, i.user, action, i.at),
+    fallback: i.project,
+  });
+}
+
+/** The lead gives a task of the team to a developer of it, or keeps it (owner null), from the Tasks screen. */
+export async function saveAssignment(i: FeatureSaveInput & { team: unknown; task: unknown; owner: unknown }): Promise<SaveOutcome> {
+  const f = feature(i);
+  if (isOutcome(f)) return f;
+  if (typeof i.team !== "string" || typeof i.task !== "string" || (i.owner !== null && typeof i.owner !== "string")) return { ok: false, code: "bad-input", error: "Give the team, the task and the developer (or none, for the lead)" };
+  const team = f.state.teams.find((t) => t.id === i.team);
+  if (!team?.snapshot?.tracker?.some((r) => r.id === i.task)) return { ok: false, code: "no-feature", error: `${i.team} has no task ${i.task} in ${f.slug}` };
+  const lead = f.state.delegated.find((d) => d.team === i.team)?.lead ?? i.project.roles.people.find((p) => p.team === i.team && p.lead)?.user;
+  // The lead keeps a task given back to them: that is no owner, not the lead's name.
+  const owner = i.owner === "" || i.owner === lead ? null : (i.owner as string | null);
+  const now = f.state.owners.find((o) => o.team === i.team && o.task === i.task)?.owner ?? null;
+  if ((now === lead ? null : now) === owner) return { ok: false, code: "unchanged", error: `${i.team} ${i.task} is ${owner ? `${owner}'s` : "the lead's"} already` };
+  if (f.state.delegated.some((d) => d.team === i.team && d.task === i.task && d.check === "accepted")) return { ok: false, code: "not-waiting", error: `${i.team} ${i.task} is accepted already: it stays with whoever did it` };
+  const who = owner ?? "the lead";
+  return checkedSave(i.saver, i.user, {
+    label: `assign-${i.team}-${i.task.toLowerCase()}-${f.slug}`,
+    title: `Give ${i.team} ${i.task} of ${f.slug} to ${who}`,
+    meta: { kind: "assign", slug: f.slug, team: i.team, task: i.task },
+    build: (main) => assignmentChange(main, f.slug, i.user, { team: i.team as string, task: i.task as string, owner }, i.at),
     fallback: i.project,
   });
 }

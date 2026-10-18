@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-18: Revision 80, the lead gives out tasks on the site
+
+### The Tasks screen picks the owner; assignments.yaml keeps it, over the tracker
+- **Decision:** On the Tasks screen the lead of a team picks a developer of the team for each of its tasks, or keeps it. The choice is an entry of a new append-only `docs/features/<slug>/hub/assignments.yaml` on main (owner null: the lead's), saved through a merge request; `hub-guard` lets only that lead write it, with a developer of that team as the owner. The hub takes the site's choice over the tracker's `Owner` column and shows the tracker's value beside it when they differ. An accepted task keeps its owner.
+- **Why:** The owner asked how Taras gives a task to Oleh in the interface. The tracker lives in the team repository, which the site does not save to, so revision 79 left it to an edit in the lead's clone and a pipeline before anyone saw it.
+- **By:** Owner ("Роби"); proposed (assignments.yaml in product-specs, the site over the tracker).
+
 ## 2026-10-18: Revision 79, a lead gives tasks to a developer and checks each one
 
 ### The tracker's Owner column names the developer; the lead accepts or returns each task

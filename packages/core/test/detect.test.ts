@@ -259,6 +259,18 @@ describe("tasks a lead gave to another developer", () => {
     expect(accepted.steps.find((x) => x.id === "implement")!.status).toBe("done");
   });
 
+  it("takes the lead's choice on the site over the tracker's Owner column, and shows what the tracker says", () => {
+    const fx = { ...f, main: { ...f.main, [`docs/features/${slug}/hub/assignments.yaml`]: "- { team: backend, task: T3, owner: oleh.b, user: taras.m, at: 2026-10-07T10:00:00Z }\n- { team: backend, task: T2, owner: null, user: taras.m, at: 2026-10-07T10:00:00Z }\n" } };
+    const s = state(fx);
+    expect(s.owners.filter((o) => o.team === "backend")).toEqual([
+      { team: "backend", task: "T1", from: "tracker", owner: "oleh.b" },
+      { team: "backend", task: "T2", from: "site", tracker: "oleh.b" },
+      { team: "backend", task: "T3", from: "site", owner: "oleh.b", tracker: "taras.m" },
+      { team: "backend", task: "T4", from: "tracker", owner: "taras.m" },
+    ]);
+    expect(s.delegated.map((d) => d.task)).toEqual(["T1", "T3"]);
+  });
+
   it("warns of an owner who is not a developer of that team", () => {
     const path = `features/${slug}/teams/backend.json`;
     const j = JSON.parse(f.hubState![path]!) as { tracker: { owner?: string }[] };

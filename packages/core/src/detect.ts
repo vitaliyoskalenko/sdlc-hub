@@ -5,7 +5,7 @@ import picomatch from "picomatch";
 import { contentHash } from "./content/hash.ts";
 import { parseStructure } from "./content/structure.ts";
 import type { Atom, Requirement } from "./evidence.ts";
-import { parseBugFile, parseConfig, parseEngine, parseEventsJsonl, parseFeature, parseFlow, parseRelease, parseRoles, parseSignoffs, parseTaskChecks, parseTeamSnapshot, parseTestRun } from "./files.ts";
+import { parseBugFile, parseConfig, parseEngine, parseEventsJsonl, parseFeature, parseFlow, parseRelease, parseRoles, parseAssignments, parseSignoffs, parseTaskChecks, parseTeamSnapshot, parseTestRun } from "./files.ts";
 import { featureTime, stepTimes, type StepTime } from "./times.ts";
 import { waitedFor } from "./waits.ts";
 import { rechecksFor, type Recheck } from "./recheck.ts";
@@ -14,7 +14,7 @@ import { checkEngineAgainstFlow } from "./project-check.ts";
 import { buildTeamSnapshot, readRoute, readSize, readTargetSurfaces, UI_SURFACES } from "./sdd.ts";
 import type { Route, Size } from "./schema/common.ts";
 import type { BugFile, HubEventLine } from "./files.ts";
-import type { BugFront, Feature, Release, Signoff, TaskCheck, TeamSnapshot, TestRun } from "./schema/feature.ts";
+import type { Assignment, BugFront, Feature, Release, Signoff, TaskCheck, TeamSnapshot, TestRun } from "./schema/feature.ts";
 import { contractTeam, type Config, type Engine, type Flow, type FlowStep, type Roles } from "./schema/project.ts";
 import type { FileSource } from "./source.ts";
 
@@ -118,6 +118,17 @@ export interface FeatureState {
   waited: { team: string; days: number; waiting: boolean }[];
   /** The tasks the leads gave to other developers, and where the lead's check of each stands. */
   delegated: DelegatedTask[];
+  /** Each task's owner as the hub reads it: from the site (assignments.yaml) over the tracker's Owner column. */
+  owners: TaskOwner[];
+}
+
+/** owner undefined: the lead keeps it. tracker: what the tracker's Owner column says, when the site says otherwise. */
+export interface TaskOwner {
+  team: string;
+  task: string;
+  owner?: string;
+  from: "site" | "tracker" | "none";
+  tracker?: string;
 }
 
 // --- the project
@@ -306,9 +317,18 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
 
   // Tasks the lead gave to another developer: each is checked by the lead before implement counts as done.
   const taskChecks: TaskCheck[] = parse(view.specs, `${dir}/hub/task-checks.yaml`, parseTaskChecks) ?? [];
+  // Who has each task: the lead's choice on the site wins over the tracker's Owner column.
+  const assignments: Assignment[] = parse(view.specs, `${dir}/hub/assignments.yaml`, parseAssignments) ?? [];
+  const owners: TaskOwner[] = teams.flatMap((t) =>
+    (t.snapshot?.tracker ?? []).map((r): TaskOwner => {
+      const set = assignments.filter((a) => a.team === t.id && a.task === r.id).sort(byTime).at(-1);
+      if (set) return { team: t.id, task: r.id, from: "site", ...(set.owner ? { owner: set.owner } : {}), ...(r.owner && r.owner !== set.owner ? { tracker: r.owner } : {}) };
+      return { team: t.id, task: r.id, from: r.owner ? "tracker" : "none", ...(r.owner ? { owner: r.owner } : {}) };
+    }),
+  );
   const delegated: DelegatedTask[] = teams.flatMap((t) =>
     (t.snapshot?.tracker ?? []).flatMap((r): DelegatedTask[] => {
-      const owner = r.owner;
+      const owner = owners.find((o) => o.team === t.id && o.task === r.id)?.owner;
       const lead = leadOf(t.id);
       if (!owner || owner === lead) return [];
       const person = roles.people.find((p) => p.user === owner);
@@ -678,6 +698,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     rechecks,
     waited: contractId ? waitedFor(teams, contractId, view.now) : [],
     delegated,
+    owners,
     ...(lead ? { leadTime: lead } : {}),
   };
 

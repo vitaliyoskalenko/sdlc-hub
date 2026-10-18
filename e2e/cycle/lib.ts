@@ -23,6 +23,7 @@ export const NAMES: Record<string, string> = {
   "maksym.d": "Maksym D.",
   "daria.l": "Daria L.",
   "taras.m": "Taras M.",
+  "oleh.b": "Oleh B.",
   "petro.v": "Petro V.",
   "iryna.s": "Iryna S.",
   "bohdan.r": "Bohdan R.",

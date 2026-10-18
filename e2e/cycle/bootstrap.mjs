@@ -33,6 +33,8 @@ export const PEOPLE = [
   ["maksym.d", "Maksym D."],
   ["daria.l", "Daria L."],
   ["taras.m", "Taras M."],
+  // A second backend developer: the lead gives him tasks and checks each one.
+  ["oleh.b", "Oleh B."],
   ["petro.v", "Petro V."],
   ["iryna.s", "Iryna S."],
   ["bohdan.r", "Bohdan R."],

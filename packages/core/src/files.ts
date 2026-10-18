@@ -8,6 +8,7 @@ import {
   featureSchema,
   releaseSchema,
   signoffsSchema,
+  assignmentsSchema,
   taskChecksSchema,
   teamSnapshotSchema,
   testRunSchema,
@@ -22,6 +23,7 @@ export const parseFlow = (text: string, file: string) => parseYaml(flowSchema, t
 export const parseEngine = (text: string, file: string) => parseYaml(engineSchema, text, file);
 export const parseFeature = (text: string, file: string) => parseYaml(featureSchema, text, file);
 export const parseSignoffs = (text: string, file: string) => parseYaml(signoffsSchema, text, file);
+export const parseAssignments = (text: string, file: string) => parseYaml(assignmentsSchema, text, file);
 export const parseTaskChecks = (text: string, file: string) => parseYaml(taskChecksSchema, text, file);
 export const parseRelease = (text: string, file: string) => parseYaml(releaseSchema, text, file);
 export const parseTestRun = (text: string, file: string) => parseJson(testRunSchema, text, file);
