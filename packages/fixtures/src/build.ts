@@ -64,6 +64,7 @@ people:
   - { user: maksym.d, name: Maksym D., role: pm }
   - { user: daria.l, name: Daria L., role: designer }
   - { user: taras.m, name: Taras M., role: dev, team: backend, lead: true }
+  - { user: oleh.b, name: Oleh B., role: dev, team: backend }
   - { user: petro.v, name: Petro V., role: dev, team: web, lead: true }
   - { user: andrii.p, name: Andrii P., role: dev, team: android, lead: true }
   - { user: sofiia.h, name: Sofiia H., role: dev, team: ios, lead: true }
@@ -157,7 +158,7 @@ const taskOf = (t: TaskSpec) =>
 export interface SnapshotParts {
   files?: string[];
   tasks?: TaskSpec[];
-  tracker?: { id: string; status: string; blocked_by?: string[] }[];
+  tracker?: { id: string; status: string; blocked_by?: string[]; owner?: string }[];
   review?: "PASS" | "CHANGES REQUESTED";
   mr?: { iid: number; state: "opened" | "merged" | "closed"; author?: string };
   waits?: { task: string; on: string[]; since: string }[];
@@ -174,7 +175,7 @@ export function snapshot(slug: string, team: string, p: SnapshotParts): Files {
     generated_at: "2026-10-06T08:00:00Z",
     files: p.files ?? [],
     tasks: p.tasks ? p.tasks.map(taskOf) : null,
-    tracker: p.tracker ? p.tracker.map((r) => ({ id: r.id, status: r.status, blocked_by: r.blocked_by ?? [] })) : null,
+    tracker: p.tracker ? p.tracker.map((r) => ({ id: r.id, status: r.status, blocked_by: r.blocked_by ?? [], ...(r.owner ? { owner: r.owner } : {}) })) : null,
     review: p.review ? { file: "_review/review-2026-10-05.md", verdict: p.review } : null,
     mr: p.mr ?? null,
     pipeline: null,

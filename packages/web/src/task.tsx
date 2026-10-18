@@ -4,12 +4,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, type FeatureDetail, type TestRun } from "./api.ts";
 import { RecheckCard } from "./recheck.tsx";
-import { collectTasks, passWhyOf, SCREEN, stagePrompt, stepCommand, TASK_LABEL, waitsOf } from "./feature.tsx";
+import { collectTasks, passWhyOf, SCREEN, stagePrompt, stepCommand, TASK_LABEL, TaskCheck, waitsOf } from "./feature.tsx";
 import { SignoffBox } from "./saves.tsx";
 import { RunButton } from "./console.tsx";
 import type { Action } from "./home.tsx";
 import { hubCmd, roleOf, STEP } from "./text.ts";
-import { Cmd, jiraKey, names, Pill, roleLabel, signersText, StatusPill, taskLabel, teamName, useApp, WaitMark } from "./ui.tsx";
+import { Cmd, jiraKey, names, personName, Pill, roleLabel, signersText, StatusPill, taskLabel, teamName, useApp, WaitMark } from "./ui.tsx";
 
 const SEVERITY: Record<string, string> = { critical: "bad", high: "bad", medium: "warn", low: "mute" };
 const BUG_STATUS: Record<string, string> = { open: "bad", fixing: "warn", retest: "info", closed: "ok", rejected: "mute" };
@@ -19,6 +19,8 @@ const SITE_HINT: Record<Action["kind"], string> = {
   waits: "Tasks and what they wait for are on the feature's Tasks screen.",
   qa: "The verdicts, the bugs, the test runs and the final decision are on the feature's QA screen.",
   recheck: "What changed is on the step's panel on the Flow screen, with No change needed.",
+  tasks: "Your tasks, their owners and the lead's checks are on the feature's Tasks screen.",
+  check: "Every task, its owner and its check are on the feature's Tasks screen.",
 };
 
 type Leave = (path: string, params?: Record<string, string | undefined>) => void;
@@ -43,9 +45,9 @@ export function TaskPage({ action, close, open = true }: { action: Action; close
   const step = steps.find((s) => s.id === action.step);
   const state = d?.state.steps.find((s) => s.id === action.step);
   // A recheck's card carries its own command.
-  const cmd = !d || !step || !state || action.kind === "recheck" ? null : action.kind === "waits" ? (me.roles.includes("pm") ? hubCmd(assistant, "status", action.slug) : hubCmd(assistant, "next", action.slug)) : stepCommand(assistant, step, state, d.state.current, action.slug);
+  const cmd = !d || !step || !state || action.kind === "recheck" || action.kind === "check" ? null : action.kind === "waits" || action.kind === "tasks" ? (me.roles.includes("pm") ? hubCmd(assistant, "status", action.slug) : hubCmd(assistant, "next", action.slug)) : stepCommand(assistant, step, state, d.state.current, action.slug);
   const target =
-    action.kind === "waits"
+    action.kind === "waits" || action.kind === "tasks" || action.kind === "check"
       ? { path: `/features/${action.slug}/tasks`, label: "Open tasks", params: {} }
       : action.kind === "qa"
         ? { path: `/features/${action.slug}/qa`, label: "Open QA", params: {} }
@@ -154,6 +156,27 @@ function Detail({ action, detail, leave }: { action: Action; detail: FeatureDeta
           ))}
       </>
     );
+
+  if (action.kind === "tasks" || action.kind === "check") {
+    const rows = detail.state.delegated.filter((d) => (action.kind === "tasks" ? d.owner === me.user && d.check !== "accepted" : d.lead === me.user && d.check === "awaits"));
+    return (
+      <div class="card" id="task-checks">
+        <span class="k">{action.kind === "tasks" ? "Your tasks" : "Waiting for your check"}</span>
+        <ul class="checklist">
+          {rows.map((d) => (
+            <li key={`${d.team}:${d.task}`} data-task-row={`${d.team}:${d.task}`}>
+              <span>
+                <code>{d.task}</code> {d.title ?? d.task}
+                {action.kind === "check" && <span class="muted"> · {personName(project, d.owner)}</span>}
+              </span>
+              <TaskCheck slug={detail.state.slug} d={d} />
+            </li>
+          ))}
+        </ul>
+        {action.kind === "tasks" && <p class="muted">Run implement in your clone of {teamName(project, rows[0]?.team ?? "")}: the hub gives the engine your tasks only.</p>}
+      </div>
+    );
+  }
 
   if (action.kind === "waits") {
     const all = collectTasks(detail.state);

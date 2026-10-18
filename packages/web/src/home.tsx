@@ -10,7 +10,7 @@ export interface Action {
   slug: string;
   step: string;
   /** What the task page shows: the step, the tasks that wait, or the bugs and test runs. */
-  kind: "step" | "waits" | "qa" | "recheck";
+  kind: "step" | "waits" | "qa" | "recheck" | "tasks" | "check";
   tag: string;
   bad?: boolean;
   title: string;
@@ -49,6 +49,16 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
       out.push({ slug: f.slug, step: f.current, kind, tag: f.status === "blocked" ? "Blocked" : "Missed", bad: true, title: `${f.current} is ${f.status} in ${f.slug}`, text: f.reason ?? "" });
     else if (roleHasIt && f.status === "running")
       out.push({ slug: f.slug, step: f.current, kind, tag: "In progress", title: `${f.current} is running in ${f.slug}`, text: f.by ? `Started by ${names(project, [f.by]).replace(/\.$/, "")}.` : "Work is in progress." });
+    // Tasks a lead gave to a developer: the developer's to do (or to fix), then the lead's to check.
+    const own = f.delegated.filter((d) => d.owner === me.user && (d.check === "working" || d.check === "returned"));
+    const back = own.filter((d) => d.check === "returned");
+    if (back.length)
+      out.push({ slug: f.slug, step: "implement", kind: "tasks", tag: "Returned", bad: true, title: `${listOf(back.map((d) => d.task))} came back to you`, text: `${(back[0]!.lead ? personName(project, back[0]!.lead) : "The lead")}: ${back[0]!.reason ?? "see the task"}. Fix it, then ask for the check again.` });
+    else if (own.length)
+      out.push({ slug: f.slug, step: "implement", kind: "tasks", tag: "Your tasks", title: `${listOf(own.map((d) => d.task))} in ${f.slug} ${own.length === 1 ? "is" : "are"} yours`, text: `${(own[0]!.lead ? personName(project, own[0]!.lead) : "Your lead")} gave ${own.length === 1 ? "it" : "them"} to you. The lead checks each one when it is done.` });
+    const toCheck = f.delegated.filter((d) => d.lead === me.user && d.check === "awaits");
+    if (toCheck.length)
+      out.push({ slug: f.slug, step: "implement", kind: "check", tag: "Your check", title: toCheck.length === 1 ? `${toCheck[0]!.task} by ${personName(project, toCheck[0]!.owner)} waits for your check` : `${toCheck.length} tasks in ${f.slug} wait for your check`, text: "Accept each one, or return it with what has to change." });
     // A document built on an older spec, flows or contract: its owner reruns the step or confirms it.
     out.push(...recheckActions(me, project, f));
   }

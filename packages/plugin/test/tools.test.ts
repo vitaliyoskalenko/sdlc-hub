@@ -70,6 +70,16 @@ describe("hub_status", () => {
 });
 
 describe("hub_next", () => {
+  it("at implement, gives a developer the tasks the lead gave them only, and tells the lead which wait for a check", () => {
+    const oleh = hubNext(demo("oleh.b").ctx, "bulk-order-export", "implement").text;
+    expect(oleh).toContain("Your lead gave you these tasks of backend. Do these only, not the other tasks of the tracker:");
+    expect(oleh).toMatch(/ {2}T1 .*\(done; waits for the lead's check\)/);
+    expect(oleh).toMatch(/ {2}T2 /);
+    const taras = hubNext(demo("taras.m").ctx, "bulk-order-export", "implement").text;
+    expect(taras).toContain("You gave these tasks to other developers: T1 (Oleh B.), T2 (Oleh B.). Leave them to them; do the other tasks of the tracker.");
+    expect(taras).toContain("T1 waits for your check: accept or return it on the site's Tasks screen.");
+  });
+
   it("hands the PO the engine command for clarify, unchanged", () => {
     const r = hubNext(demo("olena.k").ctx, "returns-portal");
     expect(r.isError).toBeUndefined();

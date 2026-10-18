@@ -81,6 +81,35 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator("#details-form #df-teams")).toBeVisible();
   });
 
+  test("a lead returns a task a developer did, the developer asks for the check again, and the lead accepts it", async ({ page }) => {
+    // Oleh sees the tasks Taras gave him.
+    await page.goto(`${DEMO}/?as=oleh.b`);
+    await expect(page.locator("[data-task]", { hasText: "T2 in bulk-order-export is yours" })).toBeVisible();
+    // Taras: T1 waits for his check. He returns it with the reason.
+    await page.goto(`${DEMO}/?as=taras.m`);
+    await page.locator("[data-task]", { hasText: "T1 by Oleh B. waits for your check" }).click();
+    const sheet = page.locator("#sheet .sheet");
+    await sheet.locator('[data-return="backend:T1"]').click();
+    await expect(sheet.locator('[data-send-return="backend:T1"]')).toBeDisabled();
+    await sheet.locator("textarea").fill("Add a test for an empty export");
+    await sheet.locator('[data-send-return="backend:T1"]').click();
+    await expect(sheet.locator('[data-check="backend:T1"], [data-task-row="backend:T1"]').first()).toContainText("waiting to merge");
+    // Once it merges, Oleh's Home says it came back, with the reason; he fixed it and asks for the check again.
+    await page.goto(`${DEMO}/features/bulk-order-export/tasks?as=oleh.b`);
+    await expect(page.locator('[data-check="backend:T1"]')).toContainText("Add a test for an empty export", { timeout: 20_000 });
+    await page.goto(`${DEMO}/?as=oleh.b`);
+    await expect(page.locator("[data-task]", { hasText: "T1 came back to you" })).toBeVisible();
+    await page.goto(`${DEMO}/features/bulk-order-export/tasks?as=oleh.b`);
+    await page.locator('[data-ready="backend:T1"]').click();
+    // Taras accepts it.
+    await page.goto(`${DEMO}/features/bulk-order-export/tasks?as=taras.m`);
+    await page.locator('[data-accept="backend:T1"]').click({ timeout: 20_000 });
+    await expect(page.locator('[data-check="backend:T1"]')).toContainText("accepted", { timeout: 20_000 });
+    // Oleh is not the lead: he has no Accept.
+    await page.goto(`${DEMO}/features/bulk-order-export/tasks?as=oleh.b`);
+    await expect(page.locator("[data-accept]")).toHaveCount(0);
+  });
+
   test("someone whose gate it is not sees no Sign off", async ({ page }) => {
     await step(page, "maksym.d", "order-webhooks", "tech-design");
     await expect(page.locator("#signoff")).toHaveCount(0);

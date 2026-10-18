@@ -176,4 +176,28 @@ describe("hub-guard checks that each hub file it touches is valid", () => {
   it("passes a valid change, and a deletion", () => {
     expect(guard({ author: "maksym.d", pushers: [], changes: [{ ...featureYaml, next: `${FEATURE}ui: true\n` }] }, ctx).ok).toBe(true);
   });
+
+  describe("task-checks.yaml", () => {
+    const path = `${F}/hub/task-checks.yaml`;
+    const line = (user: string, decision: string, team = "backend", extra = "") => `- { team: ${team}, task: T1, user: ${user}, at: 2026-10-08T10:00:00Z, decision: ${decision}${extra} }\n`;
+    const save = (author: string, add: string, base?: string) => guard({ author, pushers: [author], changes: [{ path, ...(base !== undefined ? { base } : {}), next: (base ?? "") + add }] }, ctx);
+    it("lets the team's lead accept or return a task, with the reason", () => {
+      expect(save("taras.m", line("taras.m", "accept")).ok).toBe(true);
+      expect(save("taras.m", line("taras.m", "return", "backend", ', reason: "Add the test"')).ok).toBe(true);
+    });
+    it("refuses a check by anyone but that lead, and a return without a reason", () => {
+      expect(save("oleh.b", line("oleh.b", "accept")).findings[0]?.reason).toBe("The lead of backend checks backend T1; oleh.b is not that lead");
+      expect(save("petro.v", line("petro.v", "accept")).ok).toBe(false);
+      expect(save("taras.m", line("taras.m", "return")).findings[0]?.reason).toMatch(/A return needs a reason/);
+    });
+    it("lets a developer of the team ask for the check again, and nobody else", () => {
+      expect(save("oleh.b", line("oleh.b", "ready")).ok).toBe(true);
+      expect(save("petro.v", line("petro.v", "ready")).findings[0]?.reason).toBe("Only a developer of backend asks for the check of backend T1 again; petro.v is not one");
+    });
+    it("is append-only and names the author", () => {
+      const first = line("taras.m", "accept");
+      expect(guard({ author: "taras.m", pushers: ["taras.m"], changes: [{ path, base: first, next: line("taras.m", "return", "backend", ', reason: "x"') }] }, ctx).findings[0]?.reason).toMatch(/task-checks.yaml is append-only/);
+      expect(save("taras.m", line("oleh.b", "ready")).findings[0]?.reason).toMatch(/must name the merge request author \(taras.m\)/);
+    });
+  });
 });

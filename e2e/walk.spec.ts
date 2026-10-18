@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-const PEOPLE = ["olena.k", "maksym.d", "daria.l", "taras.m", "petro.v", "andrii.p", "sofiia.h", "iryna.s", "bohdan.r", "nazar.t"];
+const PEOPLE = ["olena.k", "maksym.d", "daria.l", "taras.m", "oleh.b", "petro.v", "andrii.p", "sofiia.h", "iryna.s", "bohdan.r", "nazar.t"];
 const FEATURES = ["tasks-issues", "bulk-order-export", "returns-portal", "order-notes-fix", "staff-permissions", "order-webhooks"];
 const VIEWPORTS = [
   { name: "desktop", width: 1366, height: 820 },
@@ -89,7 +89,7 @@ for (const vp of VIEWPORTS) {
       // Team, and a setup script in both shells.
       await page.click('.nb[data-page="people"]');
       await expect(page.locator("h1")).toHaveText("Team");
-      await expect(page.locator("#people tbody tr")).toHaveCount(10);
+      await expect(page.locator("#people tbody tr")).toHaveCount(11);
       await check(`${person} people`);
       if (person === "nazar.t") {
         await page.click("#add-person");

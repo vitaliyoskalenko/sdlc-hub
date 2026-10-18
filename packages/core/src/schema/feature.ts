@@ -56,6 +56,25 @@ const signoffEntry = z
 export const signoffsSchema = z.array(signoffEntry);
 export type Signoff = z.output<typeof signoffEntry>;
 
+/**
+ * task-checks.yaml: the lead's check of a task a developer of the team did (accept or return, with the reason), and
+ * the developer's "check it again" after a return. Append-only, like signoffs.yaml; the last entry of a task counts.
+ */
+const taskCheckEntry = z
+  .strictObject({
+    team: kebab,
+    task: z.string().min(1),
+    user: z.string().min(1),
+    at: isoTime,
+    decision: z.enum(["accept", "return", "ready"]),
+    reason: z.string().min(1).optional(),
+  })
+  .superRefine((e, ctx) => {
+    if (e.decision === "return" && !e.reason) ctx.addIssue({ code: "custom", path: ["reason"], message: "A return needs a reason" });
+  });
+export const taskChecksSchema = z.array(taskCheckEntry);
+export type TaskCheck = z.output<typeof taskCheckEntry>;
+
 export const BUG_STATUSES = ["open", "fixing", "retest", "closed", "rejected"] as const;
 export const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 
@@ -140,6 +159,8 @@ export const trackerRowSchema = z.strictObject({
   status: z.enum(TRACKER_STATUSES),
   /** Ids from the free-text Blocked by column. `<team-id>:<task-id>` is a wait on another team. */
   blocked_by: z.array(z.string()),
+  /** The Owner column: the developer the lead gave the task to, as their roles.yaml user. None while it is TBD. */
+  owner: z.string().min(1).optional(),
 });
 export type TrackerRow = z.output<typeof trackerRowSchema>;
 

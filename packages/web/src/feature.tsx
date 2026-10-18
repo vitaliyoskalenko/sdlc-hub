@@ -2,7 +2,7 @@
 
 import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { api, type FeatureDetail, type FlowStep, type StepState, type StepStatus, type Summary } from "./api.ts";
+import { api, type DelegatedTask, type FeatureDetail, type FlowStep, type StepState, type StepStatus, type Summary } from "./api.ts";
 import { layout, Loop } from "./features.tsx";
 import { RunButton } from "./console.tsx";
 import { engineCmd, hubCmd, ROLE_DOES, roleOf, STATUS, STEP } from "./text.ts";
@@ -1102,6 +1102,8 @@ export interface TaskNode {
   deps: string[];
   d: number;
   row: number;
+  /** The tracker's Owner column. */
+  owner?: string;
 }
 
 export const TASK_LABEL: Record<string, [string, string]> = {
@@ -1124,7 +1126,7 @@ export function collectTasks(st: FeatureDetail["state"]): TaskNode[] {
       const task = snap.tasks?.find((x) => x.id === id);
       const row = rows.get(id);
       const deps = [...new Set([...(task?.deps ?? []), ...(row?.blocked_by ?? [])])].map((x) => (x.includes(":") ? x : `${t.id}:${x}`));
-      all.push({ team: t.id, id, key: `${t.id}:${id}`, title: task?.title ?? row?.title ?? id, layer: task?.layer ?? "", acs: task?.acs ?? [], status: row?.status ?? "todo", deps, d: 0, row: 0 });
+      all.push({ team: t.id, id, key: `${t.id}:${id}`, title: task?.title ?? row?.title ?? id, layer: task?.layer ?? "", acs: task?.acs ?? [], status: row?.status ?? "todo", deps, d: 0, row: 0, ...(row?.owner ? { owner: row.owner } : {}) });
     }
   }
   return all;
@@ -1269,6 +1271,8 @@ function Tasks({ detail, params }: { detail: FeatureDetail; params: URLSearchPar
               <th>Criteria</th>
               <th>Depends on</th>
               <th>Status</th>
+              <th>Owner</th>
+              <th>Lead's check</th>
             </tr>
           </thead>
           <tbody>
@@ -1286,6 +1290,10 @@ function Tasks({ detail, params }: { detail: FeatureDetail; params: URLSearchPar
                 <td class="nw">
                   <Pill kind={x.status !== "done" && waitsOn(x).length ? "bad" : (TASK_LABEL[x.status]?.[0] ?? "mute")}>{label(x)}</Pill>
                 </td>
+                <td class="nw" data-owner={x.owner ?? ""}>{x.owner ? personName(project, x.owner) : "—"}</td>
+                <td data-check={`${x.team}:${x.id}`}>
+                  <TaskCheck slug={st.slug} d={st.delegated.find((d) => d.team === x.team && d.task === x.id)} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -1293,6 +1301,63 @@ function Tasks({ detail, params }: { detail: FeatureDetail; params: URLSearchPar
       </div>
       <SourceNote detail={detail} />
     </>
+  );
+}
+
+const CHECK: Record<DelegatedTask["check"], string> = { working: "mute", awaits: "warn", returned: "bad", accepted: "ok" };
+
+/**
+ * The lead's check of a task a developer of the team did: accept it, or return it with the reason; the developer
+ * asks for the check again once a returned task is fixed. A task the lead keeps needs no check.
+ */
+export function TaskCheck({ slug, d }: { slug: string; d: DelegatedTask | undefined }) {
+  const { me, project } = useApp();
+  const [returning, setReturning] = useState(false);
+  const [reason, setReason] = useState("");
+  const { run, busy, problem } = useAction();
+  const pending = usePending(slug, "task-check").filter((s) => d && s.meta?.["team"] === d.team && s.meta?.["task"] === d.task);
+  if (!d) return <span class="muted">—</span>;
+  const lead = d.lead ? personName(project, d.lead) : "the lead";
+  const text = { working: `with ${personName(project, d.owner)}`, awaits: `waits for ${lead}`, returned: "returned", accepted: "accepted" }[d.check];
+  const send = (decision: "accept" | "return" | "ready") => void run("task-check", { slug, team: d.team, task: d.task, decision, ...(decision === "return" ? { reason } : {}) }).then((ok) => ok && setReturning(false));
+  return (
+    <div class="taskcheck">
+      <Pill kind={CHECK[d.check]}>{text}</Pill>
+      {d.check === "returned" && d.reason && <span class="muted"> {d.reason}</span>}
+      {pending.length > 0 ? (
+        <PendingList saves={pending} />
+      ) : me.user === d.lead && d.check === "awaits" ? (
+        <div class="row">
+          <button type="button" class="btn sm pri" data-accept={`${d.team}:${d.task}`} disabled={busy} onClick={() => send("accept")}>
+            Accept
+          </button>
+          <button type="button" class="btn sm" data-return={`${d.team}:${d.task}`} disabled={busy} aria-expanded={returning} onClick={() => setReturning(!returning)}>
+            Return…
+          </button>
+        </div>
+      ) : me.user === d.owner && d.check === "returned" ? (
+        <div class="row">
+          <button type="button" class="btn sm pri" data-ready={`${d.team}:${d.task}`} disabled={busy} onClick={() => send("ready")}>
+            Fixed: check again
+          </button>
+        </div>
+      ) : null}
+      {returning && (
+        <div class="returnform">
+          <label class="k" for={`why-${d.team}-${d.task}`}>
+            What has to change
+          </label>
+          <textarea id={`why-${d.team}-${d.task}`} value={reason} onInput={(e) => setReason((e.target as HTMLTextAreaElement).value)} placeholder="For example: T1 needs a test for an empty export" />
+          <div class="row">
+            <button type="button" class="btn sm" data-send-return={`${d.team}:${d.task}`} disabled={!reason.trim() || busy} onClick={() => send("return")}>
+              Send back to {personName(project, d.owner)}
+            </button>
+            {!reason.trim() && <span class="reason">Write the reason first: {personName(project, d.owner)} reads it.</span>}
+          </div>
+        </div>
+      )}
+      {problem}
+    </div>
   );
 }
 

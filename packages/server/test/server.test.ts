@@ -134,7 +134,7 @@ describe("the API", () => {
     const p = await json("/api/project");
     expect(p.flow.steps).toHaveLength(20);
     expect(p.teams.map((t: { id: string }) => t.id)).toEqual(["backend", "web", "android", "ios"]);
-    expect(p.people).toHaveLength(10);
+    expect(p.people).toHaveLength(11);
     expect(p.engine.invoke.codex).toBe("$sdd-{stage} {slug}");
     expect(p.project).toMatchObject({ name: "Marketplace", provider: "gitlab" });
     expect(p.rules.roles.qa).toContain("docs/features/*/spec.md#Test plan");

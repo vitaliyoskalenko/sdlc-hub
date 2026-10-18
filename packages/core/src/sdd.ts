@@ -67,13 +67,23 @@ export function parseTasksJson(text: string, file: string): Result<{ slug: strin
 const CELL_SPLIT = /(?<!\\)\|/;
 const TASK_REF = /\b(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*:)?T\d+\b/g;
 
+/**
+ * The Owner cell as a username: "oleh.b" or "@oleh.b". SDD writes "<TBD lead>" until the lead names one; that, a dash
+ * or an empty cell is no owner. @assumed-sdd-format: SDD 2.3 asks for "a named owner (or <TBD lead>)" and does not
+ * say how it is written; the hub takes the roles.yaml username.
+ */
+function ownerOf(cell: string | undefined): string | undefined {
+  const v = (cell ?? "").trim().replace(/^@/, "");
+  return !v || /^<.*>$/.test(v) || /^(—|-|tbd)$/i.test(v) || /\s/.test(v) ? undefined : v;
+}
+
 export function parseTracker(text: string, file: string): Result<TrackerRow[]> {
   const lines = text.split("\n");
   const headerAt = lines.findIndex((l) => /^\s*\|/.test(l) && /\|\s*Status\s*\|/i.test(l) && /\|\s*#\s*\|/.test(l));
   if (headerAt < 0) return { issues: [{ level: "error", file, message: "No status table with # and Status columns" }] };
   const cols = cells(lines[headerAt]!).map((c) => c.toLowerCase());
   const col = (name: string) => cols.indexOf(name);
-  const [iId, iTask, iBlocked, iStatus] = [col("#"), col("task"), col("blocked by"), col("status")];
+  const [iId, iTask, iBlocked, iStatus, iOwner] = [col("#"), col("task"), col("blocked by"), col("status"), col("owner")];
 
   const rows: TrackerRow[] = [];
   const issues: Issue[] = [];
@@ -93,6 +103,7 @@ export function parseTracker(text: string, file: string): Result<TrackerRow[]> {
       ...(iTask >= 0 && c[iTask] ? { title: c[iTask]!.trim() } : {}),
       status: status as TrackerRow["status"],
       blocked_by: iBlocked >= 0 ? [...(c[iBlocked] ?? "").matchAll(TASK_REF)].map((m) => m[0]) : [],
+      ...(ownerOf(c[iOwner]) ? { owner: ownerOf(c[iOwner])! } : {}),
     });
   }
   return { value: rows, issues };

@@ -47,7 +47,8 @@ export const DEFAULT_ROLE_RULES: Record<BuiltinRole, string[]> = {
   pm: ["docs/roadmap.md", `${F}/hub/feature.yaml`, `${F}/hub/release.yaml#keys:go`, `${F}/hub/signoffs.yaml`, "docs/adopt/jira.*", "docs/adopt/confluence.*"],
   // The designer keeps the feature's Figma page in feature.yaml, and nothing else in it.
   designer: ["docs/design-system.md", `${F}/ux-flows.md`, `${F}/screens.md`, `${F}/hub/feature.yaml#keys:links.figma`, `${F}/hub/signoffs.yaml`, "docs/adopt/figma.*"],
-  dev: [`${F}/hub/bugs/*.md#front:status`, `${F}/hub/signoffs.yaml`],
+  // task-checks.yaml: the lead's check of a task a developer did, and the developer's "check it again".
+  dev: [`${F}/hub/bugs/*.md#front:status`, `${F}/hub/signoffs.yaml`, `${F}/hub/task-checks.yaml`],
   qa: [`${F}/test-plan.md`, `${F}/spec.md#Test plan`, `${F}/hub/bugs/**`, `${F}/hub/verification.yaml`, `${F}/hub/signoffs.yaml`],
   ops: [`${F}/hub/release.yaml#keys:!go`, `${F}/hub/signoffs.yaml`],
 };
@@ -96,7 +97,8 @@ function rulesFor(person: Person, ctx: AccessContext): Rule[] {
   return sources.map(parseRule);
 }
 
-const SIGNOFFS = picomatch(`${F}/hub/signoffs.yaml`, { dot: true });
+/** Files that only grow: a new version keeps every entry of the old one. */
+const SIGNOFFS = picomatch([`${F}/hub/signoffs.yaml`, `${F}/hub/task-checks.yaml`], { dot: true });
 const BUG = picomatch(`${F}/hub/bugs/*.md`, { dot: true });
 
 export function checkChange(user: string, change: Change, ctx: AccessContext): AccessResult {
@@ -127,7 +129,7 @@ function checkPath(person: Person, ctx: AccessContext, path: string, base: strin
       if (SIGNOFFS(path) && !person.roles.includes("admin")) {
         // Append-only: the file on main must stay as it is at the start of the new version.
         if (base !== undefined && (next === undefined || !next.startsWith(base))) {
-          refusal ??= { ok: false, reason: "signoffs.yaml is append-only: existing entries cannot be edited or removed" };
+          refusal ??= { ok: false, reason: `${path.split("/").pop()} is append-only: existing entries cannot be edited or removed` };
           continue;
         }
       }

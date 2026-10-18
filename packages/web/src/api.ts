@@ -140,6 +140,19 @@ export interface Summary {
   warnings: number;
   statuses: StepStatus[];
   crossWaits: { on: string; teams: string[]; tasks: { team: string; task: string }[] }[];
+  delegated: DelegatedTask[];
+}
+
+/** A task the lead gave to another developer, and where the lead's check of it stands. */
+export interface DelegatedTask {
+  team: string;
+  task: string;
+  title?: string;
+  owner: string;
+  lead?: string;
+  status: string;
+  check: "working" | "awaits" | "returned" | "accepted";
+  reason?: string;
 }
 
 export interface StepState {
@@ -175,6 +188,8 @@ export interface TrackerRow {
   title?: string;
   status: "todo" | "in_progress" | "blocked" | "review" | "done";
   blocked_by: string[];
+  /** The developer the lead gave the task to (the tracker's Owner column). */
+  owner?: string;
 }
 
 export interface SddTask {
@@ -226,6 +241,7 @@ export interface FeatureState {
   rechecks: Recheck[];
   leadTime?: { started: string; finished?: string; days: number };
   waited: { team: string; days: number; waiting: boolean }[];
+  delegated: DelegatedTask[];
 }
 
 export interface FeatureFile {
@@ -407,7 +423,7 @@ export const api = {
   /** Who is in the group or organization on the host; an error when this machine cannot ask. */
   members: (as?: string) => get<{ users: string[] } | { error: string }>(`/api/members${asQuery(as)}`),
   /** Any other save: verdicts, bug, bug-edit, release. */
-  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "details" | "design-system", as: string | undefined, body: unknown) => action(name, as, body),
+  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "details" | "design-system" | "task-check", as: string | undefined, body: unknown) => action(name, as, body),
   /** What /hub:adopt read from each source, with where each item stands. */
   adopt: () => get<{ sources: AdoptSource[] }>("/api/adopt"),
   /** The person's assistant and its tools; fresh reads them again now. */

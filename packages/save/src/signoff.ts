@@ -1,7 +1,7 @@
 // A sign-off or a return of a gate, saved: checked with the same guard that runs at merge, on main as it is on the
 // remote, and only then pushed. The site's action and the plugin's hub_signoff and hub_return both use this.
 
-import { adoptChanges, approvedFile, passBlocker, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
+import { adoptChanges, approvedFile, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
 import { Pending, Unchanged, type Save, type Saver } from "./index.ts";
 
 export type SaveOutcome =
@@ -332,6 +332,33 @@ export async function saveEstimate(i: FeatureSaveInput & { tokensM: unknown }): 
     title: `Token estimate of ${f.slug}: ${range[0]} to ${range[1]} million`,
     meta: { kind: "estimate", slug: f.slug },
     build: (main) => estimateChange(main, f.slug, range),
+    fallback: i.project,
+  });
+}
+
+/**
+ * The lead's check of a task a developer of the team did: accept, or return with the reason. Or the developer's own
+ * "check it again" once a returned task is fixed.
+ */
+export async function saveTaskCheck(i: FeatureSaveInput & { team: unknown; task: unknown; decision: unknown; reason?: unknown }): Promise<SaveOutcome> {
+  const f = feature(i);
+  if (isOutcome(f)) return f;
+  if (typeof i.team !== "string" || typeof i.task !== "string" || (i.decision !== "accept" && i.decision !== "return" && i.decision !== "ready")) return { ok: false, code: "bad-input", error: "Give the team, the task and the decision (accept, return or ready)" };
+  const reason = typeof i.reason === "string" ? i.reason.trim() : "";
+  if (i.decision === "return" && !reason) return { ok: false, code: "bad-input", error: "A return needs a reason: the developer reads it" };
+  const d = f.state.delegated.find((x) => x.team === i.team && x.task === i.task);
+  if (!d) return { ok: false, code: "not-waiting", error: `${i.team} ${i.task} of ${f.slug} is not a task a lead gave to another developer` };
+  if (i.decision === "ready") {
+    if (d.owner !== i.user) return { ok: false, code: "not-waiting", error: `${i.team} ${i.task} is ${d.owner}'s task, not yours` };
+    if (d.check !== "returned") return { ok: false, code: "not-waiting", error: `${i.team} ${i.task} was not returned to you` };
+  } else if (d.check !== "awaits") return { ok: false, code: "not-waiting", error: d.check === "working" ? `${i.team} ${i.task} is not done yet` : `${i.team} ${i.task} is ${d.check} already` };
+  const action: TaskCheckAction = { team: i.team, task: i.task, decision: i.decision, ...(reason ? { reason } : {}) };
+  const what = i.decision === "accept" ? "Accept" : i.decision === "return" ? "Return" : "Check again";
+  return checkedSave(i.saver, i.user, {
+    label: `task-${i.decision}-${i.team}-${i.task.toLowerCase()}-${f.slug}`,
+    title: `${what} ${i.team} ${i.task} of ${f.slug}`,
+    meta: { kind: "task-check", slug: f.slug, team: i.team, task: i.task, decision: i.decision },
+    build: (main) => taskCheckChange(main, f.slug, i.user, action, i.at),
     fallback: i.project,
   });
 }

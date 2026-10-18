@@ -171,6 +171,21 @@ describe("sign-off and return from the site", () => {
   });
 });
 
+describe("the lead's check of a developer's task", () => {
+  it("lets the lead accept a done task; refuses the developer, a task not done yet, and a check again before a return", async () => {
+    const { remote, ctx, handler } = project();
+    const post = (user: string, body: object) => handler.handle("POST", "/task-check", user, { slug: "bulk-order-export", team: "backend", ...body }, ctx);
+    const ok = await post("taras.m", { task: "T1", decision: "accept" });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(202);
+    const branch = (ok.body as { save: { branch: string } }).save.branch;
+    expect(git(remote, "show", `${branch}:docs/features/bulk-order-export/hub/task-checks.yaml`)).toMatch(/^- \{ team: backend, task: "T1", user: "taras.m", at: .*, decision: accept \}$/);
+    expect(await post("oleh.b", { task: "T1", decision: "accept" })).toMatchObject({ status: 403, body: { findings: [{ reason: "The lead of backend checks backend T1; oleh.b is not that lead" }] } });
+    expect(await post("taras.m", { task: "T2", decision: "accept" })).toMatchObject({ status: 409, body: { error: "backend T2 is not done yet" } });
+    expect(await post("oleh.b", { task: "T1", decision: "ready" })).toMatchObject({ status: 409, body: { error: "backend T1 was not returned to you" } });
+    expect((await post("taras.m", { task: "T1", decision: "return" })).status).toBe(400);
+  });
+});
+
 describe("QA and release from the site", () => {
   const post = (path: string, user: string, body: object) => {
     const { remote, ctx, handler } = project();

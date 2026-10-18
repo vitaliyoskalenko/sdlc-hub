@@ -17,7 +17,7 @@ describe("people in roles.yaml", () => {
   it("changes a person in place, with two roles as a list", () => {
     const c = peopleChange(main, config, { kind: "set", person: { user: "iryna.s", name: "Iryna S.", roles: ["qa", "ops"] } });
     const p = people(c.next!);
-    expect(p.findIndex((x) => x.user === "iryna.s")).toBe(8);
+    expect(p.findIndex((x) => x.user === "iryna.s")).toBe(9);
     expect(p.find((x) => x.user === "iryna.s")!.roles).toEqual(["qa", "ops"]);
     expect(c.next).toContain("roles: [ qa, ops ]");
   });

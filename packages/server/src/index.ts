@@ -646,6 +646,8 @@ function summary(slug: string, s: FeatureState, opened: OpenedProject) {
     statuses: s.steps.map((x) => x.status),
     /** Unfinished waits between teams, grouped by the task waited for, so every screen can show them. */
     crossWaits: crossWaits(s),
+    /** Tasks a lead gave to another developer, for both their next actions on Home. */
+    delegated: s.delegated,
   };
 }
 

@@ -166,10 +166,36 @@ function planText(ctx: ToolContext, l: Loaded, s: FeatureState, plan: StepPlan):
         ...commands.map((c) => `  ${c}`),
         ...(prompt ? ["", "With this from the hub's prompt template:", prompt] : []),
         ...(tools.lines.length ? ["", ...tools.lines] : []),
+        ...delegationLines(l, s, plan.step),
         ...(plan.thenSignoff ? ["", `When it is done, the gate needs your sign-off: ${hubCmd(ctx.assistant, "signoff", `${plan.step} ${slug}`)}.`] : []),
       ].join("\n");
     }
   }
+}
+
+/**
+ * At implement: which tasks are this person's. A developer the lead gave tasks to does those only, and sees why a
+ * returned one came back; the lead does the rest and is told which tasks wait for their check on the site.
+ */
+function delegationLines(l: Loaded, s: FeatureState, step: string): string[] {
+  const reqs = l.project.engine.steps[step]?.done_when ?? [];
+  if (!reqs.some((r) => r.anyOf.some((a) => a.kind === "tracker-all-done"))) return [];
+  const person = l.project.roles.people.find((p) => p.user === l.user);
+  const mine = s.delegated.filter((d) => d.owner === l.user && d.check !== "accepted");
+  const out: string[] = [];
+  if (mine.length) {
+    out.push("", `Your lead gave you these tasks of ${mine[0]!.team}. Do these only, not the other tasks of the tracker:`);
+    for (const d of mine) out.push(`  ${d.task}${d.title ? ` ${d.title}` : ""}${d.check === "returned" ? ` (returned by the lead: ${d.reason ?? "see the site"}; fix it, then ask for the check again on the site's Tasks screen)` : d.check === "awaits" ? " (done; waits for the lead's check)" : ""}`);
+    out.push("When a task is done, the lead checks it on the site before implement counts as done.");
+  } else {
+    const given = s.delegated.filter((d) => d.team === person?.team && d.lead === l.user);
+    if (given.length) {
+      out.push("", `You gave these tasks to other developers: ${given.map((d) => `${d.task} (${l.names([d.owner])})`).join(", ")}. Leave them to them; do the other tasks of the tracker.`);
+      const waiting = given.filter((d) => d.check === "awaits");
+      if (waiting.length) out.push(`${waiting.map((d) => d.task).join(", ")} ${waiting.length === 1 ? "waits" : "wait"} for your check: accept or return ${waiting.length === 1 ? "it" : "them"} on the site's Tasks screen.`);
+    }
+  }
+  return out;
 }
 
 function outcomeText(r: SaveOutcome, what: string): ToolResult {

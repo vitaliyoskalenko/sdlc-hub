@@ -296,7 +296,8 @@ export function demoFixture(): Fixture {
       snapshot(slug, "backend", {
         files: ["sad.md", "adr/0001-export-jobs-in-the-worker.md", "_sequences-log.md", "data-model.md", "contracts/openapi.yaml", "tasks.json", "tasks/tracker.md"],
         tasks: BULK_TASKS.backend,
-        tracker: [{ id: "T1", status: "done" }, { id: "T2", status: "in_progress", blocked_by: ["T1"] }, { id: "T3", status: "todo", blocked_by: ["T2"] }, { id: "T4", status: "todo", blocked_by: ["T3"] }],
+        // Taras gave T1 and T2 to Oleh: T1 is done and waits for Taras's check, T2 is in progress.
+        tracker: [{ id: "T1", status: "done", owner: "oleh.b" }, { id: "T2", status: "in_progress", blocked_by: ["T1"], owner: "oleh.b" }, { id: "T3", status: "todo", blocked_by: ["T2"], owner: "taras.m" }, { id: "T4", status: "todo", blocked_by: ["T3"], owner: "taras.m" }],
       }),
       snapshot(slug, "web", {
         files: ["tasks.json", "tasks/tracker.md"],

@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-18: Revision 79, a lead gives tasks to a developer and checks each one
+
+### The tracker's Owner column names the developer; the lead accepts or returns each task
+- **Decision:** The hub reads SDD's `Owner` column of `tasks/tracker.md` as the developer a lead gave a task to (a `roles.yaml` username; `<TBD lead>` is none). The developer sees their tasks on Home, and `/hub:next` at implement gives them those only. A delegated task that is done waits for the lead's check: accept, or return with the reason; the developer asks for the check again after a fix. The answers are entries of a new append-only `docs/features/<slug>/hub/task-checks.yaml` on main, saved from the Tasks screen; `hub-guard` lets only the lead of that team accept or return, and only a developer of that team ask again. Implement is done only when every delegated task is accepted. The hub does not use SDD's `review` status for this, because `implement` sets `done` itself.
+- **Why:** The owner asked whether a team lead can give a task to a colleague and then validate it. Any developer of the team could already run its stages, but nothing named who does which task, the developer saw no action, and the lead checked only the whole merge request at review.
+- **By:** Owner (all three: assign, show, check each task); proposed (the Owner column, task-checks.yaml, done only when accepted).
+
 ## 2026-10-17: Revision 78, after a stage the hub says whose sign-off comes next
 
 ### hub_record names the gate's signer, and the assistant stops there

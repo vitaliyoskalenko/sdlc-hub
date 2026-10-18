@@ -203,3 +203,67 @@ describe("the watch period after the rollout", () => {
     expect(detectFeature(project, view, "shipped-out").watch).toBeUndefined();
   });
 });
+
+describe("tasks a lead gave to another developer", () => {
+  const f = fixtures["demo"]!;
+  const slug = "bulk-order-export";
+  const checks = (lines: string[]) => ({ [`docs/features/${slug}/hub/task-checks.yaml`]: lines.map((l) => `${l}\n`).join("") });
+  /** Every team's tasks done: implement waits only for the lead's checks. */
+  const allDone = (): Fixture => {
+    const hubState = Object.fromEntries(
+      Object.entries(f.hubState ?? {}).map(([p, t]) => {
+        if (!p.startsWith(`features/${slug}/teams/`)) return [p, t];
+        const j = JSON.parse(t) as { tracker: { status: string }[] | null };
+        j.tracker?.forEach((r) => (r.status = "done"));
+        return [p, JSON.stringify(j)];
+      }),
+    );
+    const teams = { ...f.teams, android: Object.fromEntries(Object.entries(f.teams!["android"]!).map(([p, t]) => [p, p.endsWith("tracker.md") ? t.replace(/\| (todo|blocked|in_progress) \|$/gm, "| done |") : t])) };
+    return { ...f, hubState, teams };
+  };
+  const state = (fx: Fixture) => {
+    const view = viewOf(fx);
+    return detectFeature(loadProject(view.specs).value!, view, slug);
+  };
+
+  it("shows each one with its owner and its check; implement waits on the owner and on the lead", () => {
+    const s = state(f);
+    expect(s.delegated.map(({ title: _, ...x }) => x)).toEqual([
+      { team: "backend", task: "T1", owner: "oleh.b", lead: "taras.m", status: "done", check: "awaits" },
+      { team: "backend", task: "T2", owner: "oleh.b", lead: "taras.m", status: "in_progress", check: "working" },
+    ]);
+    const impl = s.steps.find((x) => x.id === "implement")!;
+    expect(impl.waitingOn).toEqual(expect.arrayContaining(["oleh.b", "taras.m"]));
+    expect(impl.reason).toBe("Waiting for the lead's check: backend T1");
+  });
+
+  it("keeps implement open until the lead accepts every task a developer did, and counts a return", () => {
+    const done = allDone();
+    expect(state(done).steps.find((x) => x.id === "implement")!.status).toBe("running");
+    const returned = state({ ...done, main: { ...done.main, ...checks(["- { team: backend, task: T1, user: taras.m, at: 2026-10-07T10:00:00Z, decision: accept }", '- { team: backend, task: T2, user: taras.m, at: 2026-10-07T10:00:00Z, decision: return, reason: "No progress events" }']) } });
+    expect(returned.delegated.map((d) => [d.task, d.check, d.reason])).toEqual([["T1", "accepted", undefined], ["T2", "returned", "No progress events"]]);
+    expect(returned.steps.find((x) => x.id === "implement")!.waitingOn).toEqual(["oleh.b"]);
+    const accepted = state({
+      ...done,
+      main: {
+        ...done.main,
+        ...checks([
+          "- { team: backend, task: T1, user: taras.m, at: 2026-10-07T10:00:00Z, decision: accept }",
+          '- { team: backend, task: T2, user: taras.m, at: 2026-10-07T10:00:00Z, decision: return, reason: "No progress events" }',
+          "- { team: backend, task: T2, user: oleh.b, at: 2026-10-07T11:00:00Z, decision: ready }",
+          "- { team: backend, task: T2, user: taras.m, at: 2026-10-07T12:00:00Z, decision: accept }",
+        ]),
+      },
+    });
+    expect(accepted.delegated.every((d) => d.check === "accepted")).toBe(true);
+    expect(accepted.steps.find((x) => x.id === "implement")!.status).toBe("done");
+  });
+
+  it("warns of an owner who is not a developer of that team", () => {
+    const path = `features/${slug}/teams/backend.json`;
+    const j = JSON.parse(f.hubState![path]!) as { tracker: { owner?: string }[] };
+    j.tracker[0]!.owner = "petro.v";
+    const fx = { ...f, hubState: { ...f.hubState, [path]: JSON.stringify(j) } };
+    expect(state(fx).warnings).toContain("backend T1 names petro.v as its owner, who is not a developer of backend in roles.yaml");
+  });
+});

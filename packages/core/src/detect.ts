@@ -5,7 +5,7 @@ import picomatch from "picomatch";
 import { contentHash } from "./content/hash.ts";
 import { parseStructure } from "./content/structure.ts";
 import type { Atom, Requirement } from "./evidence.ts";
-import { parseBugFile, parseConfig, parseEngine, parseEventsJsonl, parseFeature, parseFlow, parseRelease, parseRoles, parseSignoffs, parseTeamSnapshot, parseTestRun } from "./files.ts";
+import { parseBugFile, parseConfig, parseEngine, parseEventsJsonl, parseFeature, parseFlow, parseRelease, parseRoles, parseSignoffs, parseTaskChecks, parseTeamSnapshot, parseTestRun } from "./files.ts";
 import { featureTime, stepTimes, type StepTime } from "./times.ts";
 import { waitedFor } from "./waits.ts";
 import { rechecksFor, type Recheck } from "./recheck.ts";
@@ -14,7 +14,7 @@ import { checkEngineAgainstFlow } from "./project-check.ts";
 import { buildTeamSnapshot, readRoute, readSize, readTargetSurfaces, UI_SURFACES } from "./sdd.ts";
 import type { Route, Size } from "./schema/common.ts";
 import type { BugFile, HubEventLine } from "./files.ts";
-import type { BugFront, Feature, Release, Signoff, TeamSnapshot, TestRun } from "./schema/feature.ts";
+import type { BugFront, Feature, Release, Signoff, TaskCheck, TeamSnapshot, TestRun } from "./schema/feature.ts";
 import { contractTeam, type Config, type Engine, type Flow, type FlowStep, type Roles } from "./schema/project.ts";
 import type { FileSource } from "./source.ts";
 
@@ -71,6 +71,22 @@ export interface CrossTeamWait {
   done: boolean;
 }
 
+/**
+ * A task the lead gave to another developer of the team (the tracker's Owner column). working: not done yet; awaits:
+ * done, and waits for the lead's check; returned: the lead sent it back with a reason; accepted: the lead took it.
+ */
+export interface DelegatedTask {
+  team: string;
+  task: string;
+  title?: string;
+  owner: string;
+  lead?: string;
+  status: string;
+  check: "working" | "awaits" | "returned" | "accepted";
+  /** The lead's reason, when returned. */
+  reason?: string;
+}
+
 export interface FeatureState {
   slug: string;
   title?: string;
@@ -100,6 +116,8 @@ export interface FeatureState {
   leadTime?: { started: string; finished?: string; days: number };
   /** Days each client team waited for the contract team, from the waits hub-report keeps. */
   waited: { team: string; days: number; waiting: boolean }[];
+  /** The tasks the leads gave to other developers, and where the lead's check of each stands. */
+  delegated: DelegatedTask[];
 }
 
 // --- the project
@@ -285,6 +303,28 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
   const leadOf = (team: string): string | undefined =>
     feature?.teams?.[team]?.lead ?? roles.people.find((p) => p.team === team && p.lead && p.roles.includes("dev"))?.user;
   const leads = (ids: string[]) => ids.map(leadOf).filter((u): u is string => !!u);
+
+  // Tasks the lead gave to another developer: each is checked by the lead before implement counts as done.
+  const taskChecks: TaskCheck[] = parse(view.specs, `${dir}/hub/task-checks.yaml`, parseTaskChecks) ?? [];
+  const delegated: DelegatedTask[] = teams.flatMap((t) =>
+    (t.snapshot?.tracker ?? []).flatMap((r): DelegatedTask[] => {
+      const owner = r.owner;
+      const lead = leadOf(t.id);
+      if (!owner || owner === lead) return [];
+      const person = roles.people.find((p) => p.user === owner);
+      if (!person || !person.roles.includes("dev") || person.team !== t.id) {
+        warnings.push(`${t.id} ${r.id} names ${owner} as its owner, who is not a developer of ${t.id} in roles.yaml`);
+        return [];
+      }
+      const last = taskChecks.filter((c) => c.team === t.id && c.task === r.id).sort(byTime).at(-1);
+      const check = last?.decision === "accept" ? "accepted" : last?.decision === "return" ? "returned" : r.status === "done" ? "awaits" : "working";
+      // The title from the tracker, or from tasks.json when the snapshot keeps none.
+      const title = r.title ?? t.snapshot?.tasks?.find((x) => x.id === r.id)?.title;
+      return [{ team: t.id, task: r.id, ...(title ? { title } : {}), owner, ...(lead ? { lead } : {}), status: r.status, check, ...(last?.decision === "return" && last.reason ? { reason: last.reason } : {}) }];
+    }),
+  );
+  /** A team's delegated tasks that keep implement open: done but not checked, or sent back. */
+  const unchecked = (team: string) => delegated.filter((d) => d.team === team && (d.check === "awaits" || d.check === "returned"));
   function requiredSigners(step: FlowStep): { anyOf?: string[]; allOf?: string[] } {
     const gate = step.gate!;
     const orAllLeads = (users: string[]) => ({ allOf: users.length ? users : leads(teamIds) });
@@ -370,7 +410,8 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
       case "tracker-all-done": {
         const ts = sourcesFor(where);
         const rows = ts.map((t) => t.snapshot?.tracker);
-        const allDone = rows.every((r) => r && r.length > 0 && r.every((x) => x.status === "done"));
+        // Done, and every task a developer did for the lead is accepted by the lead.
+        const allDone = rows.every((r) => r && r.length > 0 && r.every((x) => x.status === "done")) && ts.every((t) => !unchecked(t.id).length);
         // Progress is a task in progress, in review or done; one blocked by another team before work starts is not.
         const anyDone = rows.some((r) => r?.some((x) => ["in_progress", "review", "done"].includes(x.status)));
         return { level: allDone ? "full" : anyDone ? "partial" : "none", source: teamSource(ts) };
@@ -535,6 +576,29 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     s.waitingOn = stepPeople(flow.steps[firstOpen]!);
   }
 
+  // A step that waits on the tasks (implement): on each owner of an open task, on the lead for the tasks without one
+  // and for each task that waits for the lead's check.
+  flow.steps.forEach((step, i) => {
+    const reqs = engine.steps[step.id]?.done_when ?? step.evidence ?? [];
+    const s = states[i]!;
+    if (!reqs.some((r) => r.anyOf.some((a) => a.kind === "tracker-all-done")) || !["ready", "running"].includes(s.status)) return;
+    const who = new Set<string>();
+    for (const t of teams)
+      for (const r of t.snapshot?.tracker ?? []) {
+        const d = delegated.find((x) => x.team === t.id && x.task === r.id);
+        if (d?.check === "awaits") {
+          if (d.lead) who.add(d.lead);
+        } else if (d && d.check !== "accepted") who.add(d.owner);
+        else if (!d && r.status !== "done") {
+          const l = leadOf(t.id);
+          if (l) who.add(l);
+        }
+      }
+    if (who.size) s.waitingOn = [...who];
+    const awaiting = delegated.filter((d) => d.check === "awaits");
+    if (awaiting.length && !s.reason) s.reason = `Waiting for the lead's check: ${awaiting.map((d) => `${d.team} ${d.task}`).join(", ")}`;
+  });
+
   const active = ["running", "signoff", "returned", "blocked", "missed"];
   const lastActive = [...states].reverse().find((s) => active.includes(s.status));
   const released = states.at(-1)?.status === "done";
@@ -613,6 +677,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     times,
     rechecks,
     waited: contractId ? waitedFor(teams, contractId, view.now) : [],
+    delegated,
     ...(lead ? { leadTime: lead } : {}),
   };
 

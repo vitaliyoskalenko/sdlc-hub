@@ -63,6 +63,19 @@ export function passBlocker(specs: FileSource, slug: string, step: string): stri
   return undefined;
 }
 
+export type TaskCheckAction = { team: string; task: string; decision: "accept" | "return" | "ready"; reason?: string };
+
+/** The change to task-checks.yaml that records the lead's check of a task, or the developer's request for it. */
+export function taskCheckChange(specs: FileSource, slug: string, user: string, action: TaskCheckAction, at: string): Change {
+  const path = `docs/features/${slug}/hub/task-checks.yaml`;
+  const base = specs.read(path);
+  const reason = action.reason?.trim();
+  if (action.decision === "return" && !reason) throw new Error("A return needs a reason");
+  const entry = `- { team: ${action.team}, task: ${q(action.task)}, user: ${q(user)}, at: ${at}, decision: ${action.decision}${action.decision === "return" ? `, reason: ${q(reason!)}` : ""} }`;
+  const head = base === undefined || base.trim() === "" || base.trim() === "[]" ? "" : base.endsWith("\n") ? base : `${base}\n`;
+  return { path, ...(base !== undefined ? { base } : {}), next: `${head}${entry}\n` };
+}
+
 /** The change to signoffs.yaml that records the action: the file on main with one entry appended. */
 export function signoffChange(project: Project, specs: FileSource, slug: string, user: string, action: SignoffAction, at: string): Change {
   const path = `docs/features/${slug}/hub/signoffs.yaml`;

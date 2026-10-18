@@ -54,10 +54,16 @@ describe("tasks/tracker.md", () => {
     const r = parseTracker(TRACKER, "tracker.md");
     expect(r.issues).toEqual([]);
     expect(r.value).toEqual([
-      { id: "T1", title: "Task list screen", status: "done", blocked_by: [] },
-      { id: "T2", title: "Switch to the staging API", status: "blocked", blocked_by: ["T1", "backend:T2"] },
+      { id: "T1", title: "Task list screen", status: "done", blocked_by: [], owner: "petro.v" },
+      { id: "T2", title: "Switch to the staging API", status: "blocked", blocked_by: ["T1", "backend:T2"], owner: "petro.v" },
       { id: "T3", title: "Assignee filter", status: "todo", blocked_by: ["T2"] },
     ]);
+  });
+  it("reads the Owner column as a username; SDD's <TBD lead>, a dash or a name with spaces is no owner", () => {
+    const row = (owner: string) => parseTracker(TRACKER.replace("| <owner / TBD> |", `| ${owner} |`), "tracker.md").value?.[2]?.owner;
+    expect(row("@oleh.b")).toBe("oleh.b");
+    expect(row("oleh.b")).toBe("oleh.b");
+    for (const none of ["<TBD lead>", "—", "-", "TBD", "", "Oleh B."]) expect(row(none)).toBeUndefined();
   });
   it("reports a status outside SDD's list on its line and keeps the other rows", () => {
     const r = parseTracker(TRACKER.replace("| todo |", "| waiting |"), "tracker.md");
