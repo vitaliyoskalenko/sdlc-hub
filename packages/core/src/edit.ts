@@ -82,6 +82,8 @@ export interface EditFinding {
   level: "block" | "warn";
   text: string;
   line?: number;
+  /** From the role rules: hub-guard says the same at merge. */
+  guard?: true;
 }
 
 export interface EditAnalysis {
@@ -176,7 +178,7 @@ export function analyzeEdit(i: EditInput): EditAnalysis {
 
   // What hub-guard will say at merge, with the same rules.
   const access = checkChange(user, { path: full, base, next }, { config: project.config, roles: project.roles, stepOwner: stepOwnerReader(specs) });
-  if (!access.ok) (guardSettings(project.config).mode === "advisory" ? warn : block)(`hub-guard: ${access.reason}`, access.line);
+  if (!access.ok) out.findings.push({ level: guardSettings(project.config).mode === "advisory" ? "warn" : "block", text: `hub-guard: ${access.reason}`, ...(access.line ? { line: access.line } : {}), guard: true });
 
   // The front matter stays valid YAML, with its keys.
   const fb = splitFrontMatter(base), fn = splitFrontMatter(next);
@@ -219,13 +221,14 @@ export function analyzeEdit(i: EditInput): EditAnalysis {
   }
 
   // Ids the edit names that nothing defines: a criterion or screen that does not exist.
+  // The spec defines stories and criteria; a screen is known once the flows or the screens name it.
   const spec = path === "spec.md" ? defNext : definitions("spec.md", specs.read(`${dir}/spec.md`) ?? "");
-  const screens = path === "screens.md" ? next : specs.read(`${dir}/screens.md`);
-  const known = new Set([...idBlocks(spec).keys(), ...(screens ? idBlocks(screens).keys() : [])]);
+  const design = ["ux-flows.md", "screens.md"].map((f) => (f === path ? next : specs.read(`${dir}/${f}`))).filter((t): t is string => t !== undefined);
+  const known = new Set([...idBlocks(spec).keys(), ...design.flatMap((t) => [...idsIn(t)].filter((id) => id.startsWith("SCR-")))]);
   const named = idsIn(base);
   for (const id of idsIn(next)) {
-    if (named.has(id) || known.has(id) || (id.startsWith("SCR-") && screens === undefined)) continue;
-    warn(`${id} is named here, but ${id.startsWith("SCR-") ? "screens.md" : "the spec"} does not define it`, lineOf(next, new RegExp(`\\b${escape(id)}\\b`)));
+    if (named.has(id) || known.has(id) || (id.startsWith("SCR-") && !design.length)) continue;
+    warn(`${id} is named here, but ${id.startsWith("SCR-") ? "neither the flows nor the screens name it" : "the spec does not define it"}`, lineOf(next, new RegExp(`\\b${escape(id)}\\b`)));
   }
 
   // A section the engine's evidence reads shows that a step is done: the edit keeps its heading.

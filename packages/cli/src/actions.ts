@@ -1,6 +1,6 @@
 // The site's actions: a sign-off or a return of a gate, through the same save the plugin uses.
 
-import { catchUpMain, createSaver, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
+import { catchUpMain, checkEdit, createSaver, saveDocumentEdit, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
 import type { ActionHandler } from "@sdlc-hub/server";
 import type { BugInput } from "@sdlc-hub/core";
 import type { HeadlessRun } from "./headless.ts";
@@ -68,6 +68,11 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         const r = await pushFeatureBranch(teamCloneDir(o.root, repo), slug);
         return r.ok ? { status: 200, body: { text: r.text } } : { status: 409, body: { error: r.error } };
       }
+      // What an edit of a document would do, judged on this checkout. It saves nothing, so it runs in any state.
+      if (method === "POST" && path === "/edit-check") {
+        const r = checkEdit({ project: ctx.project, state: ctx.state, local: ctx.specs, user, slug: b0["slug"], path: b0["path"], base: b0["base"], text: b0["text"], at: iso(now()) });
+        return r.ok ? { status: 200, body: { scope: r.scope, analysis: r.analysis, offered: r.offered } } : { status: STATUS[r.code], body: { error: r.error } };
+      }
       // Pulling changes nothing on the host, so it runs even while this site's hub is older than main's.
       if (method === "POST" && path === "/pull") return { status: 200, body: o.pull ? await o.pull() : { result: "off" } };
       const behind = o.hubBehind?.();
@@ -121,6 +126,7 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         "/release": () => saveRelease({ ...feature, edit: b["edit"] }),
         "/details": () => saveFeatureDetails({ ...feature, edit: b["edit"] }),
         "/answer": () => saveAnswer({ ...feature, n: b["n"], answer: b["answer"] }),
+        "/edit": () => saveDocumentEdit({ ...feature, path: b["path"], base: b["base"], text: b["text"], wording: b["wording"] }),
         "/assign": () => saveAssignment({ ...feature, team: b["team"], ...(b["step"] !== undefined ? { step: b["step"] } : { task: b["task"] }), owner: b["owner"] ?? null }),
         "/task-check": () => saveTaskCheck({ ...feature, team: b["team"], task: b["task"], decision: b["decision"], reason: b["reason"] }),
         "/estimate": () => saveEstimate({ ...feature, tokensM: b["tokens_m"] }),

@@ -160,6 +160,10 @@ describe("the API", () => {
     expect(f.state.teams.map((t: { id: string; source: string }) => [t.id, t.source])).toEqual([["backend", "hub-state"], ["web", "hub-state"], ["android", "local-clone"], ["ios", "hub-state"]]);
     expect(f.feature.links.jira).toMatch(/jira/);
     expect(f.documents.map((d: { path: string }) => d.path)).toContain("spec.md");
+    // What the viewer may edit of each document on the site, or why not.
+    const edit = async (as: string) => Object.fromEntries((await json(`/api/features/bulk-order-export?as=${as}`)).documents.map((d: { path: string; edit: unknown }) => [d.path, d.edit]));
+    expect(await edit("olena.k")).toMatchObject({ "spec.md": { kind: "file" }, ".size": { kind: "none", why: expect.stringMatching(/classify-size/) }, "ux-flows.md": { kind: "none" } });
+    expect(await edit("daria.l")).toMatchObject({ "ux-flows.md": { kind: "file" }, "spec.md": { kind: "none", why: expect.stringMatching(/the PO keeps/) } });
     expect((await get("/api/features/no-such-feature")).status).toBe(404);
     const ti = await json("/api/features/tasks-issues");
     expect(ti.state.bugs.map((b: { id: string; status: string }) => [b.id, b.status])).toEqual([["BUG-0012", "retest"], ["BUG-0013", "closed"], ["BUG-0014", "fixing"]]);

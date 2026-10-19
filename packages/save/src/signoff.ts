@@ -26,7 +26,7 @@ export interface SignoffInput {
 }
 
 /** The step is not ready to be signed off on main: the reason says what is missing. */
-class NotReady extends Error {}
+export class NotReady extends Error {}
 
 class Refused extends Error {
   constructor(readonly findings: Finding[]) {
@@ -255,12 +255,12 @@ export interface FeatureSaveInput {
 }
 
 /** Checks the slug and returns the feature's state, or why not. */
-function feature(i: FeatureSaveInput): { slug: string; state: FeatureState } | SaveOutcome {
+export function feature(i: Pick<FeatureSaveInput, "slug" | "state">): { slug: string; state: FeatureState } | SaveOutcome {
   if (typeof i.slug !== "string" || !SLUG.test(i.slug)) return { ok: false, code: "bad-input", error: "Give the feature's slug" };
   const state = i.state(i.slug);
   return state ? { slug: i.slug, state } : { ok: false, code: "no-feature", error: `There is no feature ${i.slug}` };
 }
-const isOutcome = (x: unknown): x is SaveOutcome => typeof x === "object" && x !== null && "ok" in x;
+export const isOutcome = (x: unknown): x is SaveOutcome => typeof x === "object" && x !== null && "ok" in x;
 
 /** QA's verdicts at verify, appended to hub/verification.yaml. */
 export async function saveVerdicts(i: FeatureSaveInput & { verdicts: unknown }): Promise<SaveOutcome> {
@@ -576,7 +576,7 @@ export async function saveStage(i: FeatureSaveInput & { step: string; files: Sta
   });
 }
 
-async function checkedSave(saver: Saver, user: string, o: { label: string; title: string; meta: Record<string, string>; build: (main: FileSource, p: Project) => Change | Change[]; fallback: Project }): Promise<SaveOutcome> {
+export async function checkedSave(saver: Saver, user: string, o: { label: string; title: string; meta: Record<string, string>; build: (main: FileSource, p: Project) => Change | Change[]; fallback: Project }): Promise<SaveOutcome> {
   try {
     let warned: Finding[] | undefined;
     const save = await saver.save({

@@ -8,7 +8,7 @@ import { costOf, decryptWith, DEFAULT_PRICES, PRICES_AS_OF, usageRecordSchema, t
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, resolve, sep } from "node:path";
-import { adoptReportPath, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
+import { adoptReportPath, editScope, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
 
 export interface OpenedProject {
   root: string;
@@ -422,7 +422,8 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
           feature,
           state: st,
           summary: summary(slug, st, opened),
-          documents: listDocuments(opened.view.specs, slug),
+          // Each document with what the viewer may edit of it on the site, or why not.
+          documents: listDocuments(opened.view.specs, slug).map((d) => ({ ...d, edit: editScope(project, opened.view.specs, slug, d.path, actor(url), d.owner) })),
           awaiting,
           qa: { matrix: verificationMatrix(opened.view.specs, slug, platforms), decisions: signoffs.filter((e) => e.step === "qa-final" || e.step === "verify") },
           release: { ...rel, watchEnds, now: opened.view.now },

@@ -413,3 +413,110 @@ describe("the demo's stand-in for the git host", () => {
     expect(git(remote, "branch", "--list", "hub/*")).toBe("");
   });
 });
+
+describe("a light edit of a document from the site", () => {
+  /** The demo with a stand-in host that merges each save that passes hub-guard. */
+  function hosted() {
+    const dir = mkdtempSync(join(tmpdir(), "hub-edit-"));
+    temp.push(dir);
+    const fixture = fixtures["demo"]!;
+    const { root } = materialize(fixture, dir);
+    const remote = addDemoRemote(root);
+    const host = demoHost({ root, remote, delayMs: 0 });
+    const handler = actionHandler({ root, identity: (u) => ({ name: u, email: `${u}@example.com` }), pushOptions: () => [], afterPush: host.afterPush, now: () => new Date("2026-10-08T10:00:00Z") });
+    const ctx = () => {
+      const opened = openProject(root, { now: fixture.now });
+      return { project: opened.project!, specs: opened.view.specs, state: (slug: string) => detectFeature(opened.project!, opened.view, slug), emit: () => undefined } satisfies ActionContext;
+    };
+    const read = (path: string) => ctx().specs.read(path)!;
+    return { root, remote, host, handler, ctx, read };
+  }
+  const SPEC = "docs/features/returns-portal/spec.md";
+  const reword = (t: string) => t.replace("within 14 days of delivery", "within 14 days after delivery");
+
+  it("checks the PO's rewording of a criterion, then saves it with clarify signed again, so it stays done", async () => {
+    const { host, handler, ctx, read } = hosted();
+    expect((await handler.handle("POST", "/signoff", "olena.k", { slug: "returns-portal", step: "clarify", decision: "pass" }, ctx())).status).toBe(202);
+    await host.idle();
+    const base = read(SPEC);
+    const body = { slug: "returns-portal", path: "spec.md", base, text: reword(base) };
+
+    const check = await handler.handle("POST", "/edit-check", "olena.k", body, ctx());
+    expect(check.status, JSON.stringify(check.body)).toBe(200);
+    expect(check.body).toMatchObject({
+      scope: { kind: "file" },
+      offered: true,
+      analysis: { changed: true, findings: [], wordingRequired: true, ids: [{ id: "AC-01", after: expect.stringContaining("14 days after delivery") }], stale: [{ step: "clarify", signers: ["olena.k"], resign: true }] },
+    });
+
+    // A change of meaning goes through the assistant: without the PO's word, nothing is saved.
+    expect(await handler.handle("POST", "/edit", "olena.k", body, ctx())).toMatchObject({ status: 400, body: { error: expect.stringMatching(/only the wording .* run clarify in the assistant/) } });
+    const r = await handler.handle("POST", "/edit", "olena.k", { ...body, wording: true }, ctx());
+    expect(r.status, JSON.stringify(r.body)).toBe(202);
+    expect(r.body).toMatchObject({ save: { title: "Edit spec.md of returns-portal (wording)", meta: { kind: "edit", slug: "returns-portal", path: "spec.md" }, paths: ["docs/features/returns-portal/hub/signoffs.yaml", SPEC] } });
+    await host.idle();
+    expect(read(SPEC)).toBe(reword(base));
+    const clarify = ctx().state("returns-portal")!.steps.find((x) => x.id === "clarify")!;
+    expect(clarify).toMatchObject({ status: "done" });
+    expect(clarify.stale).toBeUndefined();
+  });
+
+  it("refuses an edit by someone who does not keep the document, and a new criterion, before anything is pushed", async () => {
+    const { remote, handler, ctx, read } = hosted();
+    const base = read(SPEC);
+    expect(await handler.handle("POST", "/edit", "daria.l", { slug: "returns-portal", path: "spec.md", base, text: reword(base) }, ctx())).toMatchObject({ status: 403, body: { error: expect.stringMatching(/the PO keeps this document/) } });
+    const added = base.replace("\n\n## 8. Open questions", "\n- **AC-06** The label is valid for 30 days.\n\n## 8. Open questions");
+    const r = await handler.handle("POST", "/edit", "olena.k", { slug: "returns-portal", path: "spec.md", base, text: added, wording: true }, ctx());
+    expect(r).toMatchObject({ status: 400, body: { findings: [{ reason: expect.stringMatching(/AC-06 is new/) }] } });
+    expect(await handler.handle("POST", "/edit", "olena.k", { slug: "returns-portal", path: ".size", base: "L\n", text: "M\n" }, ctx())).toMatchObject({ status: 403, body: { error: expect.stringMatching(/classify-size/) } });
+    expect(await handler.handle("POST", "/edit", "olena.k", { slug: "returns-portal", path: "../../.hub/config.yaml", base: "", text: "x" }, ctx())).toMatchObject({ status: 400 });
+    expect(git(remote, "branch", "--list", "hub/*")).toBe("");
+  });
+
+  it("merges the edit into a newer main, and says which lines conflict when it cannot", async () => {
+    const { root, host, handler, ctx, read } = hosted();
+    const base = read(SPEC);
+    // Someone else's change merged meanwhile: the context paragraph, far from the criterion.
+    const w = mkdtempSync(join(tmpdir(), "hub-edit-other-"));
+    temp.push(w);
+    git(w, "clone", "-q", git(root, "remote", "get-url", "origin"), ".");
+    execFileSync("sh", ["-c", `printf '%s' "$0" > ${SPEC}`, base.replace("about 20 minutes", "about 25 minutes")], { cwd: w });
+    git(w, "-c", "user.name=o", "-c", "user.email=o@x", "commit", "-qam", "context");
+    git(w, "push", "-q", "origin", "main");
+
+    const r = await handler.handle("POST", "/edit", "olena.k", { slug: "returns-portal", path: "spec.md", base, text: reword(base), wording: true }, ctx());
+    expect(r.status, JSON.stringify(r.body)).toBe(202);
+    await host.idle();
+    git(root, "pull", "-q", "--ff-only", "origin", "main");
+    expect(read(SPEC)).toBe(reword(base).replace("about 20 minutes", "about 25 minutes"));
+
+    // Now the same line, from the old text: it conflicts.
+    const clash = await handler.handle("POST", "/edit", "olena.k", { slug: "returns-portal", path: "spec.md", base, text: base.replace("within 14 days of delivery", "within 14 calendar days of delivery"), wording: true }, ctx());
+    expect(clash).toMatchObject({ status: 409, body: { error: expect.stringMatching(/changed on main since you opened it, in the lines you edited/) } });
+  });
+
+  it("lets the designer reword the flows and confirm their own screens in the same save, so nothing waits on them", async () => {
+    const { host, handler, ctx, read } = hosted();
+    const FLOWS = "docs/features/tasks-issues/ux-flows.md";
+    const base = read(FLOWS);
+    const text = base.replace("Covers AC-01 and AC-04.", "Covers criteria AC-01 and AC-04.");
+    const check = await handler.handle("POST", "/edit-check", "daria.l", { slug: "tasks-issues", path: "ux-flows.md", base, text }, ctx());
+    expect(check.body).toMatchObject({ offered: true, analysis: { findings: [], wordingRequired: false, marks: [{ step: "screens", file: "screens.md", covered: true }] } });
+    const r = await handler.handle("POST", "/edit", "daria.l", { slug: "tasks-issues", path: "ux-flows.md", base, text, wording: true }, ctx());
+    expect(r.status, JSON.stringify(r.body)).toBe(202);
+    await host.idle();
+    const entries = parseSignoffs(read("docs/features/tasks-issues/hub/signoffs.yaml"), "s").value!;
+    expect(entries.at(-1)).toMatchObject({ step: "screens", user: "daria.l", decision: "confirm", file: FLOWS });
+    expect(ctx().state("tasks-issues")!.rechecks.filter((x) => x.step === "screens")).toEqual([]);
+  });
+
+  it("without the word that only the wording changed, the screens wait for their owner's check", async () => {
+    const { host, handler, ctx, read } = hosted();
+    const FLOWS = "docs/features/tasks-issues/ux-flows.md";
+    const base = read(FLOWS);
+    const r = await handler.handle("POST", "/edit", "daria.l", { slug: "tasks-issues", path: "ux-flows.md", base, text: base.replace("error in the form", "an error in the form") }, ctx());
+    expect(r.status, JSON.stringify(r.body)).toBe(202);
+    await host.idle();
+    expect(ctx().state("tasks-issues")!.rechecks.map((x) => x.step)).toContain("screens");
+  });
+});
