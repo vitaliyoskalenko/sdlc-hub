@@ -39,7 +39,8 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
     // A sign-off or return of theirs on its way to main: nothing more waits for them at this gate.
     const mine = f.waitingOn.includes(me.user) && !sentDecision(saves, f.slug, f.current);
     const roleHasIt = f.role !== null && me.roles.includes(f.role);
-    if (mine && f.status === "signoff")
+    // While the result is only in this person's clone, the push comes first: the sign-off is not possible yet.
+    if (mine && f.status === "signoff" && !f.localOnly)
       out.push({ slug: f.slug, step: f.current, kind, tag: "Sign-off", title: `Sign off ${f.current} for ${f.slug}`, text: `${step?.title ?? f.current}: the evidence is there and the gate waits for you.` });
     else if (mine && f.status === "ready")
       out.push({ slug: f.slug, step: f.current, kind, tag: "Your step", title: `${f.current} is ready for you`, text: `${step?.title ?? f.current}. The steps before it are done.` });

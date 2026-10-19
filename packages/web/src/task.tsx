@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, type FeatureDetail, type TestRun } from "./api.ts";
 import { RecheckCard } from "./recheck.tsx";
 import { collectTasks, passWhyOf, ReplyBox, SCREEN, stagePrompt, stepCommand, TASK_LABEL, TaskCheck, waitsOf } from "./feature.tsx";
-import { SignoffBox } from "./saves.tsx";
+import { sentDecision, SignoffBox } from "./saves.tsx";
 import { RunButton } from "./console.tsx";
 import type { Action } from "./home.tsx";
 import { hubCmd, roleOf, STEP } from "./text.ts";
@@ -28,8 +28,10 @@ type Leave = (path: string, params?: Record<string, string | undefined>) => void
 
 /** open: the action still waits for the person; a sheet left open after its step moved on says so. */
 export function TaskPage({ action, close, open = true }: { action: Action; close: () => void; open?: boolean }) {
-  const { me, project, assistant, go, version } = useApp();
+  const { me, project, assistant, go, version, saves } = useApp();
   const [d, setD] = useState<FeatureDetail | null>(null);
+  // The person's own sign-off, return or answer on its way: not done yet, only waiting to merge.
+  const sent = sentDecision(saves, action.slug, action.step);
   const ref = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => ref.current?.focus(), [action]);
   useEffect(() => {
@@ -76,7 +78,12 @@ export function TaskPage({ action, close, open = true }: { action: Action; close
           </div>
           <h1 id="sheet-h">{action.title}</h1>
           <p>{action.text}</p>
-          {!open && (
+          {!open && sent && (
+            <p class="donenote" id="sheet-sent">
+              Your {sent.meta?.["decision"] === "return" ? "return" : sent.meta?.["decision"] === "reply" ? "answer" : "sign-off"} is waiting to merge: it merges by itself when hub-guard passes, and the step moves on then.
+            </p>
+          )}
+          {!open && !sent && (
             <p class="donenote" id="sheet-done">
               {"\u2713"} Done: this no longer waits for you.{f ? ` ${sentence(`${f.slug} is at ${f.current} now${f.waitingOn.length ? `, with ${names(project, f.waitingOn)}` : ""}`)}` : ""}
             </p>

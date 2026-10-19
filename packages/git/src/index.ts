@@ -271,6 +271,11 @@ export function openProject(root: string, opts: OpenOptions = {}): OpenProject {
       if (!dir || git(dir, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim() !== `feat/${slug}`) return false;
       return Number(git(dir, ["rev-list", "--count", "HEAD", "--not", "--remotes"])?.trim() || "0") > 0;
     },
+    teamClonePushed(team, slug) {
+      const dir = cloneDir(team);
+      if (!dir || git(dir, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim() !== `feat/${slug}`) return false;
+      return git(dir, ["rev-parse", "--verify", "-q", `refs/remotes/origin/feat/${slug}`]) !== undefined && Number(git(dir, ["rev-list", "--count", "HEAD", "--not", "--remotes"])?.trim() || "0") === 0;
+    },
     now: opts.now ?? new Date().toISOString(),
   };
   return { root, view, ...(loaded.value ? { project: loaded.value } : {}), issues: loaded.issues };

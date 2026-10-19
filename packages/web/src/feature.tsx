@@ -547,7 +547,7 @@ export function teamFileLinks(project: ReturnType<typeof useApp>["project"], det
   const slug = detail.state.slug;
   if (s.kind !== "engine" || !s.in || s.in === "specs" || ["todo", "ready", "skipped"].includes(st.status)) return [];
   const ids = s.in === "contract" && detail.state.contractTeam ? [detail.state.contractTeam] : detail.state.teams.map((t) => t.id);
-  const folder = file.endsWith("/*") ? file.slice(0, -1) : undefined;
+  const folder = file.endsWith("/*") ? file.slice(0, -1) : file.endsWith("/") ? file : undefined;
   return ids.flatMap((id): [string, string][] => {
     const t = detail.state.teams.find((x) => x.id === id);
     const repo = project.teams.find((x) => x.id === id)?.repo;

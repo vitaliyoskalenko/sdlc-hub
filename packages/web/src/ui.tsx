@@ -185,13 +185,13 @@ export function signersText(project: ProjectInfo, users: string[], by: string | 
 
 /**
  * A file or folder of a repository on the git host, at a branch: the host's own page for it. GitLab and GitHub differ
- * only here. A path ending in "/*" is the folder.
+ * only here. A path ending in "/" or "/*" is the folder.
  */
 export function hostFileUrl(project: ProjectInfo, repo: string, ref: string, path: string): string {
   const host = project.project.host;
   const base = /^https?:\/\//.test(host) ? host.replace(/\/$/, "") : `https://${host}`;
-  const folder = /\/\*$/.test(path);
-  const p = folder ? path.replace(/\/\*$/, "") : path;
+  const folder = /\/\*?$/.test(path);
+  const p = folder ? path.replace(/\/\*?$/, "") : path;
   const kind = folder ? "tree" : "blob";
   return project.project.provider === "github" ? `${base}/${repo}/${kind}/${ref}/${p}` : `${base}/${repo}/-/${kind}/${ref}/${p}`;
 }

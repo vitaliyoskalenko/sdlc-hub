@@ -37,6 +37,8 @@ export interface ProjectView {
    * published. Their site then reads the clone for that team, and says it is only theirs.
    */
   teamCloneAhead?(team: string, slug: string): boolean;
+  /** The person's clone is on feat/<slug> and every commit of it is pushed: what they pushed waits for the pipeline. */
+  teamClonePushed?(team: string, slug: string): boolean;
   /** The current time, ISO 8601. */
   now: string;
 }
@@ -585,7 +587,11 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
         // The stage finished in someone's clone of a team repository, and the team has not published it yet.
         if (!running && last?.event === "finished" && es && es.in !== "specs") {
           state.unpublished = true;
-          state.reason ??= `Finished on ${String(last.at).slice(0, 10)}, not published yet: it shows here once feat/${slug} is pushed and the team's pipeline publishes it`;
+          // On the machine that pushed it, the push is done and only the team's pipeline is left.
+          const pushedHere = sourcesFor(es.in).filter((t) => view.teamClonePushed?.(t.id, slug)).map((t) => t.id);
+          state.reason ??= pushedHere.length
+            ? `Pushed: waiting for the ${pushedHere.join(" and ")} pipeline to publish it, usually a minute or two`
+            : `Finished on ${String(last.at).slice(0, 10)}, not published yet: it shows here once feat/${slug} is pushed and the team's pipeline publishes it`;
         }
       } else {
         state.status = "todo";

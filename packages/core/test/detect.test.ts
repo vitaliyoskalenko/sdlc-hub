@@ -340,6 +340,14 @@ describe("a step of Engineering a lead gave to a developer", () => {
     expect(s.steps.find((x) => x.id === "data-model")).toMatchObject({ status: "running", unpublished: true });
   });
 
+  it("on the machine that pushed it, says only the team's pipeline is left", () => {
+    const fx = before();
+    const events = ['{"step":"data-model","event":"started","role":"dev","assistant":"claude","at":"2026-10-07T10:00:00Z"}', '{"step":"data-model","event":"finished","role":"dev","assistant":"claude","at":"2026-10-07T12:00:00Z"}'].join("\n") + "\n";
+    const view = viewOf({ ...fx, hubState: { ...fx.hubState, [`features/${slug}/events.jsonl`]: events } });
+    const s = detectFeature(loadProject(view.specs).value!, { ...view, teamClonePushed: (id) => id === "backend" }, slug);
+    expect(s.steps.find((x) => x.id === "data-model")).toMatchObject({ status: "running", unpublished: true, reason: "Pushed: waiting for the backend pipeline to publish it, usually a minute or two" });
+  });
+
   it("says a stage that finished in someone's clone is not published yet, instead of running", () => {
     const fx = before();
     const events = ['{"step":"tech-design","event":"started","role":"dev","assistant":"claude","at":"2026-10-07T10:00:00Z"}', '{"step":"tech-design","event":"finished","role":"dev","assistant":"claude","at":"2026-10-07T12:00:00Z"}'].join("\n") + "\n";
