@@ -1,5 +1,5 @@
 // Read-only access to product-specs and the team clones. Every git call is a fixed argument list, never a
-// shell, and none of them changes a repository: ls-files, ls-tree, show, log, blame, rev-parse.
+// shell, and none of them changes a repository: ls-files, ls-tree, show, log, blame, rev-parse, rev-list.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -249,6 +249,11 @@ export function openProject(root: string, opts: OpenOptions = {}): OpenProject {
   const specs = workingTreeSource(root, who);
   const ref = hubStateRef(root);
   const clones = new Map<string, FileSource | null>();
+  const cloneDir = (team: string) => {
+    const repo = loaded.value?.config.teams.find((t) => t.id === team)?.repo;
+    const dir = repo ? join(dirname(resolve(root)), basename(repo)) : undefined;
+    return dir && existsSync(join(dir, ".git")) ? dir : undefined;
+  };
   const view: ProjectView = {
     specs,
     hubState: ref ? refSource(root, ref, who) : null,
@@ -259,6 +264,12 @@ export function openProject(root: string, opts: OpenOptions = {}): OpenProject {
         clones.set(team, dir && existsSync(join(dir, ".git")) ? workingTreeSource(dir, who) : null);
       }
       return clones.get(team) ?? null;
+    },
+    teamCloneAhead(team, slug) {
+      // The clone is on feat/<slug> and has commits of it no remote has.
+      const dir = cloneDir(team);
+      if (!dir || git(dir, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim() !== `feat/${slug}`) return false;
+      return Number(git(dir, ["rev-list", "--count", "HEAD", "--not", "--remotes"])?.trim() || "0") > 0;
     },
     now: opts.now ?? new Date().toISOString(),
   };

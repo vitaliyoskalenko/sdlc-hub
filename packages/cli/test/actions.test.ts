@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -210,6 +210,30 @@ describe("the lead gives a task to a developer from the site", () => {
     expect(await post("taras.m", { step: "implement", owner: "oleh.b" })).toMatchObject({ status: 400, body: { error: "implement is given out task by task, on the Tasks screen" } });
     expect(await post("oleh.b", { step: "data-model", owner: "oleh.b" })).toMatchObject({ status: 403 });
     expect(await post("taras.m", { step: "data-model", owner: null })).toMatchObject({ status: 409 });
+  });
+});
+
+describe("signing a step whose result is only in a clone", () => {
+  it("is refused until the feature's branch is pushed", async () => {
+    const { root, handler } = project();
+    // Taras ran tech-design of order-webhooks in his clone of backend and did not push it.
+    const backend = join(root, "..", "backend");
+    git(join(root, ".."), "init", "-q", "-b", "main", backend);
+    git(backend, "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "--allow-empty", "-m", "seed");
+    git(backend, "checkout", "-q", "-b", "feat/order-webhooks");
+    for (const [p, t] of [["sad.md", "# SAD\n"], ["adr/0001-outbox-for-webhooks.md", "# ADR\n"], ["_sequences-log.md", "x\n"]] as const) {
+      mkdirSync(join(backend, "docs/features/order-webhooks", p, ".."), { recursive: true });
+      writeFileSync(join(backend, "docs/features/order-webhooks", p), t);
+    }
+    git(backend, "add", "-A");
+    git(backend, "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "-m", "design");
+    const opened = openProject(root);
+    const ctx: ActionContext = { project: opened.project!, specs: opened.view.specs, state: (slug) => detectFeature(opened.project!, opened.view, slug), emit: () => undefined };
+    expect(ctx.state("order-webhooks")!.steps.find((s) => s.id === "tech-design")).toMatchObject({ status: "signoff", source: "local-clone" });
+    expect(await handler.handle("POST", "/signoff", "taras.m", { slug: "order-webhooks", step: "tech-design", decision: "pass" }, ctx)).toMatchObject({
+      status: 409,
+      body: { error: "tech-design of order-webhooks is only in a clone of the team's repository: push feat/order-webhooks first, so the others see what you sign off" },
+    });
   });
 });
 

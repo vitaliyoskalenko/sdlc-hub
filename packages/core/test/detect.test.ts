@@ -323,6 +323,23 @@ describe("a step of Engineering a lead gave to a developer", () => {
     expect(answered).toMatchObject({ status: "signoff", waitingOn: ["taras.m"], reason: 'Answered the return ("Add the retry limit"): The limit is in §4.2' });
   });
 
+  it("reads the person's own clone when it has unpushed work on the feature's branch, keeping what the host knows", () => {
+    const view = viewOf(f);
+    const clone = memorySource({ [`docs/features/${slug}/sad.md`]: "# SAD\n", [`docs/features/${slug}/adr/0001-outbox-for-webhooks.md`]: "# ADR\n", [`docs/features/${slug}/_sequences-log.md`]: "x\n", [`docs/features/${slug}/data-model.md`]: "# Data model\n" });
+    const own = detectFeature(loadProject(view.specs).value!, { ...view, teamClone: (id) => (id === "backend" ? clone : null), teamCloneAhead: (id) => id === "backend" }, slug);
+    expect(own.teams.find((t) => t.id === "backend")).toMatchObject({ source: "local-clone", snapshot: { files: expect.arrayContaining(["data-model.md"]) } });
+    // Without unpushed work, the published snapshot counts, as before.
+    const published = detectFeature(loadProject(view.specs).value!, { ...view, teamClone: (id) => (id === "backend" ? clone : null), teamCloneAhead: () => false }, slug);
+    expect(published.teams.find((t) => t.id === "backend")!.source).toBe("hub-state");
+  });
+
+  it("shows a stage that finished with nothing published at all as not published, not as ready", () => {
+    const fx = before();
+    const events = ['{"step":"data-model","event":"started","role":"dev","assistant":"claude","at":"2026-10-07T10:00:00Z"}', '{"step":"data-model","event":"finished","role":"dev","assistant":"claude","at":"2026-10-07T12:00:00Z"}'].join("\n") + "\n";
+    const s = step({ ...fx, hubState: { ...fx.hubState, [`features/${slug}/events.jsonl`]: events } });
+    expect(s.steps.find((x) => x.id === "data-model")).toMatchObject({ status: "running", unpublished: true });
+  });
+
   it("says a stage that finished in someone's clone is not published yet, instead of running", () => {
     const fx = before();
     const events = ['{"step":"tech-design","event":"started","role":"dev","assistant":"claude","at":"2026-10-07T10:00:00Z"}', '{"step":"tech-design","event":"finished","role":"dev","assistant":"claude","at":"2026-10-07T12:00:00Z"}'].join("\n") + "\n";

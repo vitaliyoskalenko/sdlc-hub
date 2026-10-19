@@ -51,6 +51,9 @@ export async function saveSignoff(i: SignoffInput): Promise<SaveOutcome> {
   const state = i.state(slug);
   if (!state) return { ok: false, code: "no-feature", error: `There is no feature ${slug}` };
   if (!awaitsSignoff(i.project, state, step)) return { ok: false, code: "not-waiting", error: `${step} of ${slug} does not wait for a sign-off now` };
+  // A sign-off approves what everyone can read: not a result that is only in someone's clone of a team repository.
+  if (action.decision === "pass" && state.steps.find((s) => s.id === step)?.source === "local-clone")
+    return { ok: false, code: "not-waiting", error: `${step} of ${slug} is only in a clone of the team's repository: push feat/${slug} first, so the others see what you sign off` };
   // The verify gate: every criterion passes or does not apply on every platform.
   if (step === "verify" && action.decision === "pass" && i.local) {
     const m = verificationMatrix(i.local, slug, platformsOf(i.project.config, state));

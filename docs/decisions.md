@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-19: Revision 88, your unpushed work shows to you, and nobody signs it before the push
+
+### The clone wins over the published snapshot while it is ahead; a local-only result cannot be signed
+- **Decision:** When the person's clone of a team repository is on `feat/<slug>` with commits no remote has, their site builds that team's state from the clone, keeping the merge request, the pipeline and the waits from the published snapshot. A finished stage with no published evidence at all shows as not published. Signing off a step whose evidence is only in a clone is refused with the reason, on the site (Sign off disabled) and in the save.
+- **Why:** Taras ran data-model in his clone; the earlier published snapshot won, so even his own site said "Ready to start", with no Push action, and the others saw "Ready". The gate is his own (contract lead), and the site would have let him sign before pushing, approving what nobody else could read.
+- **By:** Proposed (from the owner's report).
+
 ## 2026-10-19: Revision 87, a review dialog before a sign-off
 
 ### Sign off shows what it approves before it saves

@@ -560,6 +560,7 @@ export function teamFileLinks(project: ReturnType<typeof useApp>["project"], det
 
 /** Why Sign off waits, as the server would refuse it: epic approves the teams and their leads, so they come first. */
 export function passWhyOf(step: string, detail: FeatureDetail): string | undefined {
+  if (detail.state.steps.find((s) => s.id === step)?.source === "local-clone") return `Push feat/${detail.state.slug} first: what you sign off is only in your clone, and the others must see it.`;
   return step === "epic" && !Object.keys(detail.feature?.teams ?? {}).length ? "Name the teams and their leads first, with Edit details: the sign-off approves them." : undefined;
 }
 

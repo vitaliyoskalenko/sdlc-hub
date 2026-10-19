@@ -32,6 +32,11 @@ export interface ProjectView {
   hubState: FileSource | null;
   /** The local clone of a team repository, if the person has it. */
   teamClone(team: string): FileSource | null;
+  /**
+   * The person's clone has commits of feat/<slug> that no remote has: their own work, newer than what the team
+   * published. Their site then reads the clone for that team, and says it is only theirs.
+   */
+  teamCloneAhead?(team: string, slug: string): boolean;
   /** The current time, ISO 8601. */
   now: string;
 }
@@ -239,8 +244,13 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
   function loadTeam(id: string): TeamState {
     const path = `features/${slug}/teams/${id}.json`;
     const text = view.hubState?.read(path);
+    // This person's own work on the feature's branch, not pushed yet, is newer than the published snapshot: read it,
+    // keeping what only the host knows (the merge request, the pipeline).
+    const own = view.teamCloneAhead?.(id, slug) ? view.teamClone(id) : null;
+    const local = own ? buildTeamSnapshot({ team: id, slug, source: own, commit: null, now: view.now }).value : undefined;
     if (text !== undefined) {
       const r = parseTeamSnapshot(text, path);
+      if (r.value && local) return { id, source: "local-clone", snapshot: { ...local, mr: r.value.mr, pipeline: r.value.pipeline, waits: r.value.waits ?? [], waited: r.value.waited ?? [] } };
       if (r.value) return { id, source: "hub-state", snapshot: r.value };
       issues.push(...r.issues.map((i) => ({ ...i, level: "warning" as const })));
       warnings.push(`The hub-state snapshot of ${id} is malformed and was ignored`);
@@ -567,7 +577,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
         const missing = evals.filter((e) => e.level !== "full");
         const stale = missing.some((e) => e.stale);
         Object.assign(state, { status: "signoff", waitingOn: [...new Set(missing.flatMap((e) => e.missingSigners ?? e.humanMissing!.flatMap(peopleWithRole)))], ...(stale ? { stale: true, reason: "Changed since sign-off" } : {}) });
-      } else if (running || level === "partial") {
+      } else if (running || level === "partial" || (lastEvent(step.id)?.event === "finished" && !!es && es.in !== "specs")) {
         state.status = "running";
         const last = lastEvent(step.id);
         const by = running ? view.hubState?.author?.(`${eventsPath}#L${running.line}`) : last?.event === "finished" ? view.hubState?.author?.(`${eventsPath}#L${last.line}`) : evals.find((e) => e.by)?.by;
