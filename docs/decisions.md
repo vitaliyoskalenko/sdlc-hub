@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-19: Revision 87, a review dialog before a sign-off
+
+### Sign off shows what it approves before it saves
+- **Decision:** On the site, Sign off opens a review dialog: the gate's rule, who did the step and when, the note of a rework or an answer to a return, the step's documents with links (Documents tab for product-specs, the git host for a team repository, with a compare of `feat/<slug>` against `main`), and what happens next. Its own Sign off saves; Cancel and Escape do not. Return keeps its form with the reason.
+- **Why:** The owner found it unclear, from the context around the button, what a sign-off approves and which documents and changes to read first.
+- **By:** Owner; proposed (the contents of the dialog).
+
 ## 2026-10-19: Revision 86, the reworker answers a return when nothing had to change
 
 ### decision: reply in signoffs.yaml, from the site or hub_reply

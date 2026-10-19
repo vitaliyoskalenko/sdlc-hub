@@ -1,0 +1,138 @@
+// What a sign-off approves, shown before it is saved: the gate's rule, who did the step and when, how a return was
+// answered, each document of the step with a way to read it, and what happens next. Sign off here saves it.
+
+import { useEffect, useRef } from "preact/hooks";
+import type { FeatureDetail } from "./api.ts";
+import { teamFileLinks } from "./feature.tsx";
+import { STEP } from "./text.ts";
+import { hostCompareUrl, personName, Pill, useApp } from "./ui.tsx";
+
+const SIGNED: Record<string, [string, string]> = { current: ["ok", "signed as it is"], stale: ["warn", "changed since its last sign-off"], none: ["mute", "not signed yet"] };
+
+export function SignoffReview({ detail, step, busy, onConfirm, onClose }: { detail: FeatureDetail; step: string; busy: boolean; onConfirm: () => void; onClose: () => void }) {
+  const { project, go } = useApp();
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, []);
+  const slug = detail.state.slug;
+  const steps = project.flow.steps;
+  const i = steps.findIndex((x) => x.id === step);
+  const s = steps[i]!;
+  const st = detail.state.steps.find((x) => x.id === step) ?? { id: step, role: s.role, status: "todo" as const };
+  const next = steps.slice(i + 1).find((x, k) => detail.state.steps[i + 1 + k]?.status !== "skipped");
+  const time = detail.state.times.find((t) => t.step === step);
+  const text = STEP[step];
+  const docs = new Map(detail.documents.map((d) => [d.path, d]));
+  // Every change of the feature's branch in each team repository that ran the step, while it is not merged.
+  const compares = s.in && s.in !== "specs"
+    ? (s.in === "contract" && detail.state.contractTeam ? [detail.state.contractTeam] : detail.state.teams.map((t) => t.id)).flatMap((id) => {
+        const t = detail.state.teams.find((x) => x.id === id);
+        const repo = project.teams.find((x) => x.id === id)?.repo;
+        return t?.source === "hub-state" && repo && t.snapshot?.mr?.state !== "merged" ? [[id, hostCompareUrl(project, repo, "main", `feat/${slug}`)] as const] : [];
+      })
+    : [];
+  const open = (doc: string) => {
+    onClose();
+    go(`/features/${slug}/documents`, { doc });
+  };
+  return (
+    <div id="dlg" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="review-h" id="signoff-review" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}>
+        <div class="sheet-top">
+          <span class="k">Review before you sign off</span>
+          <button type="button" class="btn sm" onClick={onClose}>
+            Close ✕
+          </button>
+        </div>
+        <div class="fhead">
+          <h2 class="dlg-h" id="review-h">
+            Sign off {step} of {detail.summary.title}
+          </h2>
+          {s.gate && (
+            <p>
+              <b>You approve:</b> {s.gate.text}.
+            </p>
+          )}
+        </div>
+        <div class="kv">
+          {text && (
+            <>
+              <span class="k">Step</span>
+              <span>{text.title}</span>
+            </>
+          )}
+          {st.by && (
+            <>
+              <span class="k">Done by</span>
+              <span>
+                {personName(project, st.by)}
+                {time?.finished ? `, ${time.finished.slice(0, 10)}` : ""}
+              </span>
+            </>
+          )}
+          {st.reason && (
+            <>
+              <span class="k">Note</span>
+              <span id="review-note">{st.reason}</span>
+            </>
+          )}
+        </div>
+        {text && text.files.length > 0 && (
+          <div>
+            <span class="k">What to read</span>
+            <ul class="reviewdocs" id="review-docs">
+              {text.files.map((f) => {
+                const d = docs.get(f);
+                const links = teamFileLinks(project, detail, s, st, f);
+                return (
+                  <li key={f} data-review-doc={f}>
+                    <code>{f}</code>
+                    {d ? (
+                      <>
+                        <Pill kind={SIGNED[d.signoff]![0]}>{SIGNED[d.signoff]![1]}</Pill>
+                        <button type="button" class="linkbtn" onClick={() => open(f)}>
+                          Read it
+                        </button>
+                      </>
+                    ) : links.length ? (
+                      links.map(([team, url]) => (
+                        <a key={team} href={url} target="_blank" rel="noopener noreferrer">
+                          {links.length > 1 ? `${team} ` : ""}on the host ↗
+                        </a>
+                      ))
+                    ) : (
+                      <span class="muted">not published yet</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {compares.map(([team, url]) => (
+              <p key={team}>
+                <a href={url} target="_blank" rel="noopener noreferrer" data-review-compare={team}>
+                  Every change on feat/{slug} in {project.teams.find((t) => t.id === team)?.name ?? team} ↗
+                </a>
+              </p>
+            ))}
+          </div>
+        )}
+        <p class="muted">
+          Your sign-off is saved in signoffs.yaml through a merge request in your name, and merges by itself when hub-guard passes.
+          {next ? ` Then ${next.id} can start.` : ""} If something has to change, close this and use Return instead.
+        </p>
+        <div class="row">
+          <button type="button" class="btn pri" id="signoff-confirm" ref={ref} disabled={busy} onClick={onConfirm}>
+            {busy ? "Saving…" : "Sign off"}
+          </button>
+          <button type="button" class="btn" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

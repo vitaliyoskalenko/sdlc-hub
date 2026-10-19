@@ -625,3 +625,15 @@ test("a step's files in a team repository link to the host, on the feature's bra
   await expect(page.locator('[data-team-file="backend:sad.md"]')).toHaveAttribute("href", "https://gitlab.example.com/shop/backend/-/blob/feat/order-webhooks/docs/features/order-webhooks/sad.md");
   await expect(page.locator('[data-team-file="backend:adr/*"]')).toHaveAttribute("href", "https://gitlab.example.com/shop/backend/-/tree/feat/order-webhooks/docs/features/order-webhooks/adr");
 });
+
+test("the review before a sign-off links a team step's files and every change of the feature's branch", async ({ page }) => {
+  await page.goto("/features/order-webhooks?as=taras.m&step=tech-design");
+  await ready(page);
+  await page.click("#signoff");
+  const review = page.locator("#signoff-review");
+  await expect(review).toContainText("You approve: Architecture review by the other teams' leads.");
+  await expect(review.locator('[data-review-doc="sad.md"] a')).toHaveAttribute("href", "https://gitlab.example.com/shop/backend/-/blob/feat/order-webhooks/docs/features/order-webhooks/sad.md");
+  await expect(review.locator('[data-review-compare="backend"]')).toHaveAttribute("href", "https://gitlab.example.com/shop/backend/-/compare/main...feat/order-webhooks");
+  await review.locator("button", { hasText: "Cancel" }).click();
+  await expect(review).toHaveCount(0);
+});

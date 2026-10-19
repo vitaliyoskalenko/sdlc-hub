@@ -426,7 +426,7 @@ function WhatToDo({ detail, id, leave }: { detail: FeatureDetail; id: string; le
         {signs && (
           <li id="todo-sign">
             <b>{runs || names_ ? "Then approve the result, or send it back" : "Approve the result, or send it back"}</b>
-            <SignoffBox slug={slug} step={id} passWhy={passWhyOf(id, detail)} />
+            <SignoffBox slug={slug} step={id} passWhy={passWhyOf(id, detail)} detail={detail} />
           </li>
         )}
         {!runs && !signs && (givenAway ? (

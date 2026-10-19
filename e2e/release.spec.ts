@@ -40,6 +40,7 @@ test("a feature goes from staging to released on the site", async ({ page }) => 
   await merged(page);
   await expect(page.locator('[data-cell="AC-01|web"]')).toContainText("pass");
   await page.click("#signoff");
+  await page.click("#signoff-confirm");
   await merged(page);
 
   // QA: autotests are green in CI, so the final check is QA's: pass to release.
@@ -51,6 +52,7 @@ test("a feature goes from staging to released on the site", async ({ page }) => 
   // PO accepts, then the PM gives the go.
   await open(page, "olena.k", "release");
   await page.click("#signoff");
+  await page.click("#signoff-confirm");
   await merged(page);
   await open(page, "maksym.d", "release");
   await page.click('[data-go="go"]');

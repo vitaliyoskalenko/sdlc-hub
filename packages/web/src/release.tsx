@@ -69,7 +69,7 @@ export function Release({ detail }: { detail: FeatureDetail }) {
           <p>
             PO acceptance: {st("accept") && (st("accept")!.status === "done" || r.go) ? <Pill kind="ok">recorded</Pill> : <Pill kind="mute">not yet</Pill>}
           </p>
-          {owner("accept") && <SignoffBox slug={slug} step="accept" />}
+          {owner("accept") && <SignoffBox slug={slug} step="accept" detail={detail} />}
           <p>
             Go or no-go:{" "}
             {r.go ? (

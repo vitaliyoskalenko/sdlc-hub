@@ -196,6 +196,13 @@ export function hostFileUrl(project: ProjectInfo, repo: string, ref: string, pat
   return project.project.provider === "github" ? `${base}/${repo}/${kind}/${ref}/${p}` : `${base}/${repo}/-/${kind}/${ref}/${p}`;
 }
 
+/** Every change of a branch against another, on the git host: what a reviewer reads before signing a step. */
+export function hostCompareUrl(project: ProjectInfo, repo: string, base: string, head: string): string {
+  const host = project.project.host;
+  const root = /^https?:\/\//.test(host) ? host.replace(/\/$/, "") : `https://${host}`;
+  return project.project.provider === "github" ? `${root}/${repo}/compare/${base}...${head}` : `${root}/${repo}/-/compare/${base}...${head}`;
+}
+
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 /** A short message at the bottom of the screen, read out by screen readers. */
 export function showToast(text: string) {

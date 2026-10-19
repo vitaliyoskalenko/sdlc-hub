@@ -618,3 +618,5 @@ svg.look-status .node.recheck rect.b{fill:color-mix(in srgb,var(--warn) 12%,var(
 .runners{display:flex;flex-direction:column;gap:6px;min-width:0}
 .ownerpick{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%}
 .ownerpick select{max-width:100%}
+.reviewdocs{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.reviewdocs li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}

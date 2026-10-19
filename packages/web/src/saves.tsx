@@ -4,7 +4,8 @@
 import { Fragment } from "preact";
 import { useState } from "preact/hooks";
 import type { ActionResult } from "./api.ts";
-import { api, type Finding, type Save } from "./api.ts";
+import { api, type FeatureDetail, type Finding, type Save } from "./api.ts";
+import { SignoffReview } from "./review.tsx";
 import { roleOf } from "./text.ts";
 import { Pill, useApp } from "./ui.tsx";
 
@@ -97,7 +98,8 @@ function Findings({ findings }: { findings: Finding[] }) {
 
 /** Sign off or return a gate that waits for me; then its save until it merges. */
 /** passWhy: why Sign off is not possible yet; Return stays open. */
-export function SignoffBox({ slug, step, passWhy }: { slug: string; step: string; passWhy?: string | undefined }) {
+/** detail: the feature, to review what the sign-off approves in a dialog before it is saved. */
+export function SignoffBox({ slug, step, passWhy, detail }: { slug: string; step: string; passWhy?: string | undefined; detail?: FeatureDetail }) {
   const { me, session, saves, savesEnabled, savesWhy, addSave, project } = useApp();
   // What each answer does, in the flow's own words: what a sign-off approves, what starts next, where a return goes.
   const steps = project.flow.steps;
@@ -110,6 +112,7 @@ export function SignoffBox({ slug, step, passWhy }: { slug: string; step: string
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ error: string; findings?: Finding[] } | null>(null);
+  const [reviewing, setReviewing] = useState(false);
   const mine = saves.filter((x) => x.meta?.["slug"] === slug && x.meta?.["step"] === step);
   const pending = mine.find((x) => x.state === "pending");
   const refused = mine[0]?.state === "refused" ? mine[0] : undefined;
@@ -131,12 +134,14 @@ export function SignoffBox({ slug, step, passWhy }: { slug: string; step: string
     if (r.ok) {
       addSave(r.save);
       setReturning(false);
+      setReviewing(false);
       setReason("");
     } else setProblem({ error: r.error, ...(r.findings ? { findings: r.findings } : {}) });
   };
 
   return (
     <div class="card savebox">
+      {reviewing && detail && <SignoffReview detail={detail} step={step} busy={busy} onConfirm={() => void send("pass")} onClose={() => setReviewing(false)} />}
       {refused && (
         <div data-save="refused">
           <span class="row">
@@ -147,7 +152,7 @@ export function SignoffBox({ slug, step, passWhy }: { slug: string; step: string
         </div>
       )}
       <div class="row">
-        <button type="button" class="btn pri" id="signoff" disabled={!savesEnabled || busy || !!passWhy} onClick={() => void send("pass")}>
+        <button type="button" class="btn pri" id="signoff" disabled={!savesEnabled || busy || !!passWhy} onClick={() => (detail ? setReviewing(true) : void send("pass"))}>
           Sign off
         </button>
         <button type="button" class="btn" id="return" disabled={!savesEnabled || busy} aria-expanded={returning} onClick={() => setReturning(!returning)}>
