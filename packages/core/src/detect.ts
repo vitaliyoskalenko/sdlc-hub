@@ -56,6 +56,11 @@ export interface StepState {
   recheck?: boolean;
   /** The stage finished in someone's clone of a team repository; the team's snapshot does not have it yet. */
   unpublished?: boolean;
+  /**
+   * Who signs the step's gate when it is next asked for. waitingOn is who the step waits on now, which after a return
+   * is whoever reworks it, not the signers.
+   */
+  signers?: string[];
 }
 
 export interface TeamState {
@@ -528,7 +533,12 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     const needsSignoff = !!step.gate && step.gate.role !== "auto" && step.kind === "engine" && !reqs.some((r) => r.anyOf.some((a) => a.kind === "signoff" && a.step === step.id));
     const gateEval = step.gate && step.gate.role !== "auto" ? signoffEval(step.id) : undefined;
 
-    if (ret && gateEval?.level !== "full") {
+    // Reworked: the stage finished again after the return, and its result is published (a team's snapshot newer than
+    // that finish). The gate then waits for its signers again.
+    const lastRun = lastEvent(step.id);
+    const reworked =
+      !!ret && lastRun?.event === "finished" && lastRun.at > ret.at && level === "full" && (!es || es.in === "specs" || sourcesFor(es.in).every((t) => t.source !== "hub-state" || (t.snapshot?.generated_at ?? "") >= lastRun.at));
+    if (ret && gateEval?.level !== "full" && !reworked) {
       Object.assign(state, { status: "returned", by: ret.user, reason: ret.reason, waitingOn: stepPeople(step) });
     } else if (feature?.ui === false && (step.id === "ux-flows" || step.id === "screens")) {
       Object.assign(state, { status: "skipped", reason: "No user interface: ui: false in feature.yaml" });
@@ -536,7 +546,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
       Object.assign(state, { status: "skipped", reason: "No team of this feature publishes a contract" });
     } else if (level === "full") {
       if (needsSignoff && gateEval!.level !== "full") {
-        Object.assign(state, { status: "signoff", waitingOn: gateEval!.missingSigners ?? [], ...(gateEval!.stale ? { stale: true, reason: "Changed since sign-off" } : {}) });
+        Object.assign(state, { status: "signoff", waitingOn: gateEval!.missingSigners ?? [], ...(gateEval!.stale ? { stale: true, reason: "Changed since sign-off" } : {}), ...(reworked ? { reason: `Reworked after the return: ${ret!.reason}` } : {}) });
         const by = evals.find((e) => e.by)?.by;
         if (by) state.by = by;
       } else {
@@ -636,6 +646,17 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     if (who.size) s.waitingOn = [...who];
     const awaiting = delegated.filter((d) => d.check === "awaits");
     if (awaiting.length && !s.reason) s.reason = `Waiting for the lead's check: ${awaiting.map((d) => `${d.team} ${d.task}`).join(", ")}`;
+  });
+
+  // Who signs each gate that is still open: those it waits on at a sign-off, else everyone the gate needs.
+  flow.steps.forEach((step, i) => {
+    const s = states[i]!;
+    if (!step.gate || step.gate.role === "auto" || ["done", "skipped"].includes(s.status)) return;
+    if (s.status === "signoff") s.signers = s.waitingOn ?? [];
+    else {
+      const r = requiredSigners(step);
+      s.signers = r.anyOf ?? r.allOf ?? [];
+    }
   });
 
   const active = ["running", "signoff", "returned", "blocked", "missed"];

@@ -24,7 +24,7 @@ export function Release({ detail }: { detail: FeatureDetail }) {
   const [want, setWant] = useState<Record<string, boolean>>({});
   useEffect(() => setWant((w) => Object.fromEntries(Object.entries(w).filter(([k, v]) => r.checklist.find((c) => c.item === k)?.done !== v))), [r.checklist.map((c) => `${c.item}:${c.done}`).join("|")]);
   const st = (id: string) => detail.state.steps.find((s) => s.id === id);
-  const owner = (id: string) => detail.awaiting.includes(id) && (st(id)?.waitingOn ?? []).includes(me.user);
+  const owner = (id: string) => detail.awaiting.includes(id) && (st(id)?.signers ?? st(id)?.waitingOn ?? []).includes(me.user);
   const edit = (e: object) => void run("release", { slug, edit: e });
   const left = r.watchEnds ? Math.ceil((Date.parse(r.watchEnds) - Date.parse(r.now)) / 86_400_000) : null;
   // One change to release.yaml at a time: a second one would conflict with the first until it merges.

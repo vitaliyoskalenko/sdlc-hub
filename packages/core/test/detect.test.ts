@@ -299,6 +299,21 @@ describe("a step of Engineering a lead gave to a developer", () => {
     expect(back.stepOwners).toEqual([]);
   });
 
+  it("after a return, waits on whoever reworks it while the gate's signers stay apart; the rework, once published, asks for the sign-off again", () => {
+    const fx = before({ [`docs/features/${slug}/hub/assignments.yaml`]: "- { team: backend, step: tech-design, owner: oleh.b, user: taras.m, at: 2026-10-07T09:00:00Z }\n" });
+    const ret = { ...fx.main, [`docs/features/${slug}/hub/signoffs.yaml`]: `${fx.main[`docs/features/${slug}/hub/signoffs.yaml`] ?? ""}- step: tech-design\n  user: taras.m\n  at: 2026-10-07T13:00:00Z\n  decision: return\n  reason: "AC-03 needs a time limit"\n  cycle: 1\n` };
+    const snap = f.hubState![`features/${slug}/teams/backend.json`]!;
+    const events = (at: string) => ['{"step":"tech-design","event":"started","role":"dev","assistant":"claude","at":"2026-10-07T10:00:00Z"}', `{"step":"tech-design","event":"finished","role":"dev","assistant":"claude","at":"${at}"}`].join("\n") + "\n";
+    const at = (finished: string, generated: string) =>
+      step({ ...fx, main: ret, hubState: { ...fx.hubState, [`features/${slug}/teams/backend.json`]: snap.replace(/"generated_at":\s*"[^"]+"/, `"generated_at":"${generated}"`), [`features/${slug}/events.jsonl`]: events(finished) } }).steps.find((x) => x.id === "tech-design")!;
+    // Returned: Oleh reworks it; the gate is still Taras's (the only team's lead).
+    expect(at("2026-10-07T12:00:00Z", "2026-10-07T12:30:00Z")).toMatchObject({ status: "returned", waitingOn: ["oleh.b"], signers: ["taras.m"] });
+    // Finished again after the return, but not published yet: still returned.
+    expect(at("2026-10-07T15:00:00Z", "2026-10-07T12:30:00Z").status).toBe("returned");
+    // Published: the gate waits again.
+    expect(at("2026-10-07T15:00:00Z", "2026-10-07T15:30:00Z")).toMatchObject({ status: "signoff", waitingOn: ["taras.m"], reason: "Reworked after the return: AC-03 needs a time limit" });
+  });
+
   it("says a stage that finished in someone's clone is not published yet, instead of running", () => {
     const fx = before();
     const events = ['{"step":"tech-design","event":"started","role":"dev","assistant":"claude","at":"2026-10-07T10:00:00Z"}', '{"step":"tech-design","event":"finished","role":"dev","assistant":"claude","at":"2026-10-07T12:00:00Z"}'].join("\n") + "\n";

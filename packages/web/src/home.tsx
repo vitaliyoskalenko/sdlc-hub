@@ -44,7 +44,7 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
     else if (mine && f.status === "ready")
       out.push({ slug: f.slug, step: f.current, kind, tag: "Your step", title: `${f.current} is ready for you`, text: `${step?.title ?? f.current}. The steps before it are done.` });
     else if (mine && f.status === "returned")
-      out.push({ slug: f.slug, step: f.current, kind, tag: "Returned", bad: true, title: `${f.current} came back to you`, text: f.reason ?? "The gate owner sent the step back." });
+      out.push({ slug: f.slug, step: f.current, kind, tag: "Returned", bad: true, title: `${f.current} came back to you`, text: `${f.by ? `${personName(project, f.by)} sent it back: ` : ""}${f.reason ?? "see the step"}. Rework it; once the result is published, the gate waits for the sign-off again.` });
     else if (roleHasIt && (f.status === "blocked" || f.status === "missed"))
       out.push({ slug: f.slug, step: f.current, kind, tag: f.status === "blocked" ? "Blocked" : "Missed", bad: true, title: `${f.current} is ${f.status} in ${f.slug}`, text: f.reason ?? "" });
     // A step the lead gave to another developer of the team is theirs, not the lead's move.

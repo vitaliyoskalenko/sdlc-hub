@@ -347,7 +347,7 @@ function WhatToDo({ detail, id, leave }: { detail: FeatureDetail; id: string; le
   const slug = detail.state.slug;
   const text = STEP[id];
   const docs = new Set(detail.documents.map((x) => x.path));
-  const signs = detail.awaiting.includes(id) && !!s.gate && s.gate.role !== "auto" && (st.waitingOn ?? []).includes(me.user);
+  const signs = detail.awaiting.includes(id) && !!s.gate && s.gate.role !== "auto" && (st.signers ?? st.waitingOn ?? []).includes(me.user);
   const { engine, prompt } = stagePrompt(project, assistant, s, detail);
   const cmd = stepCommand(assistant, s, st, detail.state.current, slug);
   // A stage to run comes first, unless its result is already there and only the sign-off waits. A step whose command

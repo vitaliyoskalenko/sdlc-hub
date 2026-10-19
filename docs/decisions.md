@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-19: Revision 85, after a return the signers stay the signers, and a published rework asks again
+
+### Each open gate knows its signers; a rework published after the return reopens the sign-off
+- **Decision:** The state of every open gated step carries its signers, apart from whom it waits on. Sign off and Return show to the signers only. A returned step goes back to waiting for the sign-off once its stage finished again after the return and the result is published; until then it stays returned, waiting on whoever reworks it.
+- **Why:** Petro returned tech-design; Oleh, who reworks it, was offered Sign off and Return, because after a return the hub lists the reworker as whom the step waits on and the site read that as the signers. And nothing told Petro when the rework was ready: the step stayed returned until a new sign-off.
+- **By:** Proposed (from the owner's report).
+
 ## 2026-10-18: Revision 84, a step's files in a team repository link to the host
 
 ### The reviewer reads sad.md and adr/ on GitLab or GitHub from the step's panel

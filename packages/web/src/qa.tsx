@@ -32,7 +32,7 @@ export function QA({ detail }: { detail: FeatureDetail }) {
   const qa = me.roles.includes("qa");
   const { matrix, decisions } = detail.qa;
   const steps = ["verify", "autotests", "qa-final"].map((id) => ({ id, st: stepOf(detail, id) }));
-  const owner = (id: string) => detail.awaiting.includes(id) && (stepOf(detail, id)?.waitingOn ?? []).includes(me.user);
+  const owner = (id: string) => detail.awaiting.includes(id) && (stepOf(detail, id)?.signers ?? stepOf(detail, id)?.waitingOn ?? []).includes(me.user);
   const latestCi = detail.state.teams.map((t) => ({ team: t.id, run: [...detail.state.testRuns].filter((r) => r.team === t.id && r.source === "ci").sort((a, b) => (a.at < b.at ? -1 : 1)).at(-1) }));
 
   // The newest run of each team and source shows; the earlier ones fold away.

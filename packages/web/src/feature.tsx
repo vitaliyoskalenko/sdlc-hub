@@ -564,11 +564,11 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
   const docPaths = new Set(detail.documents.map((x) => x.path));
   const cmd = stepCommand(assistant, s, st, detail.state.current, slug);
   const { engine, prompt } = stagePrompt(project, assistant, s, detail);
-  const gateOwner = s.gate && s.gate.role !== "auto" && (st.waitingOn ?? []).includes(me.user);
+  const gateOwner = s.gate && s.gate.role !== "auto" && (st.signers ?? st.waitingOn ?? []).includes(me.user);
   const signs = detail.awaiting.includes(id) && !!gateOwner;
   // A step the lead gave to another developer of the team: theirs to run, not the lead's.
   const givenTo = detail.state.stepOwners.find((o) => o.step === id && o.team === me.team)?.owner;
-  const gaveAway = givenTo && givenTo !== me.user && !gateOwner && st.status !== "done" ? givenTo : undefined;
+  const gaveAway = givenTo && givenTo !== me.user && !(signs || (st.status === "signoff" && gateOwner)) && st.status !== "done" ? givenTo : undefined;
   // The assistant's command is the sign-off itself (epic, accept): it is a second way to the same thing.
   const sameAsSignoff = signs && cmd === hubCmd(assistant, "signoff", `${id} ${slug}`);
   // What the epic sign-off approves: the teams and their leads in feature.yaml.

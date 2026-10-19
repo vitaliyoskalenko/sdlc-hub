@@ -175,6 +175,8 @@ export interface StepState {
   recheck?: boolean;
   /** Finished in someone's clone of a team repository, not published by the team's pipeline yet. */
   unpublished?: boolean;
+  /** Who signs the step's gate: after a return, waitingOn is whoever reworks it, not the signers. */
+  signers?: string[];
 }
 
 /** A story or criterion before and after a change of the spec; one side is absent when it was added or removed. */
