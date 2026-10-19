@@ -334,7 +334,7 @@ export function demoFixture(): Fixture {
         "Staff see the return in the admin within a minute.",
         "The refund is issued when the warehouse confirms the items.",
       ],
-      ["[ ] Who pays for return shipping when the reason is a change of mind?", "[ ] Do marketplace sellers handle their own returns?"],
+      ["[ ] Who pays for return shipping when the reason is a change of mind? — owner: olena.k (PO), due: before sdd:design", "[ ] Do marketplace sellers handle their own returns? — owner: olena.k (PO), due: before release"],
     );
     Object.assign(main, prefixed(slug, { "spec.md": s, ".size": "L\n", ".route": "full\n", "hub/feature.yaml": "title: Returns portal for customers\nowner: olena.k\nlinks:\n  jira: https://jira.example.com/browse/SHOP-440\nestimate:\n  days: 30\n" }));
     owners(slug, main, authors);

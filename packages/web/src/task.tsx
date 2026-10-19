@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, type FeatureDetail, type TestRun } from "./api.ts";
 import { RecheckCard } from "./recheck.tsx";
+import { QuestionsCard } from "./questions.tsx";
 import { collectTasks, passWhyOf, ReplyBox, SCREEN, stagePrompt, stepCommand, TASK_LABEL, TaskCheck, waitsOf } from "./feature.tsx";
 import { sentDecision, SignoffBox } from "./saves.tsx";
 import { RunButton } from "./console.tsx";
@@ -21,6 +22,7 @@ const SITE_HINT: Record<Action["kind"], string> = {
   recheck: "What changed is on the step's panel on the Flow screen, with No change needed.",
   tasks: "Your tasks, their owners and the lead's checks are on the feature's Tasks screen.",
   push: "The step's panel on the Flow screen says where its result comes from.",
+  questions: "Every open question of the feature is at the top of its page.",
   check: "Every task, its owner and its check are on the feature's Tasks screen.",
 };
 
@@ -48,7 +50,7 @@ export function TaskPage({ action, close, open = true }: { action: Action; close
   const step = steps.find((s) => s.id === action.step);
   const state = d?.state.steps.find((s) => s.id === action.step);
   // A recheck's card carries its own command.
-  const cmd = !d || !step || !state || action.kind === "recheck" || action.kind === "check" || action.kind === "push" ? null : action.kind === "waits" || action.kind === "tasks" ? (me.roles.includes("pm") ? hubCmd(assistant, "status", action.slug) : hubCmd(assistant, "next", action.slug)) : stepCommand(assistant, step, state, d.state.current, action.slug);
+  const cmd = !d || !step || !state || action.kind === "recheck" || action.kind === "check" || action.kind === "push" || action.kind === "questions" ? null : action.kind === "waits" || action.kind === "tasks" ? (me.roles.includes("pm") ? hubCmd(assistant, "status", action.slug) : hubCmd(assistant, "next", action.slug)) : stepCommand(assistant, step, state, d.state.current, action.slug);
   const target =
     action.kind === "waits" || action.kind === "tasks" || action.kind === "check"
       ? { path: `/features/${action.slug}/tasks`, label: "Open tasks", params: {} }
@@ -198,6 +200,7 @@ function Detail({ action, detail, leave }: { action: Action; detail: FeatureDeta
     );
 
   if (action.kind === "push") return <PushCard slug={detail.state.slug} />;
+  if (action.kind === "questions") return <QuestionsCard detail={detail} only={(q) => q.user === me.user || (q.from === "spec" && !q.user && me.roles.includes("po"))} title="Your open questions" />;
 
   if (action.kind === "tasks" || action.kind === "check") {
     const rows = detail.state.delegated.filter((d) => (action.kind === "tasks" ? d.owner === me.user && d.check !== "accepted" : d.lead === me.user && d.check === "awaits"));

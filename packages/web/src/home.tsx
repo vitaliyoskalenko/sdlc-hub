@@ -10,7 +10,7 @@ export interface Action {
   slug: string;
   step: string;
   /** What the task page shows: the step, the tasks that wait, or the bugs and test runs. */
-  kind: "step" | "waits" | "qa" | "recheck" | "tasks" | "check" | "push";
+  kind: "step" | "waits" | "qa" | "recheck" | "tasks" | "check" | "push" | "questions";
   tag: string;
   bad?: boolean;
   title: string;
@@ -61,6 +61,20 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
     if (f.localOnly && me.roles.includes("dev") && me.team) {
       const repo = project.teams.find((t) => t.id === me.team)?.repo.split("/").pop() ?? me.team;
       out.push({ slug: f.slug, step: f.current, kind: "push", tag: "Not shared yet", bad: true, title: `${f.current} of ${f.slug} is only in your clone`, text: `Push feat/${f.slug} of ${repo}: the others see it, and the gate can be signed, once the team's pipeline publishes it.` });
+    }
+    // Open questions this person owns: the spec's (the PO's when no one is named) and the teams' designs'.
+    const asked = f.questions.filter((q) => q.user === me.user || (q.from === "spec" && !q.user && me.roles.includes("po")));
+    if (asked.length) {
+      const late = asked.filter((q) => q.overdue);
+      out.push({
+        slug: f.slug,
+        step: f.current,
+        kind: "questions",
+        tag: late.length ? "Overdue" : "Open questions",
+        ...(late.length ? { bad: true } : {}),
+        title: `${asked.length} open question${asked.length === 1 ? "" : "s"} in ${f.slug} ${asked.length === 1 ? "is" : "are"} yours`,
+        text: late.length ? `${late.length} should have been settled before ${[...new Set(late.map((q) => q.before))].join(" and ")}, which has started.` : `The first: ${asked[0]!.text.length > 110 ? `${asked[0]!.text.slice(0, 109)}…` : asked[0]!.text}`,
+      });
     }
     // Tasks a lead gave to a developer: the developer's to do (or to fix), then the lead's to check.
     const own = f.delegated.filter((d) => d.owner === me.user && (d.check === "working" || d.check === "returned"));

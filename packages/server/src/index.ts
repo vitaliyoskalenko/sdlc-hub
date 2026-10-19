@@ -656,6 +656,7 @@ function summary(slug: string, s: FeatureState, opened: OpenedProject) {
     stepOwners: s.stepOwners,
     /** The current step's evidence is only in this machine's clone of a team repository, not published yet. */
     unpublished: !!cur?.unpublished,
+    questions: s.questions.filter((q) => q.open),
     localOnly: !!cur && cur.source === "local-clone" && ["signoff", "done"].includes(cur.status),
   };
 }

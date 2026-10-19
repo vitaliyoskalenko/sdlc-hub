@@ -12,6 +12,7 @@ import { QA } from "./qa.tsx";
 import { ValidateCard } from "./validate.tsx";
 import { causeText, RecheckCard, recheckDoc, recheckFor, recheckList } from "./recheck.tsx";
 import { Release } from "./release.tsx";
+import { QuestionsCard } from "./questions.tsx";
 import { PendingList, SaveState, sentDecision, SignoffBox, useAction, usePending } from "./saves.tsx";
 import { Cmd, CopyButton, hostFileUrl, jiraKey, Link, names, Pill, personName, RoleChip, signersText, StatusPill, teamName, useApp, waitText, WatchText } from "./ui.tsx";
 
@@ -139,6 +140,7 @@ export function Feature({ slug, tab, params }: { slug: string; tab: string; para
         ))}
         <PendingList saves={detailsPending} />
         <NowStrip f={f} detail={d} tab={tab} />
+        <QuestionsCard detail={d} />
         {notes.length > 0 && (
           <details class="more notes">
             <summary>
@@ -626,6 +628,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
         )}
       </div>
       <StepRechecks detail={detail} id={id} />
+      <QuestionsCard detail={detail} only={(q) => q.before === id} title="Open before this step" />
       <div class="kv">
         {time && (
           <>

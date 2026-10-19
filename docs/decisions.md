@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-19: Revision 89, open questions on the site; the PO answers the spec's there
+
+### The spec's and the designs' open questions, tied to their step, answered or linked
+- **Decision:** The hub reads spec.md's "Open questions" checklist and the open items of each team's sad.md risks table (published by hub-report as `open_items`), ties each to the step its due names, and marks it overdue once that step started. The feature's page, the step's panel and the owner's Home show them. The PO answers a spec question in a form: `- [x] … — answer: …` in spec.md through a merge request that also signs clarify again with the new spec when clarify was signed, so the answer does not make that sign-off stale. sad.md items are read only, linked to the host.
+- **Why:** The owner asked how to close the questions SDD left open before api, and where Taras sees them: nowhere on the site, short of reading spec.md and the backend's sad.md by hand.
+- **By:** Owner ("Так"); proposed (the re-sign of clarify, read-only sad items).
+
 ## 2026-10-19: Revision 88, your unpushed work shows to you, and nobody signs it before the push
 
 ### The clone wins over the published snapshot while it is ahead; a local-only result cannot be signed

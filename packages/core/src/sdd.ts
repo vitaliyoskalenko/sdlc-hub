@@ -206,6 +206,7 @@ export function buildTeamSnapshot(input: SnapshotInput): Result<TeamSnapshot> {
       generated_at: input.now,
       files,
       target_surfaces: sad === undefined ? null : (readTargetSurfaces(sad) ?? null),
+      ...(sad !== undefined && parseSadOpenItems(sad).length ? { open_items: parseSadOpenItems(sad) } : {}),
       tasks,
       ...(tasksChanged ? { tasks_changed_at: tasksChanged } : {}),
       tracker,
@@ -216,6 +217,84 @@ export function buildTeamSnapshot(input: SnapshotInput): Result<TeamSnapshot> {
     },
     issues: [],
   };
+}
+
+// --- open questions: spec.md's "Open questions" checklist, and the open items of sad.md's risks table
+
+/** One question of spec.md's "Open questions": n counts from 1 in the list; line is its 1-based line in the file. */
+export interface SpecQuestion {
+  n: number;
+  line: number;
+  text: string;
+  open: boolean;
+  owner?: string;
+  /** The due as written, such as "before sdd:design" or "before release". */
+  due?: string;
+  answer?: string;
+}
+
+const QUESTIONS_HEADING = /^##\s+(?:\d+\.\s+)?Open questions\s*$/i;
+const QUESTION_ITEM = /^\s*[-*]\s+\[( |x|X)\]\s+(.+?)\s*$/;
+
+/**
+ * The questions of spec.md's "## <n>. Open questions" section. @assumed-sdd-format: SDD 2.3's specify writes
+ * "- [ ] <question> — owner: <user> (<role>), due: <when>", as in the cycle's low-stock-alerts (19 October 2026); a
+ * closed one is "- [x]", and the hub appends " — answer: <text>" when it is answered on the site.
+ */
+export function parseSpecQuestions(text: string): SpecQuestion[] {
+  const lines = text.split("\n");
+  const at = lines.findIndex((l) => QUESTIONS_HEADING.test(l));
+  if (at < 0) return [];
+  const out: SpecQuestion[] = [];
+  for (let i = at + 1; i < lines.length && !/^##\s/.test(lines[i]!); i++) {
+    const m = QUESTION_ITEM.exec(lines[i]!);
+    if (!m) continue;
+    const parts = m[2]!.split(/\s+—\s+/);
+    const fields = Object.fromEntries(
+      parts.slice(1).flatMap((p) => [...p.matchAll(/\b(owner|due|answer):\s*([^,]+(?:,(?!\s*(?:owner|due|answer):)[^,]+)*)/g)].map((f) => [f[1]!, f[2]!.trim()])),
+    ) as Record<string, string>;
+    const owner = fields["owner"]?.split(/\s+/)[0];
+    out.push({ n: out.length + 1, line: i + 1, text: parts[0]!, open: m[1] === " ", ...(owner ? { owner } : {}), ...(fields["due"] ? { due: fields["due"] } : {}), ...(fields["answer"] ? { answer: fields["answer"] } : {}) });
+  }
+  return out;
+}
+
+/** An item of sad.md's risks table that is still to settle: an open question, or a mitigation due "before `<step>`". */
+export interface SadOpenItem {
+  text: string;
+  severity: string;
+  mitigation: string;
+  owner?: string;
+  /** The step it must be settled before, as written in backticks, such as "api". */
+  before?: string;
+}
+
+/**
+ * The open items of sad.md's "Risks and technical debt" table. @assumed-sdd-format: SDD 2.3's design writes a table
+ * "| Risk / debt | Severity | Mitigation | Owner |", with "Open question" as a severity and "before `api`" in the
+ * mitigation of what must be settled first (the cycle's low-stock-alerts, 19 October 2026).
+ */
+export function parseSadOpenItems(text: string): SadOpenItem[] {
+  const lines = text.split("\n");
+  const at = lines.findIndex((l) => /^##\s+(?:\d+\.\s+)?Risks and technical debt\s*$/i.test(l));
+  if (at < 0) return [];
+  const header = lines.slice(at + 1).findIndex((l) => /^\s*\|/.test(l));
+  if (header < 0) return [];
+  const h = at + 1 + header;
+  const cols = cells(lines[h]!).map((c) => c.toLowerCase());
+  const col = (re: RegExp) => cols.findIndex((c) => re.test(c));
+  const [iRisk, iSev, iMit, iOwner] = [col(/risk/), col(/severity/), col(/mitigation/), col(/owner/)];
+  const out: SadOpenItem[] = [];
+  for (let n = h + 2; n < lines.length && /^\s*\|/.test(lines[n]!); n++) {
+    const c = cells(lines[n]!);
+    const severity = (c[iSev] ?? "").trim();
+    const mitigation = (c[iMit] ?? "").trim();
+    const before = /before\s+`([a-z][a-z0-9-]*)`/i.exec(mitigation)?.[1];
+    if (!/open question/i.test(severity) && !before) continue;
+    const owner = (c[iOwner] ?? "").trim();
+    out.push({ text: (c[iRisk] ?? "").trim(), severity, mitigation, ...(owner ? { owner } : {}), ...(before ? { before } : {}) });
+  }
+  return out;
 }
 
 // --- acceptance criteria in spec.md

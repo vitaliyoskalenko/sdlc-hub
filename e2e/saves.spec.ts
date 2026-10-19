@@ -66,6 +66,23 @@ test.describe.serial("saves from the site", () => {
     await pm.close();
   });
 
+  test("the PO answers an open question of the spec from Home; it merges, the question closes, and clarify stays done", async ({ page }) => {
+    await page.goto(`${DEMO}/?as=olena.k`);
+    await page.locator("[data-task]", { hasText: "2 open questions in returns-portal are yours" }).click();
+    const sheet = page.locator("#sheet .sheet");
+    await expect(sheet.locator('[data-question="spec:1"]')).toContainText("Who pays for return shipping");
+    await expect(sheet.locator('[data-question="spec:1"]')).toContainText("before tech-design");
+    await sheet.locator('[data-answer="1"]').click();
+    await expect(sheet.locator('[data-send-answer="1"]')).toBeDisabled();
+    await sheet.locator("#answer-1").fill("The shop pays, as for a fault");
+    await sheet.locator('[data-send-answer="1"]').click();
+    await expect(sheet.locator('[data-question="spec:1"]')).toContainText("waiting to merge");
+    await page.goto(`${DEMO}/features/returns-portal?as=olena.k&step=clarify`);
+    await expect(page.locator("#open-questions")).toContainText("1 open", { timeout: 20_000 });
+    await expect(page.locator("#open-questions")).toContainText("1 answered");
+    await expect(page.locator(".sd")).toContainText("Done");
+  });
+
   test("the PM's epic task: name the teams first, then sign off; the sign-off is not listed twice", async ({ page }) => {
     // returns-portal is at epic now: the test above signed off clarify.
     await page.goto(`${DEMO}/?as=maksym.d`);

@@ -1,6 +1,6 @@
 // The site's actions: a sign-off or a return of a gate, through the same save the plugin uses.
 
-import { catchUpMain, createSaver, pushFeatureBranch, teamCloneDir, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
+import { catchUpMain, createSaver, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
 import type { ActionHandler } from "@sdlc-hub/server";
 import type { BugInput } from "@sdlc-hub/core";
 import type { HeadlessRun } from "./headless.ts";
@@ -120,6 +120,7 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         "/bug-edit": () => saveBugEdit({ ...feature, id: b["id"], edit: b["edit"] }),
         "/release": () => saveRelease({ ...feature, edit: b["edit"] }),
         "/details": () => saveFeatureDetails({ ...feature, edit: b["edit"] }),
+        "/answer": () => saveAnswer({ ...feature, n: b["n"], answer: b["answer"] }),
         "/assign": () => saveAssignment({ ...feature, team: b["team"], ...(b["step"] !== undefined ? { step: b["step"] } : { task: b["task"] }), owner: b["owner"] ?? null }),
         "/task-check": () => saveTaskCheck({ ...feature, team: b["team"], task: b["task"], decision: b["decision"], reason: b["reason"] }),
         "/estimate": () => saveEstimate({ ...feature, tokensM: b["tokens_m"] }),

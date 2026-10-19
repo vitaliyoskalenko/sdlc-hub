@@ -5,6 +5,7 @@ import { contentHash } from "./content/hash.ts";
 import type { Change } from "./access.ts";
 import type { FeatureState, Project } from "./detect.ts";
 import { parseAssignments, parseBugFile, parseFeature, parseSignoffs } from "./files.ts";
+import { parseSpecQuestions } from "./sdd.ts";
 import { splitFrontMatter } from "./parse.ts";
 import { BUG_STATUSES, SEVERITIES } from "./schema/feature.ts";
 import type { FileSource } from "./source.ts";
@@ -63,6 +64,24 @@ export function passBlocker(specs: FileSource, slug: string, step: string): stri
   const teams = text ? parseFeature(text, path).value?.teams : undefined;
   if (!teams || !Object.keys(teams).length) return "Name the teams and their leads first, with Edit details on the feature: the epic sign-off approves them, and tasks and the shared files go to those teams";
   return undefined;
+}
+
+/**
+ * Answers question n of spec.md's "Open questions": "- [ ]" becomes "- [x]" and " — answer: <text>" is appended, on
+ * the question's own line. The rest of the spec stays as it is.
+ */
+export function answerQuestionChange(specs: FileSource, slug: string, n: number, answer: string): Change {
+  const path = `docs/features/${slug}/spec.md`;
+  const base = specs.read(path);
+  if (base === undefined) throw new Error(`There is no ${path}`);
+  const q = parseSpecQuestions(base).find((x) => x.n === n);
+  if (!q) throw new Error(`The spec has no open question ${n}`);
+  if (!q.open) throw new Error(`Question ${n} is answered already`);
+  const text = answer.replace(/\s+/g, " ").trim();
+  if (!text) throw new Error("Write the answer");
+  const lines = base.split("\n");
+  lines[q.line - 1] = `${lines[q.line - 1]!.replace(/\[ \]/, "[x]").replace(/\s+$/, "")} — answer: ${text}`;
+  return { path, base, next: lines.join("\n") };
 }
 
 /** Who the lead gave a step of a feature to, for a team, as main has it: for the access rules of the step's file. */

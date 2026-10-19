@@ -4,6 +4,8 @@ import {
   latestReviewFile,
   memoryHistory,
   memorySource,
+  parseSadOpenItems,
+  parseSpecQuestions,
   parseTasksJson,
   parseTeamSnapshot,
   parseTracker,
@@ -165,5 +167,44 @@ describe("buildTeamSnapshot", () => {
     const r = buildTeamSnapshot({ team: "web", slug: "tasks-issues", source: broken, commit: null, now: "2026-10-07T10:00:00Z" });
     expect(r.value?.tasks).toBeNull();
     expect(r.value?.warnings[0]).toMatch(/tasks.json/);
+  });
+});
+
+describe("open questions", () => {
+  const SPEC = [
+    "# Spec",
+    "",
+    "## 8. Open questions",
+    "",
+    "- [ ] Is the threshold set per product, or per variant? Default now: per product. — owner: olena.k (PO), due: before sdd:design",
+    "- [x] Who measures the baselines? — owner: olena.k (PO), due: before release — answer: the support team",
+    "",
+    "## 9. Glossary",
+    "- [ ] not a question of the section",
+  ].join("\n");
+  it("reads the spec's checklist with its owner, its due and an answer", () => {
+    expect(parseSpecQuestions(SPEC)).toEqual([
+      { n: 1, line: 5, text: "Is the threshold set per product, or per variant? Default now: per product.", open: true, owner: "olena.k", due: "before sdd:design" },
+      { n: 2, line: 6, text: "Who measures the baselines?", open: false, owner: "olena.k", due: "before release", answer: "the support team" },
+    ]);
+    expect(parseSpecQuestions("# Spec\n\nNo questions.\n")).toEqual([]);
+  });
+  it("reads the open items of sad.md's risks table: open questions and what is due before a step", () => {
+    const SAD = [
+      "## 11. Risks and technical debt",
+      "",
+      "| Risk / debt | Severity | Mitigation | Owner |",
+      "|---|---|---|---|",
+      "| Events are not versioned | High | Agree the format before `api` | taras.m (Backend lead) |",
+      "| Per variant thresholds | Open question | Resolve before `data-model` | olena.k (PO) |",
+      "| Size class | Open question | Re-confirm M at the gate | taras.m (Backend lead) |",
+      "| The file grows | Low | Add retention later | oleh.b |",
+      "",
+    ].join("\n");
+    expect(parseSadOpenItems(SAD).map((x) => [x.text, x.owner, x.before])).toEqual([
+      ["Events are not versioned", "taras.m (Backend lead)", "api"],
+      ["Per variant thresholds", "olena.k (PO)", "data-model"],
+      ["Size class", "taras.m (Backend lead)", undefined],
+    ]);
   });
 });

@@ -375,6 +375,30 @@ describe("the demo's stand-in for the git host", () => {
     expect((await handler.handle("POST", "/signoff", "maksym.d", { slug: "returns-portal", step: "epic", decision: "pass" }, ctxNow())).status).toBe(202);
   });
 
+  it("the PO answers an open question of the spec; clarify stays signed, with the spec as it is now", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "hub-demohost-"));
+    temp.push(dir);
+    const fixture = fixtures["demo"]!;
+    const { root } = materialize(fixture, dir);
+    const remote = addDemoRemote(root);
+    const host = demoHost({ root, remote, delayMs: 0 });
+    const handler = actionHandler({ root, identity: (u) => ({ name: u, email: `${u}@example.com` }), pushOptions: () => [], afterPush: host.afterPush, now: () => new Date("2026-10-08T10:00:00Z") });
+    const ctxNow = () => {
+      const opened = openProject(root, { now: fixture.now });
+      return { project: opened.project!, specs: opened.view.specs, state: (slug: string) => detectFeature(opened.project!, opened.view, slug), emit: () => undefined } satisfies ActionContext;
+    };
+    expect((await handler.handle("POST", "/signoff", "olena.k", { slug: "returns-portal", step: "clarify", decision: "pass" }, ctxNow())).status).toBe(202);
+    await host.idle();
+    expect((await handler.handle("POST", "/answer", "taras.m", { slug: "returns-portal", n: 1, answer: "The shop pays" }, ctxNow())).status).toBe(403);
+    const r = await handler.handle("POST", "/answer", "olena.k", { slug: "returns-portal", n: 1, answer: "The shop pays, as for a fault" }, ctxNow());
+    expect(r.status, JSON.stringify(r.body)).toBe(202);
+    await host.idle();
+    const s = ctxNow().state("returns-portal")!;
+    expect(s.questions.find((q) => q.n === 1)).toMatchObject({ open: false, answer: "The shop pays, as for a fault" });
+    expect(s.steps.find((x) => x.id === "clarify")).toMatchObject({ status: "done" });
+    expect(s.steps.find((x) => x.id === "clarify")!.stale).toBeUndefined();
+  });
+
   it("records a refusal in hub-state and deletes the branch, and the site sees why", async () => {
     const dir = mkdtempSync(join(tmpdir(), "hub-demohost-"));
     temp.push(dir);

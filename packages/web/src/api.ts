@@ -148,6 +148,8 @@ export interface Summary {
   unpublished: boolean;
   /** The current step's evidence is only in this machine's clone of a team repository, not published yet. */
   localOnly: boolean;
+  /** The open questions, for their owners' next actions on Home. */
+  questions: OpenQuestion[];
 }
 
 /** A task the lead gave to another developer, and where the lead's check of it stands. */
@@ -257,6 +259,21 @@ export interface FeatureState {
   owners: { team: string; task: string; owner?: string; from: "site" | "tracker" | "none"; tracker?: string }[];
   /** Steps of Engineering a lead gave to a developer of the team. */
   stepOwners: { step: string; team: string; owner: string }[];
+  questions: OpenQuestion[];
+}
+
+/** A question still to settle: from the spec, or from a team's sad.md risks table. */
+export interface OpenQuestion {
+  from: string;
+  n?: number;
+  text: string;
+  open: boolean;
+  owner?: string;
+  user?: string;
+  due?: string;
+  before?: string;
+  overdue: boolean;
+  answer?: string;
 }
 
 export interface FeatureFile {
@@ -445,7 +462,7 @@ export const api = {
   /** Who is in the group or organization on the host; an error when this machine cannot ask. */
   members: (as?: string) => get<{ users: string[] } | { error: string }>(`/api/members${asQuery(as)}`),
   /** Any other save: verdicts, bug, bug-edit, release. */
-  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "details" | "design-system" | "task-check" | "assign", as: string | undefined, body: unknown) => action(name, as, body),
+  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "details" | "design-system" | "task-check" | "assign" | "answer", as: string | undefined, body: unknown) => action(name, as, body),
   /** What /hub:adopt read from each source, with where each item stands. */
   adopt: () => get<{ sources: AdoptSource[] }>("/api/adopt"),
   /** The person's assistant and its tools; fresh reads them again now. */

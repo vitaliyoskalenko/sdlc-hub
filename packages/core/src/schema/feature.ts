@@ -199,6 +199,8 @@ export const teamSnapshotSchema = z.strictObject({
   files: z.array(z.string()),
   /** `target_surfaces` from the front matter of the team's sad.md, when it has one. */
   target_surfaces: z.array(z.string()).nullable().optional(),
+  /** The open items of sad.md's risks table: what must be settled, by whom, before which step. */
+  open_items: z.array(z.strictObject({ text: z.string(), severity: z.string(), mitigation: z.string(), owner: z.string().optional(), before: z.string().optional() })).optional(),
   tasks: z.array(sddTaskSchema).nullable(),
   /** When tasks.json last changed on the reported branch, from its git history: the time the team's tasks count from. */
   tasks_changed_at: isoTime.nullable().optional(),

@@ -1,7 +1,7 @@
 // A sign-off or a return of a gate, saved: checked with the same guard that runs at merge, on main as it is on the
 // remote, and only then pushed. The site's action and the plugin's hub_signoff and hub_return both use this.
 
-import { adoptChanges, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
+import { adoptChanges, answerQuestionChange, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
 import { Pending, Unchanged, type Save, type Saver } from "./index.ts";
 
 export type SaveOutcome =
@@ -426,6 +426,38 @@ async function saveStepAssignment(i: FeatureSaveInput & { team: unknown; step?: 
     title: `Give ${i.step} of ${f.slug} (${i.team}) to ${owner ?? "the lead"}`,
     meta: { kind: "assign", slug: f.slug, team: i.team, step: i.step },
     build: (main) => assignmentChange(main, f.slug, i.user, { team: i.team as string, step: i.step as string, owner }, i.at),
+    fallback: i.project,
+  });
+}
+
+/** The PO answers an open question of the spec on the site: spec.md through a merge request in their name. */
+export async function saveAnswer(i: FeatureSaveInput & { n: unknown; answer: unknown }): Promise<SaveOutcome> {
+  const f = feature(i);
+  if (isOutcome(f)) return f;
+  if (typeof i.n !== "number" || !Number.isInteger(i.n) || typeof i.answer !== "string" || !i.answer.trim()) return { ok: false, code: "bad-input", error: "Give the question's number and the answer" };
+  const n = i.n;
+  const answer = i.answer;
+  try {
+    answerQuestionChange(i.local, f.slug, n, answer);
+  } catch (e) {
+    return { ok: false, code: "bad-input", error: (e as Error).message };
+  }
+  return checkedSave(i.saver, i.user, {
+    label: `answer-q${n}-${f.slug}`,
+    title: `Answer open question ${n} of ${f.slug}`,
+    meta: { kind: "answer", slug: f.slug, n: String(n) },
+    build: (main, p) => {
+      const spec = answerQuestionChange(main, f.slug, n, answer);
+      // clarify approves this spec, "every open question closed or deferred": the PO who answers signs it again with
+      // the spec as it is now, so the answer does not turn its sign-off stale.
+      const path = `docs/features/${f.slug}/hub/signoffs.yaml`;
+      const text = main.read(path);
+      const last = (text ? (parseSignoffs(text, path).value ?? []) : []).filter((e) => e.step === "clarify" && (e.decision === "pass" || e.decision === "return")).at(-1);
+      const po = p.roles.people.find((x) => x.user === i.user)?.roles.includes("po");
+      if (last?.decision !== "pass" || !po) return spec;
+      const after: FileSource = { ...main, read: (x: string) => (x === spec.path ? spec.next : main.read(x)) };
+      return [spec, signoffChange(p, after, f.slug, i.user, { decision: "pass", step: "clarify" }, i.at)];
+    },
     fallback: i.project,
   });
 }

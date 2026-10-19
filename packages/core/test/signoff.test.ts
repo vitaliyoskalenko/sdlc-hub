@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { base, dir, fixtures, SPEC } from "@sdlc-hub/fixtures";
-import { approvedFile, awaitsSignoff, bugChange, bugEditChange, contentHash, detectFeature, guard, loadProject, memorySource, parseBugFile, parseSignoffs, signoffChange } from "../src/index.ts";
+import { answerQuestionChange, approvedFile, awaitsSignoff, bugChange, bugEditChange, contentHash, detectFeature, guard, loadProject, memorySource, parseBugFile, parseSignoffs, signoffChange } from "../src/index.ts";
 
 const slug = "tasks-issues";
 const F = dir(slug);
@@ -133,5 +133,19 @@ describe("who answers a recheck", () => {
     expect(recheckRole(project, r("api"), "taras.m")).toBe("owner");
     expect(recheckRole(project, r("api"), "petro.v")).toBeNull();
     expect(recheckRole(project, r("tasks", "web"), "petro.v")).toBe("owner");
+  });
+});
+
+describe("answering an open question of the spec", () => {
+  const QSPEC = "# Spec\n\n## 8. Open questions\n\n- [ ] Per product or per variant? — owner: olena.k (PO), due: before sdd:design\n- [ ] Who measures? — owner: olena.k (PO)\n";
+  const specs = memorySource({ "docs/features/x/spec.md": QSPEC });
+  it("closes that question on its own line, with the answer, and leaves the rest of the spec", () => {
+    const c = answerQuestionChange(specs, "x", 1, "Per product,\n on its total stock");
+    expect(c.next).toBe(QSPEC.replace("- [ ] Per product or per variant? — owner: olena.k (PO), due: before sdd:design", "- [x] Per product or per variant? — owner: olena.k (PO), due: before sdd:design — answer: Per product, on its total stock"));
+  });
+  it("refuses a question that is not there, answered already, or an empty answer", () => {
+    expect(() => answerQuestionChange(specs, "x", 3, "y")).toThrow(/no open question 3/);
+    expect(() => answerQuestionChange(memorySource({ "docs/features/x/spec.md": QSPEC.replace("- [ ] Who", "- [x] Who") }), "x", 2, "y")).toThrow(/answered already/);
+    expect(() => answerQuestionChange(specs, "x", 1, "  ")).toThrow(/Write the answer/);
   });
 });

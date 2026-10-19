@@ -11,7 +11,7 @@ import { waitedFor } from "./waits.ts";
 import { rechecksFor, type Recheck } from "./recheck.ts";
 import { hasErrors, type Issue, type Result } from "./issues.ts";
 import { checkEngineAgainstFlow } from "./project-check.ts";
-import { buildTeamSnapshot, readRoute, readSize, readTargetSurfaces, UI_SURFACES } from "./sdd.ts";
+import { buildTeamSnapshot, parseSpecQuestions, readRoute, readSize, readTargetSurfaces, UI_SURFACES } from "./sdd.ts";
 import type { Route, Size } from "./schema/common.ts";
 import type { BugFile, HubEventLine } from "./files.ts";
 import type { Assignment, BugFront, Feature, Release, Signoff, TaskCheck, TeamSnapshot, TestRun } from "./schema/feature.ts";
@@ -101,6 +101,26 @@ export interface DelegatedTask {
   reason?: string;
 }
 
+/**
+ * A question still to settle for the feature: from spec.md's "Open questions" (from "spec", answered on the site by
+ * the PO), or from a team's sad.md risks table (from the team id, settled in that repository). before: the step it
+ * must be settled before; overdue once that step has started.
+ */
+export interface OpenQuestion {
+  from: string;
+  n?: number;
+  text: string;
+  open: boolean;
+  /** As written: "olena.k (PO)", "Security Lead". */
+  owner?: string;
+  /** The owner's roles.yaml user, when the owner is one. */
+  user?: string;
+  due?: string;
+  before?: string;
+  overdue: boolean;
+  answer?: string;
+}
+
 export interface FeatureState {
   slug: string;
   title?: string;
@@ -136,6 +156,8 @@ export interface FeatureState {
   owners: TaskOwner[];
   /** Steps of Engineering a lead gave to a developer of the team. */
   stepOwners: { step: string; team: string; owner: string }[];
+  /** Open questions of the spec and of the teams' designs, open ones first. */
+  questions: OpenQuestion[];
 }
 
 /** owner undefined: the lead keeps it. tracker: what the tracker's Owner column says, when the site says otherwise. */
@@ -677,6 +699,35 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     }
   });
 
+  // Open questions: the step a "before …" names (a step id, or an engine stage such as sdd:design), and whether it
+  // has started already.
+  const stepOfDue = (due: string | undefined): string | undefined => {
+    const word = /before\s+`?(?:sdd:)?([a-z][a-z0-9-]*)`?/i.exec(due ?? "")?.[1]?.toLowerCase();
+    if (!word) return undefined;
+    if (flow.steps.some((s) => s.id === word)) return word;
+    return Object.entries(engine.steps).find(([, e]) => e.stages.includes(word))?.[0];
+  };
+  const started = (id: string | undefined) => !!id && ["running", "signoff", "returned", "done", "blocked", "missed"].includes(states.find((s) => s.id === id)?.status ?? "");
+  const userOf = (owner: string | undefined) => {
+    const u = owner?.split(/\s+/)[0];
+    return u && roles.people.some((p) => p.user === u) ? u : undefined;
+  };
+  const specText = view.specs.read(`${dir}/spec.md`);
+  const questions: OpenQuestion[] = [
+    ...(specText ? parseSpecQuestions(specText) : []).map((q): OpenQuestion => {
+      const before = stepOfDue(q.due);
+      const user = userOf(q.owner);
+      return { from: "spec", n: q.n, text: q.text, open: q.open, ...(q.owner ? { owner: q.owner } : {}), ...(user ? { user } : {}), ...(q.due ? { due: q.due } : {}), ...(before ? { before } : {}), overdue: q.open && started(before), ...(q.answer ? { answer: q.answer } : {}) };
+    }),
+    ...teams.flatMap((t) =>
+      (t.snapshot?.open_items ?? []).map((x): OpenQuestion => {
+        const before = x.before && flow.steps.some((s) => s.id === x.before) ? x.before : undefined;
+        const user = userOf(x.owner);
+        return { from: t.id, text: x.text, open: true, ...(x.owner ? { owner: x.owner } : {}), ...(user ? { user } : {}), ...(x.before ? { due: `before ${x.before}` } : {}), ...(before ? { before } : {}), overdue: started(before) };
+      }),
+    ),
+  ].sort((a, b) => Number(b.open) - Number(a.open));
+
   const active = ["running", "signoff", "returned", "blocked", "missed"];
   const lastActive = [...states].reverse().find((s) => active.includes(s.status));
   const released = states.at(-1)?.status === "done";
@@ -758,6 +809,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     delegated,
     owners,
     stepOwners,
+    questions,
     ...(lead ? { leadTime: lead } : {}),
   };
 

@@ -355,3 +355,19 @@ describe("a step of Engineering a lead gave to a developer", () => {
     expect(s.steps.find((x) => x.id === "tech-design")).toMatchObject({ status: "running", unpublished: true, reason: `Finished on 2026-10-07, not published yet: it shows here once feat/${slug} is pushed and the team's pipeline publishes it` });
   });
 });
+
+describe("open questions of a feature", () => {
+  it("ties a question's due to its step and says when that step has started", () => {
+    const f = fixtures["demo"]!;
+    const view = viewOf(f);
+    const s = detectFeature(loadProject(view.specs).value!, view, "returns-portal");
+    expect(s.questions.map((q) => [q.from, q.n, q.user, q.before, q.overdue])).toEqual([
+      ["spec", 1, "olena.k", "tech-design", false],
+      ["spec", 2, "olena.k", "release", false],
+    ]);
+    // tasks-issues is past design: the same question there would be overdue.
+    const later = { ...f.main, "docs/features/tasks-issues/spec.md": f.main["docs/features/tasks-issues/spec.md"]!.replace("## 8. Open questions\n\n", "## 8. Open questions\n\n- [ ] Late? — owner: olena.k (PO), due: before sdd:design\n") };
+    const v2 = viewOf({ ...f, main: later });
+    expect(detectFeature(loadProject(v2.specs).value!, v2, "tasks-issues").questions[0]).toMatchObject({ before: "tech-design", overdue: true });
+  });
+});
