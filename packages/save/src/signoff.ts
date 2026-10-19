@@ -37,9 +37,10 @@ class Refused extends Error {
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 
 export async function saveSignoff(i: SignoffInput): Promise<SaveOutcome> {
-  if (typeof i.slug !== "string" || !SLUG.test(i.slug) || typeof i.step !== "string" || (i.decision !== "pass" && i.decision !== "return" && i.decision !== "confirm"))
-    return { ok: false, code: "bad-input", error: "Give slug, step and decision (pass, return or confirm)" };
+  if (typeof i.slug !== "string" || !SLUG.test(i.slug) || typeof i.step !== "string" || (i.decision !== "pass" && i.decision !== "return" && i.decision !== "confirm" && i.decision !== "reply"))
+    return { ok: false, code: "bad-input", error: "Give slug, step and decision (pass, return, confirm or reply)" };
   if (i.decision === "confirm") return saveConfirm(i, i.slug, i.step);
+  if (i.decision === "reply") return saveReply(i, i.slug, i.step);
   const reason = typeof i.reason === "string" ? i.reason.trim() : "";
   if (i.decision === "return" && !reason) return { ok: false, code: "bad-input", error: "A return needs a reason" };
   const { slug, step } = { slug: i.slug, step: i.step };
@@ -83,6 +84,23 @@ function signedOnMain(p: Project, main: FileSource, slug: string, step: string, 
   const file = approvedFile(p, main, slug, step);
   const content = file ? main.read(file) : undefined;
   return content === undefined ? !last.hash : last.hash === contentHash(content);
+}
+
+/** Whoever reworks a returned step answers that nothing had to change, and why; the gate then asks its signers again. */
+async function saveReply(i: SignoffInput, slug: string, step: string): Promise<SaveOutcome> {
+  const reason = typeof i.reason === "string" ? i.reason.trim() : "";
+  if (!reason) return { ok: false, code: "bad-input", error: "Say why nothing had to change: the one who returned it reads it" };
+  const st = i.state(slug)?.steps.find((s) => s.id === step);
+  if (!st) return { ok: false, code: "no-feature", error: `There is no step ${step} in ${slug}` };
+  if (st.status !== "returned") return { ok: false, code: "not-waiting", error: `${step} of ${slug} was not returned` };
+  if (!(st.waitingOn ?? []).includes(i.user)) return { ok: false, code: "not-waiting", error: `${step} of ${slug} came back to ${(st.waitingOn ?? []).join(", ") || "someone else"}, not to you` };
+  return checkedSave(i.saver, i.user, {
+    label: `reply-${step}-${slug}`,
+    title: `Answer the return of ${step} of ${slug}`,
+    meta: { kind: "signoff", slug, step, decision: "reply" },
+    build: (main, p) => signoffChange(p, main, slug, i.user, { decision: "reply", step, reason }, i.at),
+    fallback: i.project,
+  });
 }
 
 /** "No change needed": the owner checked their step against what changed under it. The guard checks the owner. */

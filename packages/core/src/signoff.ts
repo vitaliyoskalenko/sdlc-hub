@@ -13,7 +13,9 @@ export type SignoffAction =
   | { decision: "pass"; step: string }
   | { decision: "return"; step: string; reason: string; bugs?: string[] }
   /** The owner's "no change needed" after something their step is built on changed: the file checked against. */
-  | { decision: "confirm"; step: string; file: string };
+  | { decision: "confirm"; step: string; file: string }
+  /** Whoever reworks a returned step answers that nothing had to change, and why: the gate asks its signers again. */
+  | { decision: "reply"; step: string; reason: string };
 
 /** The file names a step's evidence asks for in product-specs, in order; globs are skipped. */
 function ownFiles(project: Project, stepId: string): string[] | null {
@@ -101,11 +103,13 @@ export function signoffChange(project: Project, specs: FileSource, slug: string,
   const path = `docs/features/${slug}/hub/signoffs.yaml`;
   const base = specs.read(path);
   if (action.decision === "return" && !action.reason.trim()) throw new Error("A return needs a reason");
-  const file = action.decision === "confirm" ? action.file : approvedFile(project, specs, slug, action.step);
+  if (action.decision === "reply" && !action.reason.trim()) throw new Error("Say why nothing had to change");
+  const file = action.decision === "confirm" ? action.file : action.decision === "reply" ? undefined : approvedFile(project, specs, slug, action.step);
   if (action.decision === "confirm" && specs.read(action.file) === undefined) throw new Error(`There is no ${action.file}`);
   const lines = [`- step: ${action.step}`, `  user: ${q(user)}`, `  at: ${at}`];
   if (file) lines.push(`  file: ${file}`, `  hash: ${contentHash(specs.read(file)!)}`);
   lines.push(`  decision: ${action.decision}`);
+  if (action.decision === "reply") lines.push(`  reason: ${q(action.reason.trim())}`);
   if (action.decision === "return") {
     const before = (base ? (parseSignoffs(base, path).value ?? []) : []).filter((e) => e.step === action.step && e.decision === "return").length;
     lines.push(`  reason: ${q(action.reason.trim())}`);

@@ -45,6 +45,11 @@ describe("hub-guard", () => {
   });
   describe("signoffs.yaml", () => {
     const save = (author: string, add: string) => guard({ author, pushers: [author], changes: [{ path: `${F}/hub/signoffs.yaml`, base, next: base + add }] }, ctx);
+    it("lets whoever reworks a step answer its return, with why, and refuses another role", () => {
+      expect(save("taras.m", entry("tech-design", "taras.m", '  decision: reply\n  reason: "Nothing had to change"\n')).ok).toBe(true);
+      expect(save("olena.k", entry("tech-design", "olena.k", '  decision: reply\n  reason: "x"\n')).findings[0]?.reason).toMatch(/answers its return; olena.k does not/);
+      expect(save("taras.m", entry("tech-design", "taras.m", "  decision: reply\n")).ok).toBe(false);
+    });
     it("accepts a sign-off at a gate the author owns, in the author's name", () => {
       expect(save("maksym.d", entry("epic", "maksym.d")).ok).toBe(true);
       expect(save("iryna.s", entry("plan-tests", "iryna.s")).ok).toBe(true);

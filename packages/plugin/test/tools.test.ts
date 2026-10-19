@@ -221,6 +221,23 @@ describe("the result of a stage", () => {
     expect((await hubPush(demo("olena.k").ctx, "order-webhooks")).isError).toBe(true);
   });
 
+  it("after a returned step, says whose the gate is and how to answer the return when nothing had to change", async () => {
+    const { ctx } = demo("oleh.b");
+    const root = ctx.open().root;
+    const dir = "docs/features/order-webhooks";
+    // Taras gave tech-design to Oleh, and returned it.
+    writeFileSync(join(root, dir, "hub/assignments.yaml"), "- { team: backend, step: tech-design, owner: oleh.b, user: taras.m, at: 2026-10-07T09:00:00Z }\n");
+    writeFileSync(join(root, dir, "hub/signoffs.yaml"), `${readFileSync(join(root, dir, "hub/signoffs.yaml"), "utf8")}- step: tech-design\n  user: taras.m\n  at: 2026-10-07T13:00:00Z\n  decision: return\n  reason: "Add the retry limit"\n  cycle: 1\n`);
+    git(root, "add", "-A");
+    git(root, "-c", "user.name=h", "-c", "user.email=h@x", "commit", "-q", "-m", "returned");
+    git(root, "push", "-q", "origin", "HEAD:main");
+    git(root, "fetch", "-q", "origin");
+    const r = await hubRecord(ctx, "order-webhooks", "tech-design");
+    expect(r.text).toContain('tech-design came back from Taras M.: "Add the retry limit". Its sign-off is Taras M.\'s, not yours: do not call hub_signoff for it.');
+    expect(r.text).toContain("If nothing had to change, ask them why, then call hub_reply with that reason");
+    expect((await hubSignoff(ctx, "tech-design", "order-webhooks", "reply", "The limit is in §4.2")).text).toMatch(/^Your answer to the return of tech-design is saved as branch hub\/oleh\.b\/reply-tech-design-order-webhooks-/);
+  });
+
   it("after the PO's clarify, says the sign-off is her own, with the command", async () => {
     const { ctx } = demo("olena.k");
     const root = ctx.open().root;

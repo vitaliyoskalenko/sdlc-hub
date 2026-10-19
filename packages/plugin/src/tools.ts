@@ -91,6 +91,24 @@ function unpushed(l: Loaded, slug: string, step: string): string {
   return `\nYour ${ahead} commit${ahead === 1 ? " is" : "s are"} only in your clone of ${name}, on feat/${slug}. Until the team's pipeline publishes them, the others see ${step} as running and nobody can review it. Ask the person whether to push feat/${slug} now; if they say yes, call hub_push. (By hand: git push -u origin feat/${slug} in ${name}.)`;
 }
 
+/**
+ * A step that came back to this person: who returned it and why, whose sign-off the gate needs (not theirs), and the two
+ * ways on: a published rework, or an answer that nothing had to change.
+ */
+function returnedNote(l: Loaded, s: FeatureState, step: string, changed: boolean): string {
+  const st = s.steps.find((x) => x.id === step);
+  if (st?.status !== "returned" || !(st.waitingOn ?? []).includes(l.user)) return "";
+  const who = st.signers?.length ? l.names(st.signers) : "the gate's signers";
+  // With one team, its lead both reworks the step and signs it.
+  if (st.signers?.includes(l.user)) return `\n${step} came back from ${st.by ? l.names([st.by]) : "its signer"}: "${st.reason ?? ""}". You also sign its gate: once the rework is published, or if nothing had to change, sign it again with ${hubCmd("claude", "signoff", `${step} ${s.slug}`)}.`;
+  return [
+    `\n${step} came back from ${st.by ? l.names([st.by]) : "its signer"}: "${st.reason ?? ""}". Its sign-off is ${who}'s, not yours: do not call hub_signoff for it.`,
+    changed
+      ? `Once this rework is published, ${step} waits for ${who}'s sign-off again.`
+      : `If the person changed something, it counts once published. If nothing had to change, ask them why, then call hub_reply with that reason: ${who} reads it and signs again or returns it.`,
+  ].join(" ");
+}
+
 /** Pushes feat/<slug> of the person's clone of their team's repository, once they said yes to it. */
 export async function hubPush(ctx: ToolContext, slug: string): Promise<ToolResult> {
   const l = load(ctx);
@@ -374,7 +392,7 @@ export async function hubRecord(ctx: ToolContext, slug: string, step: string): P
   const mine = files.filter((f) => checkChange(l.user, f, access).ok);
   const others = files.filter((f) => !mine.includes(f)).map((f) => f.path);
   const notMine = others.length ? `\nNot saved, because your role may not change them: ${others.join(", ")}.` : "";
-  if (!mine.length) return { text: `${done} No file of yours changed here, so there is nothing to save.${unpushed(l, slug, step)}${notMine}` };
+  if (!mine.length) return { text: `${done} No file of yours changed here, so there is nothing to save.${unpushed(l, slug, step)}${returnedNote(l, s, step, false)}${notMine}` };
   const r = await saveStage({ saver: ctx.saver(l.user), project: l.project, state: l.state, local: l.open.view.specs, user: l.user, slug, step, at: iso(ctx.now()), files: mine.map(({ path, next }) => ({ path, ...(next !== undefined ? { next } : {}) })) });
   if (!r.ok && r.code === "unchanged") return { text: `${done} main has these files already, so there is nothing to save.${notMine}` };
   if (!r.ok) return fail(`${done} The files were not saved: ${outcomeText(r, "").text}${notMine}`);
@@ -382,14 +400,15 @@ export async function hubRecord(ctx: ToolContext, slug: string, step: string): P
   // the checkout until hub sync finds them on main.
   if (execFileSync("git", ["rev-parse", "HEAD"], { cwd: l.open.root, encoding: "utf8" }).trim() !== since) execFileSync("git", ["reset", "-q", since], { cwd: l.open.root });
   const where = r.save.mr ? `merge request !${r.save.mr.iid} (${r.save.mr.url})` : `branch ${r.save.branch}`;
-  return { text: `${done} Saved ${mine.length} file${mine.length === 1 ? "" : "s"} as ${where}. It merges by itself when hub-guard passes.${nextAfterStage(ctx, l, s, step)}${unpushed(l, slug, step)}${notMine}` };
+  return { text: `${done} Saved ${mine.length} file${mine.length === 1 ? "" : "s"} as ${where}. It merges by itself when hub-guard passes.${s.steps.find((x) => x.id === step)?.status === "returned" ? returnedNote(l, s, step, true) : nextAfterStage(ctx, l, s, step)}${unpushed(l, slug, step)}${notMine}` };
 }
 
-export async function hubSignoff(ctx: ToolContext, step: string, slug: string, decision: "pass" | "return" | "confirm", reason?: string): Promise<ToolResult> {
+export async function hubSignoff(ctx: ToolContext, step: string, slug: string, decision: "pass" | "return" | "confirm" | "reply", reason?: string): Promise<ToolResult> {
   const l = load(ctx);
   if (isResult(l)) return l;
   // With the checkout's files: the verify gate checks the verdicts before anything is saved.
   const r = await saveSignoff({ saver: ctx.saver(l.user), project: l.project, state: l.state, local: l.open.view.specs, user: l.user, slug, step, decision, reason, at: iso(ctx.now()) });
+  if (decision === "reply") return outcomeText(r, `Your answer to the return of ${step}`);
   return outcomeText(r, decision === "pass" ? `Your sign-off of ${step}` : decision === "return" ? `Your return of ${step}` : step === "clarify" || step === "specify" ? "Your only-the-wording-changed" : `Your no change needed for ${step}`);
 }
 

@@ -218,6 +218,18 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
   );
 
   server.registerTool(
+    "hub_reply",
+    {
+      title: "Answer the return of a step",
+      description:
+        "For whoever reworks a returned step: records that nothing had to change, and why, in signoffs.yaml through a merge request in the person's name. The gate then asks its signers again, with this answer. Call it only after the person said nothing had to change and gave the reason in this chat.",
+      inputSchema: z.object({ step: z.string(), slug, reason: z.string().min(1).describe("Why nothing had to change, in the person's words") }),
+      annotations: { destructiveHint: false },
+    },
+    async ({ step: st, slug: s, reason }) => text(await hubSignoff(ctx, st, s, "reply", reason)),
+  );
+
+  server.registerTool(
     "hub_push",
     {
       title: "Push the feature's branch of your team repository",

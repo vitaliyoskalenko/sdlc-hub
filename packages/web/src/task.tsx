@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, type FeatureDetail, type TestRun } from "./api.ts";
 import { RecheckCard } from "./recheck.tsx";
-import { collectTasks, passWhyOf, SCREEN, stagePrompt, stepCommand, TASK_LABEL, TaskCheck, waitsOf } from "./feature.tsx";
+import { collectTasks, passWhyOf, ReplyBox, SCREEN, stagePrompt, stepCommand, TASK_LABEL, TaskCheck, waitsOf } from "./feature.tsx";
 import { SignoffBox } from "./saves.tsx";
 import { RunButton } from "./console.tsx";
 import type { Action } from "./home.tsx";
@@ -358,7 +358,8 @@ function WhatToDo({ detail, id, leave }: { detail: FeatureDetail; id: string; le
   // Epic approves the teams and their leads: they are named first, in the feature's details.
   const names_ = id === "epic" && me.roles.some((r) => r === "pm" || r === "admin");
   const teams = Object.entries(detail.feature?.teams ?? {});
-  const n = (runs ? 1 : 0) + (names_ ? 1 : 0) + (signs ? 1 : 0);
+  const replies = st.status === "returned" && (st.waitingOn ?? []).includes(me.user);
+  const n = (runs ? 1 : 0) + (replies ? 1 : 0) + (names_ ? 1 : 0) + (signs ? 1 : 0);
   return (
     <div class="card todo" id="what-to-do">
       <span class="k">What to do</span>
@@ -394,6 +395,12 @@ function WhatToDo({ detail, id, leave }: { detail: FeatureDetail; id: string; le
                 <pre class="wrap">{prompt}</pre>
               </details>
             )}
+          </li>
+        )}
+        {st.status === "returned" && (st.waitingOn ?? []).includes(me.user) && (
+          <li id="todo-reply">
+            <b>Or, if nothing has to change</b>
+            <ReplyBox detail={detail} id={id} />
           </li>
         )}
         {names_ && (

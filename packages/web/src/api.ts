@@ -300,7 +300,7 @@ export interface SignoffEntry {
   step: string;
   user: string;
   at: string;
-  decision: "pass" | "return" | "confirm";
+  decision: "pass" | "return" | "confirm" | "reply";
   reason?: string;
   bugs?: string[];
   cycle?: number;

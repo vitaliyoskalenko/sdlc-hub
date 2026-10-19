@@ -314,6 +314,15 @@ describe("a step of Engineering a lead gave to a developer", () => {
     expect(at("2026-10-07T15:00:00Z", "2026-10-07T15:30:00Z")).toMatchObject({ status: "signoff", waitingOn: ["taras.m"], reason: "Reworked after the return: AC-03 needs a time limit" });
   });
 
+  it("after a return, an answer that nothing had to change asks the gate's signers again", () => {
+    const fx = before();
+    const signoffs = (extra: string) => ({ ...fx.main, [`docs/features/${slug}/hub/signoffs.yaml`]: `${fx.main[`docs/features/${slug}/hub/signoffs.yaml`] ?? ""}- step: tech-design\n  user: taras.m\n  at: 2026-10-07T13:00:00Z\n  decision: return\n  reason: "Add the retry limit"\n  cycle: 1\n${extra}` });
+    const withSnap = (main: Files) => step({ ...fx, main, hubState: { ...fx.hubState, [`features/${slug}/teams/backend.json`]: f.hubState![`features/${slug}/teams/backend.json`]! } }).steps.find((x) => x.id === "tech-design")!;
+    expect(withSnap(signoffs("")).status).toBe("returned");
+    const answered = withSnap(signoffs('- step: tech-design\n  user: taras.m\n  at: 2026-10-07T14:00:00Z\n  decision: reply\n  reason: "The limit is in §4.2"\n'));
+    expect(answered).toMatchObject({ status: "signoff", waitingOn: ["taras.m"], reason: 'Answered the return ("Add the retry limit"): The limit is in §4.2' });
+  });
+
   it("says a stage that finished in someone's clone is not published yet, instead of running", () => {
     const fx = before();
     const events = ['{"step":"tech-design","event":"started","role":"dev","assistant":"claude","at":"2026-10-07T10:00:00Z"}', '{"step":"tech-design","event":"finished","role":"dev","assistant":"claude","at":"2026-10-07T12:00:00Z"}'].join("\n") + "\n";

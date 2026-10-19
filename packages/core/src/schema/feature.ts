@@ -37,8 +37,11 @@ const signoffEntry = z
     /** The approved file and its content hash. A sign-off records a hash, not a commit. */
     file: z.string().optional(),
     hash: z.string().regex(/^sha256:[0-9a-f]+$/, "Write the hash as sha256:<hex>").optional(),
-    /** pass and return answer a gate; confirm is an owner's "no change needed" after a validation. */
-    decision: z.enum(["pass", "return", "confirm"]).default("pass"),
+    /**
+     * pass and return answer a gate; confirm is an owner's "no change needed" after a validation; reply is the
+     * answer of whoever reworks a returned step, when nothing had to change, with why.
+     */
+    decision: z.enum(["pass", "return", "confirm", "reply"]).default("pass"),
     reason: z.string().min(1).optional(),
     bugs: z.array(z.string()).optional(),
     /** Where a return goes, the same field as in flow.yaml. */
@@ -51,6 +54,7 @@ const signoffEntry = z
     if (e.decision === "confirm" && e.file === undefined)
       ctx.addIssue({ code: "custom", message: "A confirmation of no change names the file and its hash" });
     if (e.decision === "return" && !e.reason) ctx.addIssue({ code: "custom", path: ["reason"], message: "A return needs a reason" });
+    if (e.decision === "reply" && !e.reason) ctx.addIssue({ code: "custom", path: ["reason"], message: "An answer to a return says why nothing had to change" });
     if (e.decision === "return" && e.cycle === undefined) ctx.addIssue({ code: "custom", path: ["cycle"], message: "A return needs a cycle number" });
   });
 export const signoffsSchema = z.array(signoffEntry);

@@ -120,6 +120,10 @@ function entries(slug: string, change: Change, author: string, ctx: GuardContext
       at(`There is no step ${e.step}`);
       continue;
     }
+    if (e.decision === "reply") {
+      if (!ownsStep(person, step.role, feature, ctx)) at(`Only ${ROLE_NAME[step.role] ?? step.role}, who reworks ${step.id}, answers its return; ${author} does not`);
+      continue;
+    }
     if (e.decision === "confirm") {
       if (!ownsStep(person, step.role, feature, ctx)) at(`Only ${ROLE_NAME[step.role] ?? step.role} confirms ${step.id}; ${author} does not`);
       continue;

@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-19: Revision 86, the reworker answers a return when nothing had to change
+
+### decision: reply in signoffs.yaml, from the site or hub_reply
+- **Decision:** Whoever reworks a returned step may answer that nothing had to change, with why. It is an entry of `signoffs.yaml` with `decision: reply` and a reason, saved through a merge request; `hub-guard` lets only the step's role write it, and the save only the person the step came back to. After it, the gate waits for its signers again, with "Answered the return (…): …". The site offers "No change needed…" on the step's panel and the task page; the assistant has `hub_reply`. `hub_record` on a returned step says who returned it, whose the gate is, and to answer with `hub_reply` rather than sign.
+- **Why:** Oleh told his assistant nothing had to change after Petro's return: the stage recorded a finish with nothing new to publish, so the step stayed returned and Petro saw nothing; the assistant then suggested `/hub:signoff`, which is Petro's.
+- **By:** Proposed (from the owner's report).
+
 ## 2026-10-19: Revision 85, after a return the signers stay the signers, and a published rework asks again
 
 ### Each open gate knows its signers; a rework published after the return reopens the sign-off

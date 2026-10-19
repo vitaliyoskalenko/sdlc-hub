@@ -164,6 +164,17 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator('[data-save="pending"], [data-save="refused"]')).toHaveCount(0);
   });
 
+  test("whoever reworks a returned step answers that nothing had to change; the gate asks again, with the answer", async ({ page }) => {
+    // tech-design of order-webhooks came back to Taras above: its runner, as the backend lead.
+    await step(page, "taras.m", "order-webhooks", "tech-design");
+    await page.click("#reply-open");
+    await expect(page.locator("#reply-send")).toBeDisabled();
+    await page.fill("#reply-why", "The upper bound is in §4.2 of sad.md: 24 hours, as the spec asks");
+    await page.click("#reply-send");
+    await expect(page.locator(".sd")).toContainText("Waiting for sign-off", { timeout: 20_000 });
+    await expect(page.locator(".kv")).toContainText('Answered the return ("The retry policy needs an upper bound"): The upper bound is in §4.2 of sad.md');
+  });
+
   test("the admin adds a person on the Team page; it merges and the person gets a script", async ({ page }) => {
     await page.goto(`${DEMO}/people?as=nazar.t`);
     await page.waitForSelector("#people");

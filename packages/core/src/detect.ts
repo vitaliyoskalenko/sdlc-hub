@@ -538,7 +538,9 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     const lastRun = lastEvent(step.id);
     const reworked =
       !!ret && lastRun?.event === "finished" && lastRun.at > ret.at && level === "full" && (!es || es.in === "specs" || sourcesFor(es.in).every((t) => t.source !== "hub-state" || (t.snapshot?.generated_at ?? "") >= lastRun.at));
-    if (ret && gateEval?.level !== "full" && !reworked) {
+    // Or whoever reworks it answered that nothing had to change, and why.
+    const reply = ret ? signoffs.filter((e) => e.step === step.id && e.decision === "reply" && e.at > ret.at).sort(byTime).at(-1) : undefined;
+    if (ret && gateEval?.level !== "full" && !reworked && !(reply && level === "full")) {
       Object.assign(state, { status: "returned", by: ret.user, reason: ret.reason, waitingOn: stepPeople(step) });
     } else if (feature?.ui === false && (step.id === "ux-flows" || step.id === "screens")) {
       Object.assign(state, { status: "skipped", reason: "No user interface: ui: false in feature.yaml" });
@@ -546,7 +548,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
       Object.assign(state, { status: "skipped", reason: "No team of this feature publishes a contract" });
     } else if (level === "full") {
       if (needsSignoff && gateEval!.level !== "full") {
-        Object.assign(state, { status: "signoff", waitingOn: gateEval!.missingSigners ?? [], ...(gateEval!.stale ? { stale: true, reason: "Changed since sign-off" } : {}), ...(reworked ? { reason: `Reworked after the return: ${ret!.reason}` } : {}) });
+        Object.assign(state, { status: "signoff", waitingOn: gateEval!.missingSigners ?? [], ...(gateEval!.stale ? { stale: true, reason: "Changed since sign-off" } : {}), ...(reply ? { reason: `Answered the return ("${ret!.reason}"): ${reply.reason}`, by: reply.user } : reworked ? { reason: `Reworked after the return: ${ret!.reason}` } : {}) });
         const by = evals.find((e) => e.by)?.by;
         if (by) state.by = by;
       } else {

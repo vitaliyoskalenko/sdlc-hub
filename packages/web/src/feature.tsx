@@ -726,6 +726,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
         </p>
       )}
       {signs && <SignoffBox slug={slug} step={id} passWhy={passWhyOf(id, detail)} />}
+      <ReplyBox detail={detail} id={id} />
       {SCREEN[id] && (
         <div class="row">
           <button type="button" class="btn" data-screen={SCREEN[id]![0]} onClick={() => go(`/features/${slug}/${SCREEN[id]![0]}`)}>
@@ -1343,6 +1344,53 @@ function Tasks({ detail, params }: { detail: FeatureDetail; params: URLSearchPar
       </div>
       <SourceNote detail={detail} />
     </>
+  );
+}
+
+/**
+ * For whoever reworks a returned step: when nothing has to change, they answer the return with why, and the gate asks
+ * its signers again. A rework itself needs no answer: once published, it asks them again by itself.
+ */
+export function ReplyBox({ detail, id }: { detail: FeatureDetail; id: string }) {
+  const { me, project } = useApp();
+  const [open, setOpen] = useState(false);
+  const [why, setWhy] = useState("");
+  const { run, busy, problem } = useAction();
+  const st = detail.state.steps.find((x) => x.id === id);
+  const pending = usePending(detail.state.slug, "signoff").filter((x) => x.meta?.["step"] === id && x.meta?.["decision"] === "reply");
+  if (st?.status !== "returned" || !(st.waitingOn ?? []).includes(me.user)) return null;
+  const signers = st.signers?.length ? names(project, st.signers).replace(/\.$/, "") : "the signers";
+  return (
+    <div class="card" id="reply-box">
+      <span class="k">Nothing to change?</span>
+      <p class="muted">
+        {st.by ? personName(project, st.by) : "The signer"} sent it back: "{st.reason}". If you rework it, it goes back to {signers} once it is published. If nothing has to change, answer the return and say why: {signers} read it and sign it or return it again.
+      </p>
+      {pending.length ? (
+        <PendingList saves={pending} />
+      ) : (
+        <>
+          <button type="button" class="btn" id="reply-open" aria-expanded={open} onClick={() => setOpen(!open)}>
+            No change needed…
+          </button>
+          {open && (
+            <div class="returnform">
+              <label class="k" for="reply-why">
+                Why nothing has to change
+              </label>
+              <textarea id="reply-why" value={why} onInput={(e) => setWhy((e.target as HTMLTextAreaElement).value)} placeholder="For example: AC-03's limit is in §4.2 of sad.md, as the spec asks" />
+              <div class="row">
+                <button type="button" class="btn pri" id="reply-send" disabled={!why.trim() || busy} onClick={() => void run("signoff", { slug: detail.state.slug, step: id, decision: "reply", reason: why }).then((ok) => ok && setOpen(false))}>
+                  Send the answer
+                </button>
+                {!why.trim() && <span class="reason">Write why first: {signers} read it.</span>}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      {problem}
+    </div>
   );
 }
 
