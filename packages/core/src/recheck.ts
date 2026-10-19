@@ -3,6 +3,7 @@
 // the contract. Its owner runs the step again, or confirms that nothing needs to change (a `confirm` sign-off).
 // Everything comes from git: the time each file last landed on main, and the text of a file at a time.
 
+import { contentHash } from "./content/hash.ts";
 import type { Signoff } from "./schema/feature.ts";
 import type { Project } from "./detect.ts";
 import type { FileSource } from "./source.ts";
@@ -37,22 +38,34 @@ const STARTS_ITEM = new RegExp(String.raw`^(\s*)(?:[-*+]|\d+\.)\s+\**(${ID})\b`)
 /**
  * The text that defines each id of a markdown file: a heading that starts with the id owns the lines up to the next
  * heading of its level or above; a list item that starts with the id owns its line and the lines indented under it.
- * An id named inside a sentence is a reference, not a definition.
+ * An id named inside a sentence is a reference, not a definition. Only the first block of an id defines it: a later
+ * one, such as "- AC-01: one unit test" under the test plan, refers to it.
  */
 export function idBlocks(md: string): Map<string, string> {
   const out = new Map<string, string[]>();
-  let open: { id: string; level?: number; indent?: number } | undefined;
+  let open: { id: string; level?: number; indent?: number; again?: boolean } | undefined;
   for (const line of md.replace(/\r\n?/g, "\n").split("\n")) {
     const h = STARTS_HEADING.exec(line);
     const li = STARTS_ITEM.exec(line);
     const heading = HEADING.exec(line);
-    if (h) open = { id: h[2]!, level: h[1]!.length };
-    else if (li) open = { id: li[2]!, indent: li[1]!.length };
+    const again = (id: string) => out.has(id) && open?.id !== id;
+    if (h) open = { id: h[2]!, level: h[1]!.length, again: again(h[2]!) };
+    else if (li) open = { id: li[2]!, indent: li[1]!.length, again: again(li[2]!) };
     else if (open && heading && (open.level === undefined || heading[1]!.length <= open.level)) open = undefined;
     else if (open?.indent !== undefined && line.trim() && line.length - line.trimStart().length <= open.indent) open = undefined;
-    if (open) out.set(open.id, [...(out.get(open.id) ?? []), line]);
+    if (open && !open.again) out.set(open.id, [...(out.get(open.id) ?? []), line]);
   }
   return new Map([...out].map(([id, lines]) => [id, lines.join(" ").replace(/\s+/g, " ").trim()]));
+}
+
+/** How many headings of a markdown text start with each id: more than one defines it twice. */
+export function headingIds(md: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const line of md.replace(/\r\n?/g, "\n").split("\n")) {
+    const id = STARTS_HEADING.exec(line)?.[2];
+    if (id) out.set(id, (out.get(id) ?? 0) + 1);
+  }
+  return out;
 }
 
 /** The ids whose definition differs between two versions, and those added or removed. */
@@ -121,13 +134,29 @@ export function rechecksFor(x: RecheckInput): Recheck[] {
     .map((e) => e.at)
     .sort()
     .at(-1);
-  const causes = (on: Basis[], after: string, refs: Set<string> | null): RecheckCause[] =>
+  /**
+   * A confirmation made against a file as it is now covers every change of it until then, whenever it is dated: an
+   * edit on the site and its confirmation merge together, so the entry is dated before the change lands on main. The
+   * PO's "only the wording changed" covers the spec for every step; an owner's covers their step (a lead's, their team).
+   */
+  const coveredNow = (step: string, team: string | undefined, path: string, now: string) => {
+    const hash = contentHash(now);
+    return x.signoffs.some(
+      (e) =>
+        e.decision === "confirm" &&
+        e.file === path &&
+        e.hash === hash &&
+        ((path === `${dir}/spec.md` && (e.step === "specify" || e.step === "clarify")) || (e.step === step && (team === undefined || x.teamOf(e.user) === team))),
+    );
+  };
+  const causes = (step: string, team: string | undefined, on: Basis[], after: string, refs: Set<string> | null): RecheckCause[] =>
     on.flatMap(([rel, by]): RecheckCause[] => {
       const path = `${dir}/${rel}`;
       const since = rel === "spec.md" && wording && wording > after ? wording : after;
       const at = h.changedAt(path);
       if (!at || at <= since) return [];
       const now = x.specs.read(path);
+      if (now !== undefined && coveredNow(step, team, path, now)) return [];
       // Not there yet at that time (a record dated before its file landed): compare with its first version, unless
       // that is the only one.
       const first = h.firstAt(path);
@@ -167,7 +196,7 @@ export function rechecksFor(x: RecheckInput): Recheck[] {
     if (!landed) continue;
     const since = [landed, confirmed(dep.step)].filter((t): t is string => !!t).sort().at(-1)!;
     const text = dep.doc === "contracts" ? x.specs.list(doc).map((p) => x.specs.read(p) ?? "").join("\n") : (x.specs.read(doc) ?? "");
-    const because = causes(dep.on, since, idsIn(text));
+    const because = causes(dep.step, undefined, dep.on, since, idsIn(text));
     if (because.length) out.push({ step: dep.step, file: doc, because });
   }
 
@@ -179,7 +208,7 @@ export function rechecksFor(x: RecheckInput): Recheck[] {
     for (const t of x.teams) {
       const on: Basis[] = [["spec.md", "ids"], ["screens.md", "file"]];
       const since = [t.finished ?? tasksAt, confirmed("tasks", t.id)].filter((v): v is string => !!v).sort().at(-1)!;
-      const because = causes(on, since, t.acs ? new Set(t.acs) : null);
+      const because = causes("tasks", t.id, on, since, t.acs ? new Set(t.acs) : null);
       if (t.id !== x.contractTeam && x.contractTeam) because.push(...folderChanged(`${dir}/contracts`, since));
       if (because.length) out.push({ step: "tasks", file: t.id, team: t.id, because });
     }

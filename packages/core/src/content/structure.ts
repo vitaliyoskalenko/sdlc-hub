@@ -174,3 +174,39 @@ export function checkRegionEdit(base: string | undefined, next: string, region: 
 }
 
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Where the body of a section that appears once sits: after its heading line, up to the next heading of its level or above. */
+function bodySpan(text: string, heading: string): { from: number; to: number; endOfFile: boolean } {
+  const found = parseStructure(text).sections.filter((s) => s.heading === heading);
+  if (found.length !== 1) throw new Error(found.length ? `"${heading}" appears more than once` : `There is no section "${heading}"`);
+  const s = found[0]!;
+  const nl = text.indexOf("\n", s.start);
+  return { from: nl < 0 || nl >= s.end ? s.end : nl + 1, to: s.end, endOfFile: s.end === text.length };
+}
+
+/** The text of one section without its heading, its blank lines around trimmed: what an editor of that section shows. */
+export function sectionBody(text: string, heading: string): string | undefined {
+  try {
+    const { from, to } = bodySpan(text, heading);
+    const core = text.slice(from, to).replace(/^\n+/, "").replace(/\s+$/, "");
+    return core ? `${core}\n` : "";
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The text with the body of one section replaced, its heading and everything else byte for byte as they were. The
+ * blank lines around the old body go around the new one too, so the next heading keeps its separation.
+ */
+export function replaceSectionBody(text: string, heading: string, body: string): string {
+  const { from, to, endOfFile } = bodySpan(text, heading);
+  const old = text.slice(from, to);
+  const lead = /^\n*/.exec(old)![0];
+  const tail = /\s*$/.exec(old.slice(lead.length))![0];
+  const core = body.replace(/^\n+/, "").replace(/\s+$/, "");
+  // A heading that was the file's last line, with no line break after it, gets one before its new body.
+  const brk = from === to && endOfFile && !text.endsWith("\n") && core ? "\n" : "";
+  const end = tail || (core && (!endOfFile || brk) ? "\n" : "");
+  return text.slice(0, from) + brk + (core ? `${lead}${core}${end}` : old.trim() ? `${lead}${tail}` : old) + text.slice(to);
+}

@@ -40,3 +40,4 @@ export * from "./waits.ts";
 export * from "./uninstall.ts";
 export * from "./mcp.ts";
 export * from "./adopt.ts";
+export * from "./edit.ts";

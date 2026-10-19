@@ -117,6 +117,26 @@ function rulesFor(person: Person, ctx: AccessContext): Rule[] {
   return sources.map(parseRule);
 }
 
+/**
+ * How much of a file a person may write by their roles: all of it, only some regions (a section or a front matter
+ * key), or nothing. The site uses it to offer an editor; the guard still judges the change itself.
+ */
+export type WriteScope = { kind: "file"; rule: string } | { kind: "regions"; regions: Region[] } | { kind: "none" };
+
+export function writeScope(user: string, path: string, ctx: AccessContext): WriteScope {
+  const person = ctx.roles.people.find((p) => p.user === user);
+  if (!person) return { kind: "none" };
+  const given = givenStep(person, ctx, path);
+  if (given) return { kind: "file", rule: `${given}, which the lead gave to ${person.user} (assignments.yaml)` };
+  const regions: Region[] = [];
+  for (const rule of rulesFor(person, ctx)) {
+    if (!rule.match(path) || rule.keys) continue;
+    if (!rule.region) return { kind: "file", rule: rule.source };
+    regions.push(rule.region);
+  }
+  return regions.length ? { kind: "regions", regions } : { kind: "none" };
+}
+
 /** Files that only grow: a new version keeps every entry of the old one. */
 const SIGNOFFS = picomatch([`${F}/hub/signoffs.yaml`, `${F}/hub/task-checks.yaml`, `${F}/hub/assignments.yaml`], { dot: true });
 const BUG = picomatch(`${F}/hub/bugs/*.md`, { dot: true });
