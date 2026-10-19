@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Oct 19, 2026 · @Vitaliy · revision 89
+Oct 19, 2026 · @Vitaliy · revision 90
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -500,7 +500,7 @@ There is one site for everyone; the role decides the home page and which buttons
 | Home | Project statistics first, then the next actions for your role beside the role's numbers, then the features in progress | Open an action as a task page over the screen, copy a command, sign off, open a feature |
 | Features | Every feature in two views. List: stage, progress, what it waits on, cost. Graph: the role-lane flow with one track per feature | Switch between list and graph, open a feature at a chosen step |
 | Feature: Flow | The role-lane map with a live status per step: done, running, waiting for sign-off, returned, blocked, skipped, missed (with a warning) | Open a step for its files, the prompt for your assistant and the sign-off |
-| Feature: Documents | Rendered documents with "needs validation" and "changed since sign-off" badges | Light edits, start a validation |
+| Feature: Documents | Rendered documents with "needs validation" and "changed since sign-off" badges | Light edits by whoever keeps the document, checked as they are typed (see "Light edits of a document"); start a validation |
 | Feature: Tasks | Dependency graph and list per team, with cross-team waits from the `<team-id>:<task-id>` references. An unknown reference shows as a warning | Filter by team, open the task file |
 | Feature: QA | Criterion by platform matrix, bugs, test runs, the final decision | Add a bug, change its status, record the decision |
 | Feature: Release | Go or no-go, ordered checklist, rollout, watch period | Tick checklist items, record the rollout stage |
@@ -542,6 +542,7 @@ Several things help a first-time user. Each feature page starts with a Now strip
 | --- | --- |
 | Feature title, links, owner, estimates | PO, PM |
 | Wording of a story or criterion, when its meaning stays the same | PO |
+| Light edits of a document the person keeps: the spec and `CONTEXT.md` (PO), the flows and the screens (designer), `sad.md` and `data-model.md` (the contract team's lead, or the developer given that step), `test-plan.md` and the spec's `## Test plan` section (QA) | Whoever `roles.yaml` lets write the file |
 | A bug: create, edit, assign a team, change status | QA; the owning team for status |
 | Sign-offs, returns and the QA decision at `qa-final` | The owner of that gate |
 | Release checklist and rollout stage | Ops |
@@ -550,6 +551,24 @@ Several things help a first-time user. Each feature page starts with a Now strip
 
 Everything else, such as a new criterion, changed behaviour, the contract or the tasks, goes through the assistant.
 
+### Light edits of a document
+
+Documents opens an editor on a Markdown document for whoever may write it by `roles.yaml` (the same rules as `hub-guard`): the whole file, or for a rule limited to one section only that section, with the rest of the file kept byte for byte. `.size`, `.route`, `contracts/` and the hub's own files are not edited there; each says where it changes instead. The editor has formatting tools (headings, bold, italic, code, links, bulleted, numbered and check lists, quotes, code blocks, tables, undo and redo), list continuation on Enter, a preview, and the changes line by line. An unsaved draft is kept in the browser until it is saved or dropped.
+
+While the person types, the local server checks the edit against this checkout and shows the result. It uses no LLM. These stop the save:
+
+- What `hub-guard` would refuse.
+- A story, criterion or requirement added to or removed from the spec, or a screen to or from `screens.md`, or one defined by two headings: that changes what is built, so it goes through the step in the assistant, whose command the site shows. Ids named again under the spec's `## Test plan` refer to criteria; they do not define them.
+- Front matter that no longer parses, or is gone.
+- A heading the engine's evidence reads (`section:<file>#<heading>`, such as `## Test plan`) gone or renamed.
+- An empty document.
+
+These are shown to look at: a section heading gone or renamed, an id the edit names that the spec does not define (a screen counts once the flows or the screens name it), an open question of the spec removed or ticked without an answer, front matter keys gone, the document's step running now, and the document changed since it was opened.
+
+The check also says what the save does. Each gate whose current sign-off approves the document goes stale, and the step waits for its signers again. Each finished document built on this one is marked "needs validation" by the rules of "After a product owner changes the spec", unless the release is under way. When a story or criterion of the spec has new words, the PO must say that only the wording changed; otherwise the save is refused and the site offers `run clarify` instead. With that word, the same merge request signs again each stale gate the person owns (the PO's clarify), and confirms the marked documents that are the person's: for the spec, the PO's "Only the wording changed" (a `confirm` entry for `clarify` with `spec.md`), unless earlier changes of the spec still wait for validation; for another document, a `confirm` of each of the person's own steps it marks, with the edited file. A gate of another role is never signed for it: the designer's edit of signed flows waits for the PO.
+
+The save is one merge request in the person's name, built on `main` of the remote. When the document changed on `main` since it was opened, the edit is merged into the newer text three-way; if the same lines changed, it is refused and nothing is pushed. The merged text is checked again, then by `hub-guard` as every save is.
+
 ### After a product owner changes the spec
 
 1. The hub finds what changed from the history of `main`, not from a mark on save. A step's document has the time it landed on `main` (a merged merge request counts at its merge). The spec as it was then is compared with the spec now, story by story and criterion by criterion: an id that starts a heading or a list item (`### AC-04 …`, `- **US-02** …`) owns the text up to the next one. A change of spacing is no change.
@@ -557,7 +576,7 @@ Everything else, such as a new criterion, changed behaviour, the contract or the
 3. Home counts the documents to recheck, and each owner gets it in their next actions and on the feature: the designer for the flows and screens, the contract team's lead for the technical design, the data model and the contract, each team's lead for their tasks (their team is told too), and QA for the test plan.
 4. The site offers `/hub:validate tasks-issues` to copy. When the admin has enabled headless runs, a Validate button starts the assistant in read-only mode instead.
 5. The assistant reports, for each document, either consistent or a list of conflicts with a proposed fix. It edits nothing. The local server writes the report to `hub/validation/<timestamp>.md`.
-6. Each owner clears their mark by running their stage again, or by choosing "No change needed", on the site or with `hub_confirm` after `/hub:validate`, which is recorded in `signoffs.yaml` as an entry with `decision: confirm` for their own step, with the file they checked against and its hash. A lead's confirmation of the tasks counts for their own team.
+6. Each owner clears their mark by running their stage again, or by choosing "No change needed", on the site or with `hub_confirm` after `/hub:validate`, which is recorded in `signoffs.yaml` as an entry with `decision: confirm` for their own step, with the file they checked against and its hash. A lead's confirmation of the tasks counts for their own team. A confirmation whose hash matches the file as it is now covers every change of that file until then, whenever it is dated: a light edit and its confirmation merge together, so the entry is dated before the change lands.
 7. The hub keeps each changed story's or criterion's text before and after. The site shows them to the owners and, open, to the product owner; `hub_status` lists them, and `/hub:validate` says for each whether its meaning changed or only its words. When no criterion changed in meaning, the product owner chooses "Only the wording changed" instead: a `decision: confirm` entry for `clarify` with `spec.md`. The spec's changes up to then count for no document.
 
 ## Roles and access

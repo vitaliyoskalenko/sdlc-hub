@@ -79,7 +79,9 @@ Claims 8 to 13 were found while planning phase 1, 14 to 17 while building phase 
 ## Not built yet in phase 2
 
 - **Saving: built in revision 66.** A save that conflicts with a newer `main` is merged onto it once: each file three-way, and `signoffs.yaml`, which only grows, keeps both sides' entries. If lines still conflict, the person keeps their version or takes the newer one. A save made offline is queued and sent at the next look at the saves or `hub sync`. On GitLab CE 19.4.1 a force push drops merge-when-pipeline-succeeds, so the saver pushes a moved save with the push options again. They set it on the same merge request, which then merged in the person's name (probe, 9 October 2026). GitHub keeps auto-merge after the force push: a pull request moved this way merged with the new content (github.com, 10 October 2026).
-- **Other saves.** The PM edits a feature's title and links and the token estimate on the site. The wording of a story still needs a merge request by hand.
+- **Other saves.** The PM edits a feature's title and links and the token estimate on the site. Since revision 90 the owners of a document edit its words on Documents (the PO the wording of a story or criterion).
+- **QA's test plan inside the spec turns clarify stale.** A sign-off approves the hash of the whole file, so QA's edit of `## Test plan` in `spec.md` (on the site, or SDD's `plan-tests` for size XS or S and the quick route) makes the PO's clarify sign-off stale, and clarify waits for the PO again. The site says so before the save. Open: whether clarify should approve the spec without its test plan section.
+- **Light edits were not tried by real people.** The checks are the hub's own reading of two texts; whether a PO judges "only the wording" well, and whether the warnings are the right ones, needs a pilot.
 - **GitHub: still to come (claim 5).**
   - Advisory mode on GitHub Free with private repositories is built but not run: the test organization's repositories are public.
   - A person whose clone uses SSH alone has no token for saving from the site; `hub doctor` warns, and says how to sign in (`gh auth login`, `gh auth setup-git`).

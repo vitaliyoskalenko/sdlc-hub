@@ -38,7 +38,7 @@ All screenshots show a made-up project: an online marketplace with six features,
 | ![The flow of a feature](docs/screenshots/flow.png) **A feature's flow.** The step it is at, who it waits on, and the command to run in the assistant. | ![Tasks across teams](docs/screenshots/tasks.png) **Tasks.** Each team's tasks and the waits between teams, from their trackers. |
 | ![QA](docs/screenshots/qa.png) **QA.** Acceptance criteria by platform, bugs, test runs from CI and the final check. | ![Release](docs/screenshots/release.png) **Release.** Smoke check, acceptance, go or no-go, checklist, rollout and the watch period. |
 | ![Costs](docs/screenshots/costs.png) **Costs.** Tokens and API-equivalent cost by step, against the estimate. Per person only for the admin and the PM. | ![Team](docs/screenshots/team.png) **Team.** People, roles, what each role may change, and each person's setup script. |
-| ![Documents](docs/screenshots/documents.png) **Documents.** Every document of a feature, its owner, and whether its sign-off is current. | ![Your guide](docs/screenshots/guide.png) **Your guide.** What to type and what to look at, for your role. |
+| ![Documents](docs/screenshots/documents.png) **Documents.** Every document of a feature, its owner, and whether its sign-off is current. Its owner edits its words there, checked as they type. | ![Your guide](docs/screenshots/guide.png) **Your guide.** What to type and what to look at, for your role. |
 
 More: [features list](docs/screenshots/features.png), [releases](docs/screenshots/releases.png), [settings](docs/screenshots/settings.png), [help](docs/screenshots/help.png), [a phone](docs/screenshots/phone.png).
 

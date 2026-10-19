@@ -2,6 +2,18 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-19: Revision 90, light edits of documents on the site, checked before they are saved
+
+### Whoever keeps a document edits its words on Documents; the hub reads the edit and says what it would do
+- **Decision:** Documents offers Edit on a Markdown document to whoever `roles.yaml` lets write it (the whole file, or only the section a rule names, such as QA's `## Test plan` in `spec.md`), with an editor's tools, a preview and the changes line by line. As the person types, the local server checks the edit with no LLM: what `hub-guard` would refuse, stories, criteria and screens added, removed or defined twice (refused: that goes through the step in the assistant), front matter, sections the engine reads as evidence, open questions, ids nothing defines, the running step and a newer text on main. It also says what the save does: the sign-offs it makes stale and the documents it marks "needs validation". A reworded story or criterion needs the PO's word that only the wording changed; with it, the same merge request signs again the gates the person owns and confirms the marked documents that are theirs (for the spec, the PO's Only the wording changed, unless earlier changes still wait). A gate of another role is never re-signed for it. The save is built on main of the remote, merged three-way into a newer text or refused on the same lines, and checked again.
+- **Why:** The owner asked for editing on the site where the role allows it, with an analysis after the edit so the documents do not drift apart. The specification already had "light edits" on Documents and the PO's rewording of a criterion, and the wording of a story still needed a merge request by hand. Extending it to every owner of a document keeps one rule (roles.yaml) and one meaning of a sign-off (the text it approved).
+- **By:** Owner (editing documents with an analysis); proposed (the scope, the checks, what is refused, re-signing only one's own gates).
+
+### A confirmation against the file as it is now covers its earlier changes
+- **Decision:** In the rechecks, a `confirm` entry whose hash matches the file as it is now covers every change of that file until then, whatever its date. A criterion named again under the spec's test plan no longer extends the criterion's text.
+- **Why:** An edit and its confirmation merge in one merge request, so the entry is dated before the change lands and a time comparison alone would mark the documents anyway. And a test plan line `- AC-01: one unit test` made a change of the plan look like a change of AC-01.
+- **By:** Proposed.
+
 ## 2026-10-19: Revision 89, open questions on the site; the PO answers the spec's there
 
 ### The spec's and the designs' open questions, tied to their step, answered or linked

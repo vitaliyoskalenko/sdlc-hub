@@ -112,6 +112,26 @@ The hub compares the text under each id, so it cannot tell a reworded criterion 
 
 When no criterion changed in meaning, the PO chooses **Only the wording changed** on Documents, or confirms it after `/hub:validate`. Every mark this spec change caused goes at once. A later change of the spec counts again. The assistant's reading never clears a mark on its own: a person confirms.
 
+### Someone rewords a document on the site
+
+Whoever keeps a document may change its words on the site: open it on the feature's Documents and choose **Edit**. The PO keeps the spec, the designer the flows and the screens, the contract team's lead the technical design and the data model, and QA the test plan and the spec's `## Test plan` section (QA edits only that section there). The editor has the usual tools (headings, bold, italic, code, links, lists, checklists, quotes, code blocks, tables, undo) and shows a preview and the changes line by line.
+
+While you type, the hub checks the edit and says what would stop the save and what to look at:
+
+- **What `hub-guard` would refuse**, by the same role rules.
+- **A story, criterion or screen added, removed or defined twice.** That changes what is built, so it goes through the step in the assistant (`/hub:run <step> <slug>`), not the site.
+- **The front matter**, which must stay valid; **a section the hub reads as evidence**, such as `## Test plan`, which must keep its heading; other sections gone or renamed.
+- **An id nothing defines**, such as `AC-09` in the flows when the spec has no AC-09.
+- **An open question removed by hand**: answer it with Answer… instead, so the answer stays beside it.
+- **The step is running**, or **the document changed since you opened it**: the save merges your edit into the newer text, or says which lines conflict.
+
+And it says what the save would do:
+
+- **Sign-offs.** A sign-off approves the text as it was. After the edit the step waits for its signers again, unless the gate is yours: then **Only the wording changed** signs it again in the same save.
+- **Documents built on this one.** They will show needs validation, as when the document changes through the assistant. With **Only the wording changed**, the PO's edit of the spec marks none of them, and an owner's edit confirms their own steps (the designer's flows, for their screens). For the spec this is required when a story or criterion has new words: the site changes only the wording. When earlier changes of the spec still wait for validation, the PO's word does not clear them.
+
+The save is one merge request in your name: the document and, with Only the wording changed, the entries in `signoffs.yaml`.
+
 ### The designer changes the screens
 
 The designer runs `/hub:run screens <slug>`. Their own mark on screens goes, and each team's tasks are marked: the screens are what the client teams build.
@@ -157,6 +177,8 @@ stateDiagram-v2
 **I ran the step again and the mark is still there.** The step left the document as it was, so nothing new landed. If the document still holds, choose No change needed.
 
 **Why is my document marked when only the wording changed?** The hub compares the text under each id. Ask the PO to choose Only the wording changed, or confirm your own step.
+
+**I reworded a document on the site. Why does the step wait for a sign-off again?** A sign-off approves the text it was given. If the gate is yours, tick Only the wording changed and the save signs it again; otherwise its owner signs the new text.
 
 **Who may choose No change needed?** The owner of the step, as the table above says. The `hub-guard` job refuses it from anyone else. A lead's answer for the tasks counts for their own team only.
 
