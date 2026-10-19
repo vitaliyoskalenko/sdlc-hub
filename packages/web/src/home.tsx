@@ -4,7 +4,7 @@ import type { Person, ProjectInfo, Save, Summary } from "./api.ts";
 import { sentDecision, YourSaves } from "./saves.tsx";
 import { roleOf, STEP } from "./text.ts";
 import { recheckActions } from "./recheck.tsx";
-import { Kpi, Link, listOf, names, personName, Pill, Progress, RoleChip, roleLabel, StatusPill, taskLabel, teamName, useApp, waitingTeams, waitText, WatchText } from "./ui.tsx";
+import { Kpi, Link, listOf, names, personName, Pill, sentence, Progress, RoleChip, roleLabel, StatusPill, taskLabel, teamName, useApp, waitingTeams, waitText, WatchText } from "./ui.tsx";
 
 export interface Action {
   slug: string;
@@ -54,7 +54,7 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
       out.push(
         f.unpublished
           ? { slug: f.slug, step: f.current, kind, tag: "Not published", title: `${f.current} finished in ${f.slug}, not published yet`, text: `${f.by ? personName(project, f.by) : "Someone"} finished it; it shows once feat/${f.slug} is pushed and the team's pipeline publishes it.` }
-          : { slug: f.slug, step: f.current, kind, tag: "In progress", title: `${f.current} is running in ${f.slug}`, text: f.by ? `Started by ${names(project, [f.by]).replace(/\.$/, "")}.` : "Work is in progress." },
+          : { slug: f.slug, step: f.current, kind, tag: "In progress", title: `${f.current} is running in ${f.slug}`, text: f.by ? sentence(`Started by ${names(project, [f.by])}`) : "Work is in progress." },
       );
     // The current step's result is only in this machine's clone of the team's repository: nobody else sees it yet.
     if (f.localOnly && me.roles.includes("dev") && me.team) {

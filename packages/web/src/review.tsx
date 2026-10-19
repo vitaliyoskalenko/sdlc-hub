@@ -1,7 +1,7 @@
 // What a sign-off approves, shown before it is saved: the gate's rule, who did the step and when, how a return was
 // answered, each document of the step with a way to read it, and what happens next. Sign off here saves it.
 
-import { useEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import type { FeatureDetail } from "./api.ts";
 import { teamFileLinks } from "./feature.tsx";
 import { STEP } from "./text.ts";
@@ -12,7 +12,8 @@ const SIGNED: Record<string, [string, string]> = { current: ["ok", "signed as it
 export function SignoffReview({ detail, step, busy, onConfirm, onClose }: { detail: FeatureDetail; step: string; busy: boolean; onConfirm: () => void; onClose: () => void }) {
   const { project, go } = useApp();
   const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
+  // At once on render, not after paint: an Escape pressed right away still closes it.
+  useLayoutEffect(() => {
     ref.current?.focus();
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     addEventListener("keydown", key);

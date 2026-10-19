@@ -9,7 +9,7 @@ import { SignoffBox } from "./saves.tsx";
 import { RunButton } from "./console.tsx";
 import type { Action } from "./home.tsx";
 import { hubCmd, roleOf, STEP } from "./text.ts";
-import { Cmd, jiraKey, names, personName, Pill, roleLabel, signersText, StatusPill, taskLabel, teamName, useApp, WaitMark } from "./ui.tsx";
+import { Cmd, jiraKey, names, personName, Pill, roleLabel, sentence, signersText, StatusPill, taskLabel, teamName, useApp, WaitMark } from "./ui.tsx";
 
 const SEVERITY: Record<string, string> = { critical: "bad", high: "bad", medium: "warn", low: "mute" };
 const BUG_STATUS: Record<string, string> = { open: "bad", fixing: "warn", retest: "info", closed: "ok", rejected: "mute" };
@@ -78,7 +78,7 @@ export function TaskPage({ action, close, open = true }: { action: Action; close
           <p>{action.text}</p>
           {!open && (
             <p class="donenote" id="sheet-done">
-              {"\u2713"} Done: this no longer waits for you.{f ? ` ${f.slug} is at ${f.current} now${f.waitingOn.length ? `, with ${names(project, f.waitingOn)}` : ""}.` : ""}
+              {"\u2713"} Done: this no longer waits for you.{f ? ` ${sentence(`${f.slug} is at ${f.current} now${f.waitingOn.length ? `, with ${names(project, f.waitingOn)}` : ""}`)}` : ""}
             </p>
           )}
           {/* Where the work is, first: the step on its screen, or the feature. */}
@@ -107,7 +107,7 @@ export function TaskPage({ action, close, open = true }: { action: Action; close
                 <>
                   {" "}
                   · now at step {i + 1}, {f.current} <StatusPill status={f.status} />
-                  {f.waitingOn.some((u) => u !== me.user) && <span class="muted"> with {names(project, f.waitingOn).replace(/\.$/, "")}</span>}
+                  {f.waitingOn.some((u) => u !== me.user) && <span class="muted"> with {names(project, f.waitingOn)}</span>}
                   <WaitMark project={project} f={f} />
                 </>
               ) : null}
@@ -121,8 +121,9 @@ export function TaskPage({ action, close, open = true }: { action: Action; close
                 </>
               )}
             </p>
-            <Detail action={action} detail={d} leave={leave} />
-            {cmd && action.kind !== "step" && (
+            {/* Once it no longer waits for this person, there is nothing to run or sign here. */}
+            {open && <Detail action={action} detail={d} leave={leave} />}
+            {open && cmd && action.kind !== "step" && (
               <div class="card">
                 <span class="k">In your assistant</span>
                 <Cmd text={cmd} />
@@ -409,7 +410,7 @@ function WhatToDo({ detail, id, leave }: { detail: FeatureDetail; id: string; le
             <span class="muted">{text?.what ?? ""}</span>
             {teams.length ? (
               <span class="muted">
-                {"\u2713"} {teams.map(([t, x]) => `${teamName(project, t)}: ${names(project, [x.lead]).replace(/\.$/, "")}`).join(" · ")}
+                {"\u2713"} {teams.map(([t, x]) => `${teamName(project, t)}: ${names(project, [x.lead])}`).join(" · ")}
                 {detail.feature?.ui === false ? " · no user interface" : ""}
               </span>
             ) : (

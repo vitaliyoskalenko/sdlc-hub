@@ -690,7 +690,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
           <>
             <span class="k">Teams</span>
             <span id="epic-teams">
-              {teams.length ? teams.map(([t, x]) => `${teamName(project, t)}: ${names(project, [x.lead]).replace(/\.$/, "")}`).join(" · ") : "None named yet"}
+              {teams.length ? teams.map(([t, x]) => `${teamName(project, t)}: ${names(project, [x.lead])}`).join(" · ") : "None named yet"}
               {teams.length && detail.feature?.ui === false ? " · no user interface" : ""}
               {editsDetails && st.status !== "done" && (
                 <>
@@ -1366,7 +1366,7 @@ export function ReplyBox({ detail, id }: { detail: FeatureDetail; id: string }) 
   const st = detail.state.steps.find((x) => x.id === id);
   const pending = usePending(detail.state.slug, "signoff").filter((x) => x.meta?.["step"] === id && x.meta?.["decision"] === "reply");
   if (st?.status !== "returned" || !(st.waitingOn ?? []).includes(me.user)) return null;
-  const signers = st.signers?.length ? names(project, st.signers).replace(/\.$/, "") : "the signers";
+  const signers = st.signers?.length ? names(project, st.signers) : "the signers";
   return (
     <div class="card" id="reply-box">
       <span class="k">Nothing to change?</span>

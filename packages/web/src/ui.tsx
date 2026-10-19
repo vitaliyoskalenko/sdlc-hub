@@ -305,6 +305,9 @@ export function listOf(items: string[]): string {
   return items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
+/** Ends a sentence with one full stop, whether or not it ends with a name's initial ("Taras M."). */
+export const sentence = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);
+
 /** "backend:T2" → "Backend T2" */
 export function taskLabel(project: ProjectInfo, ref: string): string {
   const [team, task] = ref.split(":");

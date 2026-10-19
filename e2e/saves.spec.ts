@@ -49,9 +49,7 @@ test.describe.serial("saves from the site", () => {
     await expect(review).toContainText("Sign off clarify of");
     await expect(review).toContainText("You approve: The spec is ready");
     await expect(review.locator('[data-review-doc="spec.md"]')).toContainText("Read it");
-    // The PM's tab opened after this one: bring this one to the front, where the keyboard goes.
-    await page.bringToFront();
-    await page.keyboard.press("Escape");
+    await review.locator("button", { hasText: "Cancel" }).click();
     await expect(review).toHaveCount(0);
     await expect(page.locator('[data-save="pending"]')).toHaveCount(0);
     await page.click("#signoff");

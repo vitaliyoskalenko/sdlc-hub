@@ -634,6 +634,6 @@ test("the review before a sign-off links a team step's files and every change of
   await expect(review).toContainText("You approve: Architecture review by the other teams' leads.");
   await expect(review.locator('[data-review-doc="sad.md"] a')).toHaveAttribute("href", "https://gitlab.example.com/shop/backend/-/blob/feat/order-webhooks/docs/features/order-webhooks/sad.md");
   await expect(review.locator('[data-review-compare="backend"]')).toHaveAttribute("href", "https://gitlab.example.com/shop/backend/-/compare/main...feat/order-webhooks");
-  await review.locator("button", { hasText: "Cancel" }).click();
+  await page.keyboard.press("Escape");
   await expect(review).toHaveCount(0);
 });
