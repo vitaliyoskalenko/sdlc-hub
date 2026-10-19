@@ -289,7 +289,8 @@ export interface FeatureDetail {
   feature: FeatureFile | null;
   state: FeatureState;
   summary: Summary;
-  documents: { path: string; owner: string; signoff: "current" | "stale" | "none" }[];
+  /** edit: what the viewer may edit of the document on the site, or why not (absent in an older sample). */
+  documents: { path: string; owner: string; signoff: "current" | "stale" | "none"; edit?: EditScope }[];
   /** Steps whose gate waits for a sign-off now. */
   awaiting: string[];
   qa: { matrix: Matrix; decisions: SignoffEntry[] };
@@ -412,6 +413,30 @@ export interface Costs {
 /** The answer to an action: the save, or why it was not made. */
 export type ActionResult = { ok: true; save: Save } | { ok: false; error: string; findings?: Finding[] };
 
+/** What a person may edit of a document on the site: all of it, one section, or nothing and why. */
+export type EditScope = { kind: "file" } | { kind: "section"; heading: string } | { kind: "none"; why: string };
+
+export interface EditFinding {
+  level: "block" | "warn";
+  text: string;
+  line?: number;
+}
+
+/** What an edit would do, from the hub's own reading of the two texts (see packages/core/src/edit.ts). */
+export interface EditAnalysis {
+  changed: boolean;
+  lines: { added: number; removed: number };
+  findings: EditFinding[];
+  ids: { id: string; before: string; after: string }[];
+  wordingRequired: boolean;
+  step?: string;
+  stale: { step: string; signers: string[]; resign: boolean }[];
+  marks: { step: string; file: string; team?: string; ids: string[]; covered: boolean }[];
+  earlier: boolean;
+}
+
+export type EditCheck = { ok: true; analysis: EditAnalysis; offered: boolean } | { ok: false; error: string };
+
 /** In the static sample: why nothing can be saved. */
 export const SAMPLE_WHY = "A static sample with made-up data: nothing is saved here. ./start.sh runs the demo, where saving works.";
 
@@ -462,7 +487,14 @@ export const api = {
   /** Who is in the group or organization on the host; an error when this machine cannot ask. */
   members: (as?: string) => get<{ users: string[] } | { error: string }>(`/api/members${asQuery(as)}`),
   /** Any other save: verdicts, bug, bug-edit, release. */
-  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "details" | "design-system" | "task-check" | "assign" | "answer", as: string | undefined, body: unknown) => action(name, as, body),
+  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "details" | "design-system" | "task-check" | "assign" | "answer" | "edit", as: string | undefined, body: unknown) => action(name, as, body),
+  /** What an edit of a document would do; saves nothing. */
+  async editCheck(as: string | undefined, body: { slug: string; path: string; base: string; text: string }): Promise<EditCheck> {
+    if (SAMPLE) return { ok: false, error: SAMPLE_WHY };
+    const r = await fetch(`/api/actions/edit-check${asQuery(as)}`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const data = (await r.json().catch(() => ({}))) as { analysis?: EditAnalysis; offered?: boolean; error?: string };
+    return r.ok && data.analysis ? { ok: true, analysis: data.analysis, offered: data.offered === true } : { ok: false, error: data.error ?? `The server answered ${r.status}` };
+  },
   /** What /hub:adopt read from each source, with where each item stands. */
   adopt: () => get<{ sources: AdoptSource[] }>("/api/adopt"),
   /** The person's assistant and its tools; fresh reads them again now. */
@@ -488,7 +520,8 @@ export const api = {
   project: () => get<ProjectInfo>("/api/project"),
   features: () => get<{ features: Summary[]; now: string }>("/api/features"),
   releases: () => get<{ releases: { summary: Summary; release: Omit<ReleaseInfo, "now"> }[]; now: string }>("/api/releases"),
-  feature: (slug: string) => get<FeatureDetail>(`/api/features/${encodeURIComponent(slug)}`),
+  /** as: in the demo, the person viewed as, for what they may edit; the static sample has one recording per feature. */
+  feature: (slug: string, as?: string) => get<FeatureDetail>(`/api/features/${encodeURIComponent(slug)}${SAMPLE ? "" : asQuery(as)}`),
   async file(slug: string, path: string): Promise<string | null> {
     if (SAMPLE) return (SAMPLE.api[`/api/features/${encodeURIComponent(slug)}/file?path=${encodeURIComponent(path)}`] as string | undefined) ?? null;
     const r = await fetch(`/api/features/${encodeURIComponent(slug)}/file?path=${encodeURIComponent(path)}`, { credentials: "same-origin" });

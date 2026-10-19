@@ -30,7 +30,7 @@ type Leave = (path: string, params?: Record<string, string | undefined>) => void
 
 /** open: the action still waits for the person; a sheet left open after its step moved on says so. */
 export function TaskPage({ action, close, open = true }: { action: Action; close: () => void; open?: boolean }) {
-  const { me, project, assistant, go, version, saves } = useApp();
+  const { me, project, assistant, go, version, saves, session } = useApp();
   const [d, setD] = useState<FeatureDetail | null>(null);
   // The person's own sign-off, return or answer on its way: not done yet, only waiting to merge.
   const sent = sentDecision(saves, action.slug, action.step);
@@ -38,11 +38,11 @@ export function TaskPage({ action, close, open = true }: { action: Action; close
   useLayoutEffect(() => ref.current?.focus(), [action]);
   useEffect(() => {
     let live = true;
-    api.feature(action.slug).then((x) => live && setD(x));
+    api.feature(action.slug, session.demo ? me.user : undefined).then((x) => live && setD(x));
     return () => {
       live = false;
     };
-  }, [action.slug, version]);
+  }, [action.slug, version, me.user]);
 
   const f = d?.summary;
   const steps = project.flow.steps;

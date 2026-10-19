@@ -7,9 +7,8 @@ import { layout, Loop } from "./features.tsx";
 import { RunButton } from "./console.tsx";
 import { engineCmd, hubCmd, ROLE_DOES, roleOf, STATUS, STEP } from "./text.ts";
 import { Costs } from "./costs.tsx";
-import { frontMatter, renderMarkdown } from "./markdown.ts";
+import { Documents } from "./documents.tsx";
 import { QA } from "./qa.tsx";
-import { ValidateCard } from "./validate.tsx";
 import { causeText, RecheckCard, recheckDoc, recheckFor, recheckList } from "./recheck.tsx";
 import { Release } from "./release.tsx";
 import { QuestionsCard } from "./questions.tsx";
@@ -46,7 +45,7 @@ const GATE_BY: Record<string, string> = {
 };
 
 export function Feature({ slug, tab, params }: { slug: string; tab: string; params: URLSearchParams }) {
-  const { version, features, go, project, me, seen } = useApp();
+  const { version, features, go, project, me, seen, session } = useApp();
   // ?edit=details opens the details form: the task page of epic sends the PM here to name the teams.
   const [editing, setEditing] = useState(params.get("edit") === "details");
   const askEdit = params.get("edit") === "details";
@@ -63,11 +62,11 @@ export function Feature({ slug, tab, params }: { slug: string; tab: string; para
   const [d, setD] = useState<FeatureDetail | null | "missing">(null);
   useEffect(() => {
     let live = true;
-    api.feature(slug).then((x) => live && setD(x), () => live && setD("missing"));
+    api.feature(slug, session.demo ? me.user : undefined).then((x) => live && setD(x), () => live && setD("missing"));
     return () => {
       live = false;
     };
-  }, [slug, version]);
+  }, [slug, version, me.user]);
 
   if (d === "missing")
     return (
@@ -1054,92 +1053,6 @@ function LeadTime({ detail }: { detail: FeatureDetail }) {
 const day = (iso: string) => iso.slice(0, 10);
 /** Hours under two days, days above. */
 const duration = (hours: number) => (hours < 1 ? `${Math.max(1, Math.round(hours * 60))} min` : hours < 48 ? `${Math.round(hours * 10) / 10} h` : `${Math.round((hours / 24) * 10) / 10} days`);
-
-// --- Documents
-
-const SIGNOFF: Record<string, [string, string]> = { current: ["ok", "signed off"], stale: ["warn", "changed since sign-off"], none: ["mute", "no sign-off"] };
-
-/** A markdown document, with its front matter as a short list above the text. */
-function MarkdownDoc({ text }: { text: string }) {
-  const { front, body } = frontMatter(text);
-  return (
-    <>
-      {front.length > 0 && (
-        <div class="kv front" id="front-matter">
-          {front.map(([k, v]) => (
-            <Fragment key={k}>
-              <span class="k">{k.replace(/_/g, " ")}</span>
-              <span>{v}</span>
-            </Fragment>
-          ))}
-        </div>
-      )}
-      <div class="md" dangerouslySetInnerHTML={{ __html: renderMarkdown(body) }} />
-    </>
-  );
-}
-
-function Documents({ slug, detail, params }: { slug: string; detail: FeatureDetail; params: URLSearchParams }) {
-  const { go, version } = useApp();
-  const docs = detail.documents;
-  const sel = docs.find((x) => x.path === params.get("doc")) ?? docs[0];
-  // A document built on an older version of the spec, the flows or the data model (the contract is a folder).
-  const needs = (path: string) => detail.state.rechecks.some((r) => !r.team && (r.file === `docs/features/${slug}/${path}` || `docs/features/${slug}/${path}`.startsWith(`${r.file}/`)));
-  // The last document read, kept on the page while the next one loads, so the page keeps its height and does not jump.
-  const [read, setRead] = useState<{ path: string; text: string | null } | undefined>(undefined);
-  const text = read?.text;
-  const stale = !!read && read.path !== sel?.path;
-  useEffect(() => {
-    if (!sel) return;
-    let live = true;
-    api.file(slug, sel.path).then((t) => live && setRead({ path: sel.path, text: t }));
-    return () => {
-      live = false;
-    };
-  }, [slug, sel?.path, version]);
-  if (!sel) return <div class="lockbox">No documents yet. The spec appears here after step 1.</div>;
-  return (
-    <>
-    <ValidateCard slug={slug} rechecks={detail.state.rechecks} />
-    <div class="docgrid">
-      <div class="doclist">
-        {docs.map((x) => (
-          <button type="button" key={x.path} class="docbtn" data-doc={x.path} aria-pressed={x.path === sel.path} onClick={() => go(`/features/${slug}/documents`, { doc: x.path })}>
-            <span class="fn">{x.path}</span>
-            <span class="row">
-              <RoleChip role={x.owner} />
-              {x.signoff !== "none" && <Pill kind={SIGNOFF[x.signoff]![0]}>{SIGNOFF[x.signoff]![1]}</Pill>}
-              {needs(x.path) && <Pill kind="warn">needs validation</Pill>}
-            </span>
-          </button>
-        ))}
-      </div>
-      <div class="card">
-        <div class="row sp">
-          <span class="mono">
-            <b>
-              docs/features/{slug}/{sel.path}
-            </b>
-          </span>
-          <RoleChip role={sel.owner} text={`owner: ${roleOf(sel.owner).n}`} />
-        </div>
-        {read === undefined ? (
-          <p class="muted">Loading…</p>
-        ) : text === null ? (
-          <p class="muted">The file could not be read.</p>
-        ) : (read.path.endsWith(".md") ? (
-          <div class={stale ? "stale" : undefined} aria-busy={stale}>
-            <MarkdownDoc text={text!} />
-          </div>
-        ) : (
-          <pre class={stale ? "stale" : undefined} aria-busy={stale}>{text}</pre>
-        ))}
-        <p class="reason">To change this document, run its owner's stage in the assistant.</p>
-      </div>
-    </div>
-    </>
-  );
-}
 
 // --- Tasks
 

@@ -624,3 +624,40 @@ svg.look-status .node.recheck rect.b{fill:color-mix(in srgb,var(--warn) 12%,var(
 .qlist li{display:flex;flex-direction:column;gap:6px;min-width:0;overflow-wrap:anywhere}
 .qlist .row{flex-wrap:wrap}
 .questions textarea{width:100%;box-sizing:border-box}
+/* Documents: the editor of a light edit, its check as it is typed, and what the save does. */
+.editor{display:flex;flex-direction:column;gap:10px;min-width:0}
+.toolbar{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:5px;border:1px solid var(--line);border-radius:9px 9px 0 0;background:var(--sunk);margin-bottom:-11px}
+.tgroup{display:inline-flex;gap:2px;padding-right:8px;border-right:1px solid var(--line)}
+.tgroup:last-child{border-right:0;padding-right:0}
+.tool{min-width:30px;height:28px;padding:0 7px;border:1px solid transparent;border-radius:6px;background:transparent;cursor:pointer;font:600 .82rem/1 var(--f-mono);color:var(--ink)}
+.tool:hover{background:var(--surface);border-color:var(--line)}
+.tool.t-bold{font-weight:800} .tool.t-italic{font-style:italic;font-family:var(--f-body)}
+.doctext{min-height:360px;height:52vh;resize:vertical;font:400 .88rem/1.55 var(--f-mono);border-radius:0 0 9px 9px;padding:10px 12px;tab-size:2}
+.docpreview{border:1px solid var(--line);border-radius:9px;padding:12px 14px;min-height:200px;max-height:60vh;overflow:auto}
+.diff{border:1px solid var(--line);border-radius:9px;overflow:auto;max-height:60vh;font:400 .82rem/1.5 var(--f-mono)}
+.dl{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 10px 0 6px;display:flex;gap:8px}
+.dl .dm{flex:none;width:1ch;color:var(--muted)}
+.dl.add{background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.dl.del{background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.dl.fold{color:var(--muted);background:var(--sunk);font-style:italic;padding-left:20px}
+.editcheck{display:flex;flex-direction:column;gap:8px;min-width:0}
+.caution{border-left:3px solid var(--warn);padding:6px 10px;background:color-mix(in srgb,var(--warn) 9%,transparent);border-radius:6px}
+.caution p{margin:0}
+.okline{color:var(--ok);font-weight:500}
+.linkbtn.line{color:var(--accent);text-decoration:underline;font-size:.86em}
+.idchanges{display:flex;flex-direction:column;gap:6px}
+.idchange{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:2px 10px;font-size:.9rem}
+.idchange del,.idchange ins{grid-column:2;text-decoration:none;padding:2px 8px;border-radius:5px}
+.idchange del{background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.idchange del::before{content:"was: ";color:var(--muted)}
+.idchange ins{background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.idchange ins::before{content:"now: ";color:var(--muted)}
+.effects{display:flex;flex-direction:column;gap:4px}
+.wording{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;cursor:pointer}
+.wording input{margin-top:4px}
+.meaning{display:flex;flex-direction:column;gap:6px}
+@media (max-width:640px){
+  .doctext{height:46vh;min-height:260px}
+  .idchange{grid-template-columns:minmax(0,1fr)}
+  .idchange del,.idchange ins{grid-column:1}
+}
