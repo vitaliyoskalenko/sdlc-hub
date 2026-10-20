@@ -509,6 +509,22 @@ test("the guide on rechecks opens from Help and from a recheck, with its diagram
   await expect(page.locator("#guide h1")).toHaveText("When something changes under your step");
 });
 
+test("open questions are a tab of the feature, counted on its label, not a card above the tabs", async ({ page }) => {
+  await page.goto("/features/returns-portal?as=olena.k");
+  await ready(page);
+  await expect(page.locator("#open-questions")).toHaveCount(0);
+  await expect(page.locator('.tab[data-ftab="questions"] .cnt')).toHaveText("2");
+  await expect(page.locator('.tab[data-ftab="questions"] .cnt')).not.toHaveClass(/bad/);
+  await page.click('.tab[data-ftab="questions"]');
+  await expect(page).toHaveURL(/\/features\/returns-portal\/questions/);
+  await expect(page.locator("#open-questions")).toContainText("2 open");
+  await expect(page.locator('[data-question="spec:1"]')).toContainText("Who pays for return shipping");
+  // A feature with none says so, and its tab has no count.
+  await page.goto("/features/staff-permissions/questions?as=olena.k");
+  await ready(page);
+  await expect(page.locator('.tab[data-ftab="questions"] .cnt')).toHaveCount(0);
+});
+
 test("the guide on usage, keys and hub-state opens from Help, with its diagrams drawn", async ({ page }) => {
   await page.goto("/help?as=nazar.t");
   await ready(page);

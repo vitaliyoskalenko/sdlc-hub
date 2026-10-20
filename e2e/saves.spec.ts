@@ -77,9 +77,11 @@ test.describe.serial("saves from the site", () => {
     await sheet.locator("#answer-1").fill("The shop pays, as for a fault");
     await sheet.locator('[data-send-answer="1"]').click();
     await expect(sheet.locator('[data-question="spec:1"]')).toContainText("waiting to merge");
-    await page.goto(`${DEMO}/features/returns-portal?as=olena.k&step=clarify`);
+    await page.goto(`${DEMO}/features/returns-portal/questions?as=olena.k`);
     await expect(page.locator("#open-questions")).toContainText("1 open", { timeout: 20_000 });
     await expect(page.locator("#open-questions")).toContainText("1 answered");
+    await expect(page.locator('.tab[data-ftab="questions"] .cnt')).toHaveText("1");
+    await page.goto(`${DEMO}/features/returns-portal?as=olena.k&step=clarify`);
     await expect(page.locator(".sd")).toContainText("Done");
   });
 

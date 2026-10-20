@@ -318,6 +318,7 @@ pre.out{white-space:pre;overflow-x:auto;border-left:3px solid var(--accent);bord
 .now.mine{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
 .now-m{display:flex;flex-direction:column;gap:3px;min-width:0}
 .tab .cnt{font:500 .7rem/1.5 var(--f-mono);background:var(--sunk);border-radius:99px;padding:0 6px;margin-left:5px;color:var(--ink)}
+.tab .cnt.bad{background:var(--bad);color:var(--on)}
 button.kpi{text-align:left;cursor:pointer;font:inherit;color:inherit;position:relative}
 button.kpi:hover{border-color:var(--ink)}
 button.kpi::after{content:"\203A";position:absolute;right:12px;top:8px;color:var(--muted);font-size:1.1rem}

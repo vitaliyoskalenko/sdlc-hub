@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-20: Revision 91, open questions move to a tab of the feature
+
+### A Questions tab beside Flow and Documents, counted on its label
+- **Decision:** A feature's open questions are its Questions tab (`/features/<slug>/questions`), after Documents, instead of a card between the Now strip and the tabs. The tab's label counts the open questions and turns red once one is overdue. The step's panel still shows the questions due before it, and the Home action "open questions are yours" opens the tab.
+- **Why:** The owner found that a feature with many questions pushed the tabs far down the page, so every tab opened below a long list.
+- **By:** Owner.
+
 ## 2026-10-19: Revision 90, light edits of documents on the site, checked before they are saved
 
 ### Whoever keeps a document edits its words on Documents; the hub reads the edit and says what it would do

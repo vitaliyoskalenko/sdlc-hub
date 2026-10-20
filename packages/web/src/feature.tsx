@@ -29,6 +29,7 @@ export const SCREEN: Record<string, [string, string]> = {
 const TABS: [string, string][] = [
   ["flow", "Flow"],
   ["documents", "Documents"],
+  ["questions", "Questions"],
   ["tasks", "Tasks"],
   ["qa", "QA"],
   ["release", "Release"],
@@ -80,6 +81,9 @@ export function Feature({ slug, tab, params }: { slug: string; tab: string; para
   const links = feature?.links ?? {};
   const waiting = state.waits.filter((w) => !w.done).length;
   const stale = d.documents.filter((x) => x.signoff === "stale").length + d.state.rechecks.filter((r) => !r.team).length;
+  // Open questions of the spec and the teams' designs; red on the tab once one is overdue.
+  const openQs = state.questions.filter((q) => q.open);
+  const lateQs = openQs.filter((q) => q.overdue).length;
   const notes = [...state.warnings, ...state.issues.map((i) => `${i.file}${i.line ? `:${i.line}` : ""}: ${i.message}`)];
   return (
     <>
@@ -139,7 +143,6 @@ export function Feature({ slug, tab, params }: { slug: string; tab: string; para
         ))}
         <PendingList saves={detailsPending} />
         <NowStrip f={f} detail={d} tab={tab} />
-        <QuestionsCard detail={d} />
         {notes.length > 0 && (
           <details class="more notes">
             <summary>
@@ -163,6 +166,11 @@ export function Feature({ slug, tab, params }: { slug: string; tab: string; para
                   {waiting}
                 </span>
               )}
+              {id === "questions" && openQs.length > 0 && (
+                <span class={`cnt${lateQs ? " bad" : ""}`} title={lateQs ? `${openQs.length} open questions, ${lateQs} overdue: the step they are due before has started` : `${openQs.length} open questions`}>
+                  {openQs.length}
+                </span>
+              )}
               {id === "documents" && stale > 0 && (
                 <span class="cnt" title={`${stale} documents changed since sign-off or need validation`}>
                   {stale}
@@ -176,6 +184,8 @@ export function Feature({ slug, tab, params }: { slug: string; tab: string; para
       <div class="tabbody" role="tabpanel">
       {tab === "documents" ? (
         <Documents slug={slug} detail={d} params={params} />
+      ) : tab === "questions" ? (
+        <QuestionsTab detail={d} />
       ) : tab === "tasks" ? (
         <Tasks detail={d} params={params} />
       ) : tab === "qa" ? (
@@ -190,6 +200,13 @@ export function Feature({ slug, tab, params }: { slug: string; tab: string; para
       </div>
     </>
   );
+}
+
+/** Every open question of the feature, and the answered ones; or why the tab is empty. */
+function QuestionsTab({ detail }: { detail: FeatureDetail }) {
+  if (!detail.state.questions.length)
+    return <div class="lockbox">No open questions. The spec's "Open questions" and the open items of each team's sad.md show here, each with the step it must be settled before.</div>;
+  return <QuestionsCard detail={detail} />;
 }
 
 function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: string }) {

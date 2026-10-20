@@ -22,7 +22,7 @@ const SITE_HINT: Record<Action["kind"], string> = {
   recheck: "What changed is on the step's panel on the Flow screen, with No change needed.",
   tasks: "Your tasks, their owners and the lead's checks are on the feature's Tasks screen.",
   push: "The step's panel on the Flow screen says where its result comes from.",
-  questions: "Every open question of the feature is at the top of its page.",
+  questions: "Every open question of the feature is on its Questions tab.",
   check: "Every task, its owner and its check are on the feature's Tasks screen.",
 };
 
@@ -56,6 +56,8 @@ export function TaskPage({ action, close, open = true }: { action: Action; close
       ? { path: `/features/${action.slug}/tasks`, label: "Open tasks", params: {} }
       : action.kind === "qa"
         ? { path: `/features/${action.slug}/qa`, label: "Open QA", params: {} }
+        : action.kind === "questions"
+          ? { path: `/features/${action.slug}/questions`, label: "Open questions", params: {} }
         : { path: `/features/${action.slug}`, label: "Open the step", params: { step: action.step } };
   const leave = (path: string, params: Record<string, string | undefined> = {}) => {
     close();
