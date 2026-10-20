@@ -5,6 +5,7 @@ import {
   memoryHistory,
   memorySource,
   parseSadOpenItems,
+  settleSadItem,
   parseSpecQuestions,
   parseTasksJson,
   parseTeamSnapshot,
@@ -206,5 +207,47 @@ describe("open questions", () => {
       ["Per variant thresholds", "olena.k (PO)", "data-model"],
       ["Size class", "taras.m (Backend lead)", undefined],
     ]);
+  });
+  describe("settling an open item of sad.md's risks table", () => {
+    const SAD = [
+      "# Design",
+      "",
+      "## 11. Risks and technical debt",
+      "",
+      "| Risk / debt | Severity | Mitigation | Owner |",
+      "|---|---|---|---|",
+      "| Events are not versioned | High | Agree the format before `api` | taras.m (Backend lead) |",
+      "| Per variant thresholds | Open question | Resolve before `data-model` | olena.k (PO) |",
+      "| The file grows | Low | Add retention later | oleh.b |",
+      "",
+      "## 12. Glossary",
+      "",
+    ].join("\n");
+    const how = { by: "taras.m", date: "2026-10-20" };
+
+    it("marks the row settled with its outcome, so it is no longer open, and leaves every other line as it was", () => {
+      const next = settleSadItem(SAD, "Events are not versioned", { ...how, outcome: "Agreed with the stock records owner: versioned events, retried until acknowledged" });
+      expect(next.split("\n")[6]).toBe("| Events are not versioned | Settled | Settled on 2026-10-20 by taras.m: Agreed with the stock records owner: versioned events, retried until acknowledged | taras.m (Backend lead) |");
+      expect(next.split("\n").filter((_, i) => i !== 6)).toEqual(SAD.split("\n").filter((_, i) => i !== 6));
+      expect(parseSadOpenItems(next).map((x) => x.text)).toEqual(["Per variant thresholds"]);
+    });
+
+    it("removes the row when it no longer applies", () => {
+      const next = settleSadItem(SAD, "Per variant thresholds", { ...how, outcome: "Answered in the spec: per product", remove: true });
+      expect(next).toBe(SAD.replace("| Per variant thresholds | Open question | Resolve before `data-model` | olena.k (PO) |\n", ""));
+      expect(parseSadOpenItems(next).map((x) => x.text)).toEqual(["Events are not versioned"]);
+    });
+
+    it("keeps the table whole and the item settled whatever the outcome says", () => {
+      const next = settleSadItem(SAD, "Events are not versioned", { ...how, outcome: "a | b\nsettled before `api` anyway" });
+      expect(next.split("\n")[6]).toBe("| Events are not versioned | Settled | Settled on 2026-10-20 by taras.m: a \\| b settled before api anyway | taras.m (Backend lead) |");
+      expect(parseSadOpenItems(next).map((x) => x.text)).toEqual(["Per variant thresholds"]);
+    });
+
+    it("refuses an item that is not open there, and an empty outcome", () => {
+      expect(() => settleSadItem(SAD, "The file grows", { ...how, outcome: "x" })).toThrow(/no open item "The file grows"/);
+      expect(() => settleSadItem(SAD, "Nothing like it", { ...how, outcome: "x" })).toThrow(/no open item/);
+      expect(() => settleSadItem(SAD, "Events are not versioned", { ...how, outcome: "  " })).toThrow(/Write the outcome/);
+    });
   });
 });

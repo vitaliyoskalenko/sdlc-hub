@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-20: Revision 92, a team's developer settles an open item of its design on the site
+
+### Settle… rewrites one row of the team's sad.md and pushes feat/<slug> in the person's name
+- **Decision:** On the Questions tab, a developer of the team whose `sad.md` names an open item may settle it: an outcome, and either keep the row marked settled (Severity `Settled`, Mitigation `Settled on <date> by <user>: <outcome>`) or remove it. The hub makes that one change in its own worktree of the person's clone, on the remote's newest `feat/<slug>`, commits in their name and pushes without force, redoing the edit once on a branch that moved. No merge request: the team's stage results reach `feat/<slug>` the same way, and its merge to `main` comes at ship. ADRs are not touched. Nobody else may settle; an item whose owner is not in `roles.yaml` says nobody is told about it.
+- **Why:** Taras had five items due before api and no way to settle them from the site, which only linked to the file on GitLab. A full editor for the team's design documents was not chosen: the tech-design gate does not hash them, so an edit after the sign-off would reach nobody, and the checks built for product-specs do not cover them.
+- **By:** Owner (settle from the site, a direct push to the feature's branch); proposed (one row only, keep or remove, who may).
+
 ## 2026-10-20: Revision 91, open questions move to a tab of the feature
 
 ### A Questions tab beside Flow and Documents, counted on its label

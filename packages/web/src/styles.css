@@ -630,6 +630,8 @@ svg.look-status .node.recheck rect.b{fill:color-mix(in srgb,var(--warn) 12%,var(
 .qitem .qtext{font-weight:500}
 .qitem.done .qtext{font-weight:400}
 details.more>.qlist{margin-top:8px}
+.settlehow{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.9rem}
+.settlehow label{display:flex;gap:8px;align-items:baseline;cursor:pointer}
 .qlist .row{flex-wrap:wrap}
 .questions textarea{width:100%;box-sizing:border-box}
 /* Documents: the editor of a light edit, its check as it is typed, and what the save does. */

@@ -525,6 +525,27 @@ test("open questions are a tab of the feature, counted on its label, not a card 
   await expect(page.locator('.tab[data-ftab="questions"] .cnt')).toHaveCount(0);
 });
 
+test("a team's developer settles an open item of its design from the Questions tab; others only read it", async ({ page }) => {
+  await page.goto("/features/order-webhooks/questions?as=petro.v");
+  await ready(page);
+  const group = page.locator('[data-qsource="backend"]');
+  await expect(group).toContainText("Webhook signing key");
+  await expect(group).toContainText("Nobody here is told about it: Security Lead is not a person in roles.yaml");
+  await expect(group.locator("[data-settle]")).toHaveCount(0);
+  await page.goto("/features/order-webhooks/questions?as=taras.m");
+  await ready(page);
+  await group.locator("[data-settle]").click();
+  const send = group.locator("[data-send-settle]");
+  await expect(send).toBeDisabled();
+  await group.locator("textarea").fill("The Security Lead holds the key; partners get a new one by email a week ahead");
+  await expect(send).toBeEnabled();
+  await expect(group).toContainText("pushes feat/order-webhooks in your name");
+  // The demo has no clone of the backend repository with a remote: the save says so, and nothing changes.
+  await send.click();
+  await expect(group.locator('[role="alert"]')).toContainText(/backend/);
+  await expect(group.locator("[data-settled]")).toHaveCount(0);
+});
+
 test("the guide on usage, keys and hub-state opens from Help, with its diagrams drawn", async ({ page }) => {
   await page.goto("/help?as=nazar.t");
   await ready(page);

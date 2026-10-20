@@ -1,8 +1,8 @@
 // The site's actions: a sign-off or a return of a gate, through the same save the plugin uses.
 
-import { catchUpMain, checkEdit, createSaver, saveDocumentEdit, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
+import { catchUpMain, checkEdit, createSaver, editTeamFile, saveDocumentEdit, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
 import type { ActionHandler } from "@sdlc-hub/server";
-import type { BugInput } from "@sdlc-hub/core";
+import { settleSadItem, type BugInput } from "@sdlc-hub/core";
 import type { HeadlessRun } from "./headless.ts";
 
 export interface ActionOptions {
@@ -50,6 +50,32 @@ export function actionHandler(o: ActionOptions): ActionHandler {
     return r.ok ? { status: 200, body: { report: r.text, ...(r.costUsd !== undefined ? { costUsd: r.costUsd } : {}) } } : { status: 502, body: { error: r.error ?? "The run failed" } };
   }
 
+  /** Settles an open item of a team's sad.md: who may, which item, and the push to the team's feat/<slug>. */
+  function settle(user: string, b: Record<string, unknown>, ctx: Parameters<ActionHandler["handle"]>[4]) {
+    const { slug, team, text, outcome, remove } = b;
+    if (typeof slug !== "string" || typeof team !== "string" || typeof text !== "string" || typeof outcome !== "string" || (remove !== undefined && typeof remove !== "boolean"))
+      return { status: 400, body: { error: "Give the feature, the team, the item and the outcome" } };
+    const state = ctx.state(slug);
+    if (!state) return { status: 404, body: { error: "There is no such feature" } };
+    const person = ctx.project.roles.people.find((p) => p.user === user);
+    const repo = ctx.project.config.teams.find((t) => t.id === team);
+    if (!repo) return { status: 404, body: { error: `There is no team ${team}` } };
+    if (!person?.roles.includes("dev") || person.team !== team) return { status: 403, body: { error: `A developer of the ${repo.name} team settles its design's open items, in its repository` } };
+    if (!state.questions.some((q) => q.from === team && q.open && q.text === text)) return { status: 409, body: { error: "This item is no longer open in the team's published design" } };
+    if (!outcome.trim()) return { status: 400, body: { error: "Write the outcome: what was decided, and by whom" } };
+    const short = text.length > 60 ? `${text.slice(0, 59)}…` : text;
+    const r = editTeamFile({
+      clone: teamCloneDir(o.root, repo.repo),
+      slug,
+      path: `docs/features/${slug}/sad.md`,
+      identity: o.identity(user),
+      now,
+      message: `${remove ? "Remove" : "Settle"} an open item of ${slug}: ${short}`,
+      edit: (t) => settleSadItem(t, text, { outcome, by: user, date: iso(now()).slice(0, 10), ...(remove ? { remove: true } : {}) }),
+    });
+    return r.ok ? { status: 200, body: { text: r.text, at: iso(now()) } } : { status: 409, body: { error: r.error } };
+  }
+
   return {
     async handle(method, path, user, body, ctx) {
       const b0 = (body ?? {}) as Record<string, unknown>;
@@ -78,6 +104,8 @@ export function actionHandler(o: ActionOptions): ActionHandler {
       const behind = o.hubBehind?.();
       if (method === "GET" && path === "/saves" && behind) return { status: 200, body: { saves: saver(user).list().filter((x) => x.user === user), enabled: false, why: behind } };
       if (method === "POST" && behind) return { status: 409, body: { error: behind } };
+      // A developer of a team settles an open item of the team's sad.md: one row, on feat/<slug> of the team's repository.
+      if (method === "POST" && path === "/settle") return settle(user, b0, ctx);
       if (method === "GET" && path === "/saves") {
         const s = saver(user);
         await s.sendQueued();

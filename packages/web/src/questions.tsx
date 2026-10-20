@@ -1,9 +1,10 @@
 // Open questions of a feature: spec.md's "Open questions" (the PO answers them here, saved in spec.md through a merge
-// request) and the open items of each team's sad.md risks table (settled in that repository; read here). Each says
-// who owns it and the step it must be settled before, and turns red once that step has started.
+// request) and the open items of each team's sad.md risks table (a developer of the team settles them here, pushed to
+// feat/<slug> of the team's repository). Each says who owns it and the step it must be settled before, and turns red
+// once that step has started.
 
 import { useState } from "preact/hooks";
-import type { FeatureDetail, OpenQuestion } from "./api.ts";
+import { api, type FeatureDetail, type OpenQuestion } from "./api.ts";
 import { PendingList, useAction, usePending } from "./saves.tsx";
 import { hostFileUrl, Pill, useApp } from "./ui.tsx";
 
@@ -29,8 +30,97 @@ function Source({ detail, from }: { detail: FeatureDetail; from: string }) {
       ) : (
         <span class="muted">sad.md, risks</span>
       )}{" "}
-      <span class="muted">· settled there, by each item's owner</span>
+      <span class="muted">· a developer of the team settles them here, or in its repository</span>
     </span>
+  );
+}
+
+/** Items this browser settled, until the team's pipeline publishes a snapshot made after them. */
+type Settled = { team: string; text: string; at: string };
+const settledKey = (slug: string) => `hub-settled:${slug}`;
+function settledOf(slug: string): Settled[] {
+  try {
+    return (JSON.parse(localStorage.getItem(settledKey(slug)) ?? "[]") as Settled[]).filter((x) => x && typeof x.text === "string");
+  } catch {
+    return [];
+  }
+}
+function keepSettled(slug: string, list: Settled[]) {
+  try {
+    localStorage.setItem(settledKey(slug), JSON.stringify(list));
+  } catch {
+    // Storage blocked: the item shows as open until the pipeline publishes, which is still true.
+  }
+}
+
+/** A developer of the team settles an item of its sad.md: the outcome, and whether the row stays, marked settled. */
+function Settle({ detail, q }: { detail: FeatureDetail; q: OpenQuestion }) {
+  const { me, session, project } = useApp();
+  const slug = detail.state.slug;
+  const team = project.teams.find((t) => t.id === q.from);
+  const published = detail.state.teams.find((t) => t.id === q.from)?.snapshot?.generated_at ?? "";
+  const [sent, setSent] = useState(() => settledOf(slug).find((x) => x.team === q.from && x.text === q.text && x.at > published));
+  const [open, setOpen] = useState(false);
+  const [outcome, setOutcome] = useState("");
+  const [remove, setRemove] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const id = `settle-${q.from}-${detail.state.questions.indexOf(q)}`;
+  if (sent) return <span class="muted small" data-settled="waiting">Settled by you: waiting for the {team?.name ?? q.from} pipeline to publish it, usually a minute or two.</span>;
+  const answers = detail.state.questions.filter((x) => x.from === "spec" && !x.open && x.answer);
+  const send = async () => {
+    setBusy(true);
+    setProblem("");
+    const r = await api.settle(session.demo ? me.user : undefined, { slug, team: q.from, text: q.text, outcome, ...(remove ? { remove: true } : {}) });
+    setBusy(false);
+    if (!r.ok) return setProblem(r.error);
+    const mark = { team: q.from, text: q.text, at: r.at };
+    keepSettled(slug, [...settledOf(slug).filter((x) => x.at > published), mark]);
+    setSent(mark);
+  };
+  return (
+    <div>
+      <button type="button" class="btn sm" data-settle={q.text} aria-expanded={open} onClick={() => setOpen(!open)}>
+        Settle…
+      </button>
+      {open && (
+        <div class="returnform">
+          <label class="k" for={id}>
+            The outcome
+          </label>
+          <textarea id={id} value={outcome} onInput={(e) => setOutcome((e.target as HTMLTextAreaElement).value)} placeholder="What was decided, by whom, for example: confirmed by the email service owner, resends carry the delivery key" />
+          {answers.length > 0 && (
+            <span class="row">
+              <span class="muted small">From the spec's answers:</span>
+              {answers.map((a) => (
+                <button type="button" key={a.n} class="btn sm" title={a.text} onClick={() => setOutcome(`Answered in the spec: ${a.answer}`)}>
+                  question {a.n}
+                </button>
+              ))}
+            </span>
+          )}
+          <fieldset class="settlehow">
+            <label>
+              <input type="radio" name={`${id}-how`} checked={!remove} onChange={() => setRemove(false)} /> Keep the row, marked settled with this outcome
+            </label>
+            <label>
+              <input type="radio" name={`${id}-how`} checked={remove} onChange={() => setRemove(true)} /> Remove the row: it no longer applies
+            </label>
+          </fieldset>
+          <div class="row">
+            <button type="button" class="btn pri" data-send-settle={q.text} disabled={!outcome.trim() || busy} onClick={() => void send()}>
+              Save to feat/{slug}
+            </button>
+            <span class="reason">{busy ? "Pushing…" : `Changes this row of sad.md in ${team?.name ?? q.from}'s repository and pushes feat/${slug} in your name. If it changes a decision, update its ADR through the assistant too.`}</span>
+          </div>
+          {problem && (
+            <div class="problem" role="alert">
+              <p>{problem}</p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -73,6 +163,9 @@ export function QuestionsCard({ detail, only, title = "Open questions" }: { deta
   if (!open.length && (only || !answered.length)) return null;
   // The PO keeps the spec, so the PO answers its questions; the admin may too.
   const answers = me.roles.includes("po") || me.roles.includes("admin");
+  // A developer of the team settles its design's items, in its repository.
+  const settles = (team: string) => me.roles.includes("dev") && me.team === team;
+  const teamName = (id: string) => project.teams.find((t) => t.id === id)?.name ?? id;
   const stepName = (id: string | undefined) => (id ? `${id} (step ${project.flow.steps.findIndex((s) => s.id === id) + 1})` : "");
   // One group per source, the spec first, so each question is read with where it is settled.
   const sources = [...new Set(open.map((q) => q.from))].sort((x, y) => (x === "spec" ? -1 : y === "spec" ? 1 : x.localeCompare(y)));
@@ -87,6 +180,8 @@ export function QuestionsCard({ detail, only, title = "Open questions" }: { deta
           {q.owner && <span class="muted">owner: {q.owner}</span>}
         </span>
         {q.from === "spec" && answers && <Answer slug={detail.state.slug} q={q} />}
+        {q.from !== "spec" && settles(q.from) && <Settle detail={detail} q={q} />}
+        {q.from !== "spec" && q.owner && !q.user && <span class="muted small">Nobody here is told about it: {q.owner} is not a person in roles.yaml. The {teamName(q.from)} team settles it once it is decided.</span>}
       </li>
     );
   };

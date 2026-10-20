@@ -274,27 +274,54 @@ export interface SadOpenItem {
  * "| Risk / debt | Severity | Mitigation | Owner |", with "Open question" as a severity and "before `api`" in the
  * mitigation of what must be settled first (the cycle's low-stock-alerts, 19 October 2026).
  */
-export function parseSadOpenItems(text: string): SadOpenItem[] {
-  const lines = text.split("\n");
+/** Each row of sad.md's risks table, with its line and whether it is still open. */
+function sadRiskRows(lines: string[]): { line: number; cells: string[]; cols: { risk: number; severity: number; mitigation: number; owner: number }; item?: SadOpenItem }[] {
   const at = lines.findIndex((l) => /^##\s+(?:\d+\.\s+)?Risks and technical debt\s*$/i.test(l));
   if (at < 0) return [];
   const header = lines.slice(at + 1).findIndex((l) => /^\s*\|/.test(l));
   if (header < 0) return [];
   const h = at + 1 + header;
-  const cols = cells(lines[h]!).map((c) => c.toLowerCase());
-  const col = (re: RegExp) => cols.findIndex((c) => re.test(c));
-  const [iRisk, iSev, iMit, iOwner] = [col(/risk/), col(/severity/), col(/mitigation/), col(/owner/)];
-  const out: SadOpenItem[] = [];
+  const names = cells(lines[h]!).map((c) => c.toLowerCase());
+  const col = (re: RegExp) => names.findIndex((c) => re.test(c));
+  const cols = { risk: col(/risk/), severity: col(/severity/), mitigation: col(/mitigation/), owner: col(/owner/) };
+  const out: ReturnType<typeof sadRiskRows> = [];
   for (let n = h + 2; n < lines.length && /^\s*\|/.test(lines[n]!); n++) {
     const c = cells(lines[n]!);
-    const severity = (c[iSev] ?? "").trim();
-    const mitigation = (c[iMit] ?? "").trim();
+    const severity = (c[cols.severity] ?? "").trim();
+    const mitigation = (c[cols.mitigation] ?? "").trim();
     const before = /before\s+`([a-z][a-z0-9-]*)`/i.exec(mitigation)?.[1];
-    if (!/open question/i.test(severity) && !before) continue;
-    const owner = (c[iOwner] ?? "").trim();
-    out.push({ text: (c[iRisk] ?? "").trim(), severity, mitigation, ...(owner ? { owner } : {}), ...(before ? { before } : {}) });
+    const open = /open question/i.test(severity) || !!before;
+    const owner = (c[cols.owner] ?? "").trim();
+    out.push({ line: n, cells: c, cols, ...(open ? { item: { text: (c[cols.risk] ?? "").trim(), severity, mitigation, ...(owner ? { owner } : {}), ...(before ? { before } : {}) } } : {}) });
   }
   return out;
+}
+
+export function parseSadOpenItems(text: string): SadOpenItem[] {
+  return sadRiskRows(text.split("\n")).flatMap((r) => (r.item ? [r.item] : []));
+}
+
+/**
+ * Settles one open item of sad.md's risks table, found by its text: its severity becomes "Settled" and its mitigation
+ * the outcome, with who settled it and when, so it is no longer open; or, with `remove`, the row goes. Every other line
+ * stays as it was. @assumed-sdd-format: the same table parseSadOpenItems reads.
+ */
+export function settleSadItem(text: string, item: string, how: { outcome: string; by: string; date: string; remove?: boolean }): string {
+  const lines = text.split("\n");
+  const rows = sadRiskRows(lines).filter((r) => r.item?.text === item.trim());
+  if (rows.length !== 1) throw new Error(rows.length ? `sad.md has "${item}" more than once` : `sad.md has no open item "${item}"`);
+  // One line of the table: no line break, a pipe escaped, and no "before \`step\`" that would open it again.
+  const outcome = how.outcome.replace(/\s+/g, " ").trim().replace(/(?<!\\)\|/g, "\\|").replace(/before\s+`([^`]*)`/gi, "before $1");
+  if (!outcome) throw new Error("Write the outcome: what was decided, and by whom");
+  const r = rows[0]!;
+  if (how.remove) lines.splice(r.line, 1);
+  else {
+    const c = [...r.cells];
+    if (r.cols.severity >= 0) c[r.cols.severity] = "Settled";
+    if (r.cols.mitigation >= 0) c[r.cols.mitigation] = `Settled on ${how.date} by ${how.by}: ${outcome}`;
+    lines[r.line] = `| ${c.join(" | ")} |`;
+  }
+  return lines.join("\n");
 }
 
 // --- acceptance criteria in spec.md

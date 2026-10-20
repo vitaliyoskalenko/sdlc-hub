@@ -216,7 +216,7 @@ export interface SddTask {
 export interface TeamState {
   id: string;
   source: "hub-state" | "local-clone" | "none";
-  snapshot?: { files: string[]; tasks: SddTask[] | null; tracker: TrackerRow[] | null; review: { verdict: string } | null; mr: { iid: number; state: string; author?: string } | null };
+  snapshot?: { files: string[]; generated_at?: string; tasks: SddTask[] | null; tracker: TrackerRow[] | null; review: { verdict: string } | null; mr: { iid: number; state: string; author?: string } | null };
 }
 
 export interface TestRun {
@@ -488,6 +488,13 @@ export const api = {
   members: (as?: string) => get<{ users: string[] } | { error: string }>(`/api/members${asQuery(as)}`),
   /** Any other save: verdicts, bug, bug-edit, release. */
   act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "details" | "design-system" | "task-check" | "assign" | "answer" | "edit", as: string | undefined, body: unknown) => action(name, as, body),
+  /** Settles an open item of a team's sad.md: one row, pushed to feat/<slug> of the team's repository. */
+  async settle(as: string | undefined, body: { slug: string; team: string; text: string; outcome: string; remove?: boolean }): Promise<{ ok: true; text: string; at: string } | { ok: false; error: string }> {
+    if (SAMPLE) return { ok: false, error: SAMPLE_WHY };
+    const r = await fetch(`/api/actions/settle${asQuery(as)}`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const data = (await r.json().catch(() => ({}))) as { text?: string; at?: string; error?: string };
+    return r.ok && data.at ? { ok: true, text: data.text ?? "", at: data.at } : { ok: false, error: data.error ?? `The server answered ${r.status}` };
+  },
   /** What an edit of a document would do; saves nothing. */
   async editCheck(as: string | undefined, body: { slug: string; path: string; base: string; text: string }): Promise<EditCheck> {
     if (SAMPLE) return { ok: false, error: SAMPLE_WHY };

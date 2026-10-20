@@ -416,7 +416,9 @@ export function demoFixture(): Fixture {
     );
     Object.assign(main, prefixed(slug, { "spec.md": s, ".size": "S\n", ".route": "standard\n", "hub/feature.yaml": featureYaml("Webhooks for order status", "SHOP-445", leads, 5, "ui: false\n") }));
     Object.assign(main, signoffs(slug, sign(["clarify", "epic"], leads, "backend", "2026-10-03T09:00:00Z"), main));
-    Object.assign(hubState, snapshot(slug, "backend", { files: ["sad.md", "adr/0001-outbox-for-webhooks.md", "_sequences-log.md"] }));
+    // An open question of the design whose owner is no one in roles.yaml: the backend team settles it.
+    const keys = "Webhook signing key: who holds it, and how partners get a new one when it changes, is not decided";
+    Object.assign(hubState, snapshot(slug, "backend", { files: ["sad.md", "adr/0001-outbox-for-webhooks.md", "_sequences-log.md"], open_items: [{ text: keys, severity: "Open question", mitigation: "Security Lead decides before `api`", owner: "Security Lead", before: "api" }] }));
     owners(slug, main, authors);
   }
 

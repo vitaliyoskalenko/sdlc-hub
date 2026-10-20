@@ -520,3 +520,56 @@ describe("a light edit of a document from the site", () => {
     expect(ctx().state("tasks-issues")!.rechecks.map((x) => x.step)).toContain("screens");
   });
 });
+
+describe("settling an open item of a team's design from the site", () => {
+  const SAD = "# Design\n\n## 11. Risks and technical debt\n\n| Risk / debt | Severity | Mitigation | Owner |\n|---|---|---|---|\n| Events are not versioned | High | Agree the format before `api` | taras.m (Backend lead) |\n| The file grows | Low | Add retention later | oleh.b |\n";
+  /** product-specs as the demo has it, and beside it Taras's clone of the backend repository with feat/notes on its remote. */
+  function setup() {
+    const dir = mkdtempSync(join(tmpdir(), "hub-settle-"));
+    temp.push(dir);
+    const { root } = materialize(fixtures["demo"]!, dir);
+    const remote = join(dir, "backend.git");
+    git(dir, "init", "-q", "--bare", "-b", "main", remote);
+    const clone = join(dir, "backend");
+    rmSync(clone, { recursive: true, force: true });
+    git(dir, "clone", "-q", remote, clone);
+    mkdirSync(join(clone, "docs/features/notes"), { recursive: true });
+    writeFileSync(join(clone, "docs/features/notes/sad.md"), SAD);
+    git(clone, "-c", "user.name=o", "-c", "user.email=o@x", "checkout", "-q", "-b", "feat/notes");
+    git(clone, "add", ".");
+    git(clone, "-c", "user.name=o", "-c", "user.email=o@x", "commit", "-q", "-m", "design");
+    git(clone, "push", "-q", "origin", "feat/notes");
+    const opened = openProject(root, { now: fixtures["demo"]!.now });
+    const open = { from: "backend", text: "Events are not versioned", open: true, owner: "taras.m (Backend lead)", user: "taras.m", before: "api", overdue: false };
+    const ctx: ActionContext = { project: opened.project!, specs: opened.view.specs, state: (slug) => (slug === "notes" ? ({ slug, questions: [open] } as unknown as ReturnType<ActionContext["state"]>) : undefined), emit: () => undefined };
+    const handler = actionHandler({ root, identity: (u) => ({ name: u, email: `${u}@example.com` }), pushOptions: () => [], now: () => new Date("2026-10-20T10:00:00Z") });
+    return { remote, ctx, handler };
+  }
+  const body = { slug: "notes", team: "backend", text: "Events are not versioned", outcome: "Agreed with the stock records owner: versioned events" };
+
+  it("lets the team's developer settle it: one row on feat/<slug> of the team's repository, in their name", async () => {
+    const { remote, ctx, handler } = setup();
+    const r = await handler.handle("POST", "/settle", "taras.m", body, ctx);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const sad = git(remote, "show", "feat/notes:docs/features/notes/sad.md");
+    expect(sad).toContain("| Events are not versioned | Settled | Settled on 2026-10-20 by taras.m: Agreed with the stock records owner: versioned events | taras.m (Backend lead) |");
+    expect(sad).toContain("| The file grows | Low | Add retention later | oleh.b |");
+    expect(git(remote, "log", "-1", "--format=%an %s", "feat/notes")).toBe("taras.m Settle an open item of notes: Events are not versioned");
+  });
+
+  it("refuses anyone outside the team, an item that is not open, and an empty outcome, and pushes nothing", async () => {
+    const { remote, ctx, handler } = setup();
+    const before = git(remote, "rev-parse", "feat/notes");
+    expect(await handler.handle("POST", "/settle", "petro.v", body, ctx)).toMatchObject({ status: 403, body: { error: expect.stringMatching(/A developer of the Backend team/) } });
+    expect(await handler.handle("POST", "/settle", "olena.k", body, ctx)).toMatchObject({ status: 403 });
+    expect(await handler.handle("POST", "/settle", "taras.m", { ...body, text: "The file grows" }, ctx)).toMatchObject({ status: 409, body: { error: expect.stringMatching(/no longer open/) } });
+    expect(await handler.handle("POST", "/settle", "taras.m", { ...body, outcome: " " }, ctx)).toMatchObject({ status: 400 });
+    expect(git(remote, "rev-parse", "feat/notes")).toBe(before);
+  });
+
+  it("removes the row when the developer says it no longer applies", async () => {
+    const { remote, ctx, handler } = setup();
+    expect((await handler.handle("POST", "/settle", "oleh.b", { ...body, outcome: "Answered in the spec", remove: true }, ctx)).status).toBe(200);
+    expect(git(remote, "show", "feat/notes:docs/features/notes/sad.md")).not.toContain("Events are not versioned");
+  });
+});

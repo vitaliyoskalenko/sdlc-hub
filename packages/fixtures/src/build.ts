@@ -163,6 +163,8 @@ export interface SnapshotParts {
   mr?: { iid: number; state: "opened" | "merged" | "closed"; author?: string };
   waits?: { task: string; on: string[]; since: string }[];
   waited?: { task: string; on: string[]; from: string; to: string }[];
+  /** The open items of the team's sad.md risks table. */
+  open_items?: { text: string; severity: string; mitigation: string; owner?: string; before?: string }[];
 }
 
 /** A team snapshot on hub-state, as hub-report writes it. */
@@ -182,6 +184,7 @@ export function snapshot(slug: string, team: string, p: SnapshotParts): Files {
     warnings: [],
     ...(p.waits ? { waits: p.waits } : {}),
     ...(p.waited ? { waited: p.waited } : {}),
+    ...(p.open_items ? { open_items: p.open_items } : {}),
   };
   return { [`features/${slug}/teams/${team}.json`]: JSON.stringify(json, null, 2) };
 }
