@@ -8,6 +8,7 @@ import gitlab from "../../../docs/guides/gitlab.md?raw";
 import people from "../../../docs/guides/people.md?raw";
 import settings from "../../../docs/guides/settings.md?raw";
 import changes from "../../../docs/guides/changes.md?raw";
+import keys from "../../../docs/guides/keys.md?raw";
 import { diagramSvg } from "./diagrams.ts";
 import { Fragment } from "preact";
 import { Glossary } from "./guide.tsx";
@@ -21,6 +22,7 @@ export const GUIDES: Record<string, { title: string; text: string }> = {
   people: { title: "People", text: people },
   settings: { title: "Settings", text: settings },
   changes: { title: "When something changes under your step", text: changes },
+  keys: { title: "Usage, keys and hub-state", text: keys },
 };
 
 /** Heading ids as GitHub makes them, so links such as gitlab.md#what-each-person-needs-on-gitlab work here too. */
@@ -50,7 +52,7 @@ md.renderer.rules["fence"] = (tokens, i, opts, env, self) => {
 };
 
 /** A link to another guide (people.md#x) becomes a page of the site (/guides/people#x). */
-const local = (text: string) => text.replace(/\]\((gitlab|github|people|settings|changes)\.md(#[^)]*)?\)/g, "](/guides/$1$2)");
+const local = (text: string) => text.replace(/\]\((gitlab|github|people|settings|changes|keys)\.md(#[^)]*)?\)/g, "](/guides/$1$2)");
 
 export function GuideDoc({ name }: { name: string }) {
   const { go } = useApp();
@@ -139,6 +141,10 @@ export function Help() {
             <li>
               <Link to="/guides/changes">When something changes under your step</Link>
               <span class="muted">why a step shows recheck, and your two answers, with diagrams</span>
+            </li>
+            <li>
+              <Link to="/guides/keys">Usage, keys and hub-state</Link>
+              <span class="muted">where your token usage goes, who can read it, your usage key, and hub usage rekey</span>
             </li>
           </ul>
         </div>

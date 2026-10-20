@@ -509,6 +509,16 @@ test("the guide on rechecks opens from Help and from a recheck, with its diagram
   await expect(page.locator("#guide h1")).toHaveText("When something changes under your step");
 });
 
+test("the guide on usage, keys and hub-state opens from Help, with its diagrams drawn", async ({ page }) => {
+  await page.goto("/help?as=nazar.t");
+  await ready(page);
+  await page.click('#help-everyone a[href*="/guides/keys"]');
+  await expect(page.locator("#guide h1")).toHaveText("Usage, keys and hub-state");
+  await expect(page.locator("#guide figure.diagram svg")).toHaveCount(5);
+  await expect(page.locator("#guide pre code.language-mermaid")).toHaveCount(0);
+  await expect(page.locator("#guide")).toContainText("hub usage rekey");
+});
+
 /** The demo server's console sessions are shared by the tests: each console test starts with none. */
 async function noConsoles(page: Page) {
   const { sessions } = (await (await page.request.get("/api/console")).json()) as { sessions: { id: string }[] };
