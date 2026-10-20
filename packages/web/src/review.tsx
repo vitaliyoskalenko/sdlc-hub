@@ -4,6 +4,7 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { FeatureDetail } from "./api.ts";
 import { teamFileLinks } from "./feature.tsx";
+import { dueBy } from "./questions.tsx";
 import { STEP } from "./text.ts";
 import { hostCompareUrl, personName, Pill, useApp } from "./ui.tsx";
 
@@ -26,6 +27,8 @@ export function SignoffReview({ detail, step, busy, onConfirm, onClose }: { deta
   const st = detail.state.steps.find((x) => x.id === step) ?? { id: step, role: s.role, status: "todo" as const };
   const next = steps.slice(i + 1).find((x, k) => detail.state.steps[i + 1 + k]?.status !== "skipped");
   const time = detail.state.times.find((t) => t.step === step);
+  // What the sign-off passes on: the questions that were to be settled before the step it lets start.
+  const due = next ? dueBy(detail, steps, next.id) : [];
   const text = STEP[step];
   const docs = new Map(detail.documents.map((d) => [d.path, d]));
   // Every change of the feature's branch in each team repository that ran the step, while it is not merged.
@@ -119,6 +122,25 @@ export function SignoffReview({ detail, step, busy, onConfirm, onClose }: { deta
                 </a>
               </p>
             ))}
+          </div>
+        )}
+        {next && due.length > 0 && (
+          <div class="caution" id="review-due">
+            <p>
+              <b>
+                Open before {next.id}: {due.length} question{due.length === 1 ? "" : "s"}
+              </b>
+              . Your sign-off lets {next.id} start with {due.length === 1 ? "it" : "them"} still open.
+            </p>
+            <ul class="findings">
+              {due.map((q, k) => (
+                <li key={k}>
+                  {q.text}
+                  {q.owner ? <span class="muted"> · owner: {q.owner}</span> : null}
+                  {q.overdue ? <> <Pill kind="bad">overdue</Pill></> : null}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         <p class="muted">

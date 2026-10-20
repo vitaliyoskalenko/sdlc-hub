@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, type FeatureDetail, type TestRun } from "./api.ts";
 import { RecheckCard } from "./recheck.tsx";
-import { QuestionsCard } from "./questions.tsx";
+import { DueWarning, QuestionsCard } from "./questions.tsx";
 import { collectTasks, passWhyOf, ReplyBox, SCREEN, stagePrompt, stepCommand, TASK_LABEL, TaskCheck, waitsOf } from "./feature.tsx";
 import { sentDecision, SignoffBox } from "./saves.tsx";
 import { RunButton } from "./console.tsx";
@@ -381,6 +381,7 @@ function WhatToDo({ detail, id, leave }: { detail: FeatureDetail; id: string; le
           <li id="todo-run">
             <b>{s.llm ? `Run ${id} in your assistant` : `Record ${id} in your assistant`}</b>
             {text?.what && <span class="muted">{text.what}</span>}
+            {s.kind === "engine" && st.status !== "running" && <DueWarning detail={detail} step={id} open={(p) => leave(p)} />}
             <div class="row">
               <RunButton text={cmd} assistant={assistant} labeled />
             </div>

@@ -1,7 +1,7 @@
 // What a person does next on a feature: run the step's engine stage, sign its gate, or learn what it waits for.
 // The plugin's hub_next answers with this before it hands a stage to the engine ("How proxying works").
 
-import type { FeatureState, Project, StepStatus } from "./detect.ts";
+import type { FeatureState, OpenQuestion, Project, StepStatus } from "./detect.ts";
 import type { EvidenceSource } from "./schema/project.ts";
 import { awaitsSignoff } from "./signoff.ts";
 
@@ -14,7 +14,19 @@ export type StepPlan =
   | { kind: "waiting"; step: string; on: { step: string; status: StepStatus }[] }
   | { kind: "signoff"; step: string }
   | { kind: "hub-step"; step: string; status: StepStatus }
-  | { kind: "run"; step: string; stages: string[]; where: EvidenceSource; running: boolean; returned: boolean; thenSignoff: boolean; skips?: string[]; bugs?: string[] };
+  /** questions: the open questions that were to be settled before this step; the stage would build on them. */
+  | { kind: "run"; step: string; stages: string[]; where: EvidenceSource; running: boolean; returned: boolean; thenSignoff: boolean; skips?: string[]; bugs?: string[]; questions?: OpenQuestion[] };
+
+/**
+ * The open questions that were to be settled before a step: due before it, or before a step earlier in the flow and
+ * still open. The site warns before the step starts, and the sign-off review before the step it opens.
+ */
+export function questionsDueBy(project: Project, state: FeatureState, stepId: string): OpenQuestion[] {
+  const at = (id: string) => project.flow.steps.findIndex((s) => s.id === id);
+  const i = at(stepId);
+  if (i < 0) return [];
+  return state.questions.filter((q) => q.open && !!q.before && at(q.before) >= 0 && at(q.before) <= i);
+}
 
 const OPEN: StepStatus[] = ["done", "skipped"];
 
@@ -66,5 +78,6 @@ export function nextFor(project: Project, state: FeatureState, user: string, ste
   if (!es) return { kind: "hub-step", step: id, status: st.status };
   // A client team (not the one that publishes the contract) designs its own part before the tasks.
   const client = es.client_stages && state.contractTeam && person?.team && person.team !== state.contractTeam;
-  return { kind: "run", step: id, stages: client ? es.client_stages! : es.stages, where: es.in, running: st.status === "running", returned: st.status === "returned", thenSignoff: awaitsSignoff(project, state, id) || (!!step.gate && step.gate.role !== "auto" && !!person?.roles.includes(step.gate.role) && step.gate.by !== "other-team-leads"), ...(skips.length ? { skips } : {}) };
+  const questions = st.status === "running" ? [] : questionsDueBy(project, state, id);
+  return { kind: "run", step: id, stages: client ? es.client_stages! : es.stages, where: es.in, running: st.status === "running", returned: st.status === "returned", thenSignoff: awaitsSignoff(project, state, id) || (!!step.gate && step.gate.role !== "auto" && !!person?.roles.includes(step.gate.role) && step.gate.by !== "other-team-leads"), ...(skips.length ? { skips } : {}), ...(questions.length ? { questions } : {}) };
 }

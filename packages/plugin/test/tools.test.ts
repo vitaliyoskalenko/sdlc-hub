@@ -104,6 +104,19 @@ describe("hub_next", () => {
     expect(r.text).toContain("/sdd:fix tasks-issues");
     expect(r.text).toContain("Run it in your team's repository, for BUG-0014; then set its status to retest");
   });
+  it("tells the assistant about open questions due before the step, before the engine command", () => {
+    const { ctx } = demo("taras.m");
+    const opened = ctx.open();
+    const c = signoffChange(opened.project!, opened.view.specs, "order-webhooks", "taras.m", { decision: "pass", step: "tech-design" }, "2026-10-08T09:00:00Z");
+    writeFileSync(join(opened.root, c.path), c.next!);
+    const text = hubNext(ctx, "order-webhooks", "api").text;
+    expect(text).toContain("Before it starts: 1 open question was to be settled before api, and the stage would build on it as it stands:");
+    expect(text).toMatch(/ {2}- Webhook signing key: .* \(owner: Security Lead\)/);
+    expect(text).toContain("run the command below only if they choose to go on");
+    expect(text.indexOf("Before it starts")).toBeLessThan(text.indexOf("Run this engine command unchanged"));
+    // clarify of returns-portal has none due before it.
+    expect(hubNext(demo("olena.k").ctx, "returns-portal").text).not.toContain("Before it starts");
+  });
   it("tells the backend lead that the gate waits for him", () => {
     const r = hubNext(demo("taras.m").ctx, "order-webhooks");
     expect(r.text).toContain("gate waits for you");

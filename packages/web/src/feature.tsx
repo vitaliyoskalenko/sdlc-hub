@@ -11,7 +11,7 @@ import { Documents } from "./documents.tsx";
 import { QA } from "./qa.tsx";
 import { causeText, RecheckCard, recheckDoc, recheckFor, recheckList } from "./recheck.tsx";
 import { Release } from "./release.tsx";
-import { QuestionsCard } from "./questions.tsx";
+import { dueBy, DueWarning, QuestionsCard } from "./questions.tsx";
 import { PendingList, SaveState, sentDecision, SignoffBox, useAction, usePending } from "./saves.tsx";
 import { Cmd, CopyButton, hostFileUrl, jiraKey, Link, names, Pill, personName, RoleChip, signersText, StatusPill, teamName, useApp, waitText, WatchText } from "./ui.tsx";
 
@@ -644,7 +644,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
         )}
       </div>
       <StepRechecks detail={detail} id={id} />
-      <QuestionsCard detail={detail} only={(q) => q.before === id} title="Open before this step" />
+      <QuestionsCard detail={detail} only={(q) => dueBy(detail, steps, id).includes(q)} title="Open before this step" />
       <div class="kv">
         {time && (
           <>
@@ -782,6 +782,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
       ) : me.roles.includes(s.role) || gateOwner || (s.gate && s.gate.role !== "auto" && me.roles.includes(s.gate.role)) ? (
         <div class="card" id="step-assistant">
           <span class="k">{sameAsSignoff ? "Or in your assistant" : "In your assistant"}</span>
+          {s.kind === "engine" && ["ready", "todo", "returned"].includes(st.status) && me.roles.includes(s.role) && <DueWarning detail={detail} step={id} />}
           <Cmd text={cmd} />
           {st.status === "signoff" && s.gate && s.gate.role !== "auto" && <Cmd text={hubCmd(assistant, "return", `${id} ${slug} "<reason>"`)} />}
           <p class="muted">

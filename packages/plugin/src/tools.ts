@@ -208,6 +208,14 @@ function planText(ctx: ToolContext, l: Loaded, s: FeatureState, plan: StepPlan):
       return [
         `${plan.returned ? "The step came back: run it again." : plan.running ? "The step is already running; continue it." : `Next for you in ${slug}: ${plan.step}.`} ${where}`,
         ...(plan.skips?.length ? [`This skips ${plan.skips.join(" and ")}, optional on the ${s.route} route: the hub shows ${plan.skips.length === 1 ? "it" : "them"} as skipped once ${plan.step} has its evidence.`] : []),
+        ...(plan.questions?.length
+          ? [
+              "",
+              `Before it starts: ${plan.questions.length} open question${plan.questions.length === 1 ? " was" : "s were"} to be settled before ${plan.step}, and the stage would build on ${plan.questions.length === 1 ? "it as it stands" : "them as they stand"}:`,
+              ...plan.questions.map((q) => `  - ${q.text}${q.owner ? ` (owner: ${q.owner})` : ""}${q.overdue ? " [overdue]" : ""}`),
+              `Tell the person, and run the command below only if they choose to go on. They are settled on the site's Questions tab of ${slug}: the PO answers the spec's there, and a developer of the team settles its sad.md items with Settle….`,
+            ]
+          : []),
         "",
         "Run this engine command unchanged:",
         ...commands.map((c) => `  ${c}`),

@@ -36,6 +36,37 @@ function Source({ detail, from }: { detail: FeatureDetail; from: string }) {
   );
 }
 
+/**
+ * The open questions that were to be settled before a step: due before it, or before an earlier step and still open
+ * (questionsDueBy in packages/core/src/next.ts).
+ */
+export function dueBy(detail: FeatureDetail, steps: { id: string }[], stepId: string): OpenQuestion[] {
+  const at = (id: string) => steps.findIndex((s) => s.id === id);
+  const i = at(stepId);
+  return i < 0 ? [] : detail.state.questions.filter((q) => q.open && !!q.before && at(q.before) >= 0 && at(q.before) <= i);
+}
+
+/** Before a step starts: how many questions it would build on as they stand, with the way to settle them. */
+export function DueWarning({ detail, step, open }: { detail: FeatureDetail; step: string; open?: (path: string) => void }) {
+  const { project, go } = useApp();
+  const due = dueBy(detail, project.flow.steps, step);
+  if (!due.length) return null;
+  const late = due.filter((q) => q.overdue).length;
+  return (
+    <div class="caution" data-due={step}>
+      <p>
+        <b>
+          {due.length} open question{due.length === 1 ? " was" : "s were"} to be settled before {step}
+        </b>
+        {late ? `, ${late} overdue` : ""}. The stage would build on {due.length === 1 ? "it as it stands" : "them as they stand"}: settle {due.length === 1 ? "it" : "them"} first, or go on knowingly.
+      </p>
+      <button type="button" class="linkbtn line" onClick={() => (open ?? go)(`/features/${detail.state.slug}/questions`)}>
+        Open the questions
+      </button>
+    </div>
+  );
+}
+
 /** Items this browser settled, until the team's pipeline publishes a snapshot made after them. */
 type Settled = { team: string; text: string; at: string };
 const settledKey = (slug: string) => `hub-settled:${slug}`;

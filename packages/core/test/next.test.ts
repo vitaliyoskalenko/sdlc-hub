@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixtures, type Files } from "@sdlc-hub/fixtures";
-import { detectFeature, loadProject, memorySource, nextFor, type FileSource } from "../src/index.ts";
+import { detectFeature, loadProject, memorySource, nextFor, questionsDueBy, type FileSource } from "../src/index.ts";
 
 const f = fixtures["demo"]!;
 const clones = new Map<string, FileSource>(Object.entries(f.teams ?? {}).map(([id, files]: [string, Files]) => [id, memorySource(files)]));
@@ -67,5 +67,19 @@ describe("what a person does next on a feature", () => {
   });
   it("an unknown step is reported", () => {
     expect(plan("olena.k", "returns-portal", "nope")).toMatchObject({ kind: "unknown-step", step: "nope" });
+  });
+  it("names the open questions that were to be settled before the step, before it starts", () => {
+    // order-webhooks: the backend's design has an item due before api, owned by someone not in roles.yaml.
+    const state = detectFeature(project, view, "order-webhooks");
+    const ready = { ...state, steps: state.steps.map((s) => (s.id === "tech-design" ? { ...s, status: "done" as const } : s.id === "data-model" || s.id === "api" ? { ...s, status: "ready" as const, waitingOn: [] } : s)) };
+    expect(questionsDueBy(project, ready, "tech-design")).toEqual([]);
+    expect(questionsDueBy(project, ready, "api").map((q) => [q.from, q.owner, q.before])).toEqual([["backend", "Security Lead", "api"]]);
+    // Due before api counts for every step after it too, while it stays open.
+    expect(questionsDueBy(project, ready, "tasks")).toHaveLength(1);
+    const p = nextFor(project, ready, "taras.m", "api");
+    expect(p).toMatchObject({ kind: "run", step: "api", questions: [{ text: expect.stringMatching(/^Webhook signing key/) }] });
+    // Once the stage is running, it is said no more.
+    const running = { ...ready, steps: ready.steps.map((s) => (s.id === "api" ? { ...s, status: "running" as const } : s)) };
+    expect(nextFor(project, running, "taras.m", "api")).not.toHaveProperty("questions");
   });
 });

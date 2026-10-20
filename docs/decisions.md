@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-20: Revision 93, open questions are named before a step starts and before a sign-off
+
+### A warning where a step starts, and a list in the sign-off review; nothing blocks
+- **Decision:** The open questions that were to be settled before a step (due before it, or before an earlier step and still open) are named before it starts: on the step's panel and the task page beside its command ("settle them first, or go on knowingly", with a link to the Questions tab), and in `hub_next`, which lists them before the engine command and tells the assistant to run it only if the person chooses to go on. The sign-off review lists the questions due before the step the sign-off lets start. Neither blocks the step or the sign-off.
+- **Why:** On low-stock-alerts, tech-design and data-model were signed with questions due before them still open, and api was about to start on five more; nothing on the site or in the assistant said so. A hard block was not chosen: a decision may wait for someone outside the team on purpose, and the person who starts the step is the one to judge.
+- **By:** Owner ("Зроби"); proposed (where it shows, warn rather than block).
+
 ## 2026-10-20: Revision 92, a team's developer settles an open item of its design on the site
 
 ### Settle… rewrites one row of the team's sad.md and pushes feat/<slug> in the person's name

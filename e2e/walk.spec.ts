@@ -546,6 +546,21 @@ test("a team's developer settles an open item of its design from the Questions t
   await expect(group.locator("[data-settled]")).toHaveCount(0);
 });
 
+test("before a step starts, its panel warns about the open questions due before it, and links to them", async ({ page }) => {
+  await page.goto("/features/order-webhooks?as=taras.m&step=api");
+  await ready(page);
+  const warn = page.locator('[data-due="api"]');
+  await expect(warn).toContainText("1 open question was to be settled before api");
+  await expect(warn).toContainText("settle it first, or go on knowingly");
+  await expect(page.locator("#open-questions")).toContainText("Webhook signing key");
+  await warn.locator("button", { hasText: "Open the questions" }).click();
+  await expect(page).toHaveURL(/\/features\/order-webhooks\/questions/);
+  // A step with none due before it has no warning.
+  await page.goto("/features/returns-portal?as=olena.k&step=clarify");
+  await ready(page);
+  await expect(page.locator("[data-due]")).toHaveCount(0);
+});
+
 test("the guide on usage, keys and hub-state opens from Help, with its diagrams drawn", async ({ page }) => {
   await page.goto("/help?as=nazar.t");
   await ready(page);
