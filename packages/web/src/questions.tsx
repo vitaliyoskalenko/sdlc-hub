@@ -5,6 +5,7 @@
 
 import { useState } from "preact/hooks";
 import { api, type FeatureDetail, type OpenQuestion } from "./api.ts";
+import { answersFor } from "./answer-match.ts";
 import { PendingList, useAction, usePending } from "./saves.tsx";
 import { hostFileUrl, Pill, useApp } from "./ui.tsx";
 
@@ -67,7 +68,8 @@ function Settle({ detail, q }: { detail: FeatureDetail; q: OpenQuestion }) {
   const [problem, setProblem] = useState("");
   const id = `settle-${q.from}-${detail.state.questions.indexOf(q)}`;
   if (sent) return <span class="muted small" data-settled="waiting">Settled by you: waiting for the {team?.name ?? q.from} pipeline to publish it, usually a minute or two.</span>;
-  const answers = detail.state.questions.filter((x) => x.from === "spec" && !x.open && x.answer);
+  // Only the spec's answers this item is about: a team's design often repeats a spec question as its own item.
+  const answers = answersFor(q.text, detail.state.questions.filter((x) => x.from === "spec" && !x.open));
   const send = async () => {
     setBusy(true);
     setProblem("");
@@ -89,16 +91,15 @@ function Settle({ detail, q }: { detail: FeatureDetail; q: OpenQuestion }) {
             The outcome
           </label>
           <textarea id={id} value={outcome} onInput={(e) => setOutcome((e.target as HTMLTextAreaElement).value)} placeholder="What was decided, by whom, for example: confirmed by the email service owner, resends carry the delivery key" />
-          {answers.length > 0 && (
-            <span class="row">
-              <span class="muted small">From the spec's answers:</span>
-              {answers.map((a) => (
-                <button type="button" key={a.n} class="btn sm" title={a.text} onClick={() => setOutcome(`Answered in the spec: ${a.answer}`)}>
-                  question {a.n}
-                </button>
-              ))}
-            </span>
-          )}
+          {answers.map((a) => (
+            <div class="specanswer" key={a.n} data-spec-answer={a.n}>
+              <span class="muted small">The spec answered this, in its question {a.n}:</span>
+              <span>{a.answer}</span>
+              <button type="button" class="btn sm" onClick={() => setOutcome(`Answered in the spec: ${a.answer}`)}>
+                Use this answer
+              </button>
+            </div>
+          ))}
           <fieldset class="settlehow">
             <label>
               <input type="radio" name={`${id}-how`} checked={!remove} onChange={() => setRemove(false)} /> Keep the row, marked settled with this outcome
