@@ -195,6 +195,10 @@ export function buildTeamSnapshot(input: SnapshotInput): Result<TeamSnapshot> {
   }
 
   const sad = input.source.read(`${dir}/sad.md`);
+  // The open questions of the design (sad.md's risks table) and those the api stage saved in its report.
+  const REPORT = "contracts/api-sync-report.md";
+  const report = input.source.read(`${dir}/${REPORT}`);
+  const openItems = [...(sad !== undefined ? parseSadOpenItems(sad) : []), ...(report !== undefined ? parseStageOpenQuestions(report, "api").map((x) => ({ ...x, file: REPORT })) : [])];
   const tasksChanged = tasks ? input.source.history?.changedAt(`${dir}/tasks.json`) : undefined;
 
   return {
@@ -206,7 +210,7 @@ export function buildTeamSnapshot(input: SnapshotInput): Result<TeamSnapshot> {
       generated_at: input.now,
       files,
       target_surfaces: sad === undefined ? null : (readTargetSurfaces(sad) ?? null),
-      ...(sad !== undefined && parseSadOpenItems(sad).length ? { open_items: parseSadOpenItems(sad) } : {}),
+      ...(openItems.length ? { open_items: openItems } : {}),
       tasks,
       ...(tasksChanged ? { tasks_changed_at: tasksChanged } : {}),
       tracker,
@@ -267,6 +271,10 @@ export interface SadOpenItem {
   owner?: string;
   /** The step it must be settled before, as written in backticks, such as "api". */
   before?: string;
+  /** Due before the sign-off of this step, the one whose stage saved it ("before the contract is signed off"). */
+  gate?: string;
+  /** Where it is written, relative to the feature's folder, when not sad.md. */
+  file?: string;
 }
 
 /**
@@ -365,3 +373,56 @@ export function readCriteria(spec: string): { id: string; text: string; kind?: s
   });
   return out;
 }
+
+// --- the open questions an engine stage saved in its report (contracts/api-sync-report.md)
+
+const STAGE_QUESTIONS = /^##\s+(?:\d+\.\s+)?Open questions saved by this stage\s*$/i;
+const STAGE_ITEM = /^\s*[-*]\s+\[ \]\s+\*\*([A-Za-z][\w-]*)\*\*:?\s*(.+?)\s*$/;
+
+/** The open items of a stage's report, with their lines. */
+function stageItems(lines: string[], step: string): { line: number; item: SadOpenItem }[] {
+  const at = lines.findIndex((l) => STAGE_QUESTIONS.test(l));
+  if (at < 0) return [];
+  const out: { line: number; item: SadOpenItem }[] = [];
+  for (let n = at + 1; n < lines.length && !/^##\s/.test(lines[n]!); n++) {
+    const m = STAGE_ITEM.exec(lines[n]!);
+    if (!m) continue;
+    const body = m[2]!;
+    const tail = /\s+Owner:\s+(.+?)\.\s+Due:\s+(.+?)\.?\s*$/.exec(body);
+    const raw = tail?.[1]?.replace(/`/g, "").trim();
+    // "sequences / design (oleh.b)" names the person in brackets: the person first, as the site matches owners.
+    const who = raw ? /^(.*?)\s*\(([a-z0-9][a-z0-9._-]*)\)$/.exec(raw) : null;
+    const owner = who ? `${who[2]} (${who[1]})` : raw;
+    const due = tail?.[2]?.trim();
+    const before = due ? /before\s+`([a-z][a-z0-9-]*)`/i.exec(due)?.[1] : undefined;
+    const gate = due && !before && /signed off|sign-off|signoff/i.test(due) ? step : undefined;
+    out.push({
+      line: n,
+      item: { text: `${m[1]}: ${tail ? body.slice(0, tail.index) : body}`, severity: "Open question", mitigation: due ? `Due: ${due}` : "", ...(owner ? { owner } : {}), ...(before ? { before } : {}), ...(gate ? { gate } : {}) },
+    });
+  }
+  return out;
+}
+
+/**
+ * The open questions a stage saved under "Open questions saved by this stage" in its report: `- [ ] **OQ-API-1**: text.
+ * Owner: who. Due: before \`step\`.` A due "before the contract is signed off" is before the sign-off of `step`, the
+ * stage's own. Ticked items are settled. @assumed-sdd-format: SDD 2.3's api stage, read in a real run (20 October 2026).
+ */
+export function parseStageOpenQuestions(text: string, step: string): SadOpenItem[] {
+  return stageItems(text.split("\n"), step).map((x) => x.item);
+}
+
+/** Settles one open item of a stage's report: ticked, with the outcome, who and when; or, with `remove`, the line goes. */
+export function settleChecklistItem(text: string, item: string, how: { outcome: string; by: string; date: string; remove?: boolean }): string {
+  const lines = text.split("\n");
+  const rows = stageItems(lines, "").filter((r) => r.item.text === item.trim());
+  if (rows.length !== 1) throw new Error(rows.length ? `The report has "${item}" more than once` : `The report has no open item "${item}"`);
+  const outcome = how.outcome.replace(/\s+/g, " ").trim();
+  if (!outcome) throw new Error("Write the outcome: what was decided, and by whom");
+  const r = rows[0]!;
+  if (how.remove) lines.splice(r.line, 1);
+  else lines[r.line] = `${lines[r.line]!.replace("[ ]", "[x]").trimEnd()} — settled on ${how.date} by ${how.by}: ${outcome}`;
+  return lines.join("\n");
+}
+

@@ -10,7 +10,7 @@ import { PendingList, useAction, usePending } from "./saves.tsx";
 import { hostFileUrl, Pill, useApp } from "./ui.tsx";
 
 /** Where a group of questions comes from, with a link to read it, and who settles them. */
-function Source({ detail, from }: { detail: FeatureDetail; from: string }) {
+function Source({ detail, from, file = "sad.md" }: { detail: FeatureDetail; from: string; file?: string }) {
   const { project } = useApp();
   if (from === "spec")
     return (
@@ -23,13 +23,15 @@ function Source({ detail, from }: { detail: FeatureDetail; from: string }) {
   const ref = t?.snapshot?.mr?.state === "merged" ? "main" : `feat/${detail.state.slug}`;
   return (
     <span class="qsrc">
-      <b>{team?.name ?? from}'s design</b>{" "}
+      <b>
+        {team?.name ?? from}'s {file === "sad.md" ? "design" : "contract"}
+      </b>{" "}
       {team?.repo ? (
-        <a class="muted" href={hostFileUrl(project, team.repo, ref, `docs/features/${detail.state.slug}/sad.md`)} target="_blank" rel="noopener noreferrer">
-          sad.md, risks ↗
+        <a class="muted" href={hostFileUrl(project, team.repo, ref, `docs/features/${detail.state.slug}/${file}`)} target="_blank" rel="noopener noreferrer">
+          {file === "sad.md" ? "sad.md, risks" : `${file.split("/").pop()}, open questions`} ↗
         </a>
       ) : (
-        <span class="muted">sad.md, risks</span>
+        <span class="muted">{file}</span>
       )}{" "}
       <span class="muted">· a developer of the team settles them here, or in its repository</span>
     </span>
@@ -200,7 +202,9 @@ export function QuestionsCard({ detail, only, title = "Open questions" }: { deta
   const teamName = (id: string) => project.teams.find((t) => t.id === id)?.name ?? id;
   const stepName = (id: string | undefined) => (id ? `${id} (step ${project.flow.steps.findIndex((s) => s.id === id) + 1})` : "");
   // One group per source, the spec first, so each question is read with where it is settled.
-  const sources = [...new Set(open.map((q) => q.from))].sort((x, y) => (x === "spec" ? -1 : y === "spec" ? 1 : x.localeCompare(y)));
+  // A team's design and its contract's report are two places, so two groups.
+  const where = (q: OpenQuestion) => (q.from === "spec" ? "spec" : `${q.from}|${q.file ?? "sad.md"}`);
+  const sources = [...new Set(open.map(where))].sort((x, y) => (x === "spec" ? -1 : y === "spec" ? 1 : x.localeCompare(y)));
   const item = (q: OpenQuestion) => {
     const i = open.indexOf(q);
     const state = q.overdue ? "bad" : q.before ? "warn" : "mute";
@@ -222,12 +226,15 @@ export function QuestionsCard({ detail, only, title = "Open questions" }: { deta
       <span class="k">
         {title} · {open.length} open
       </span>
-      {sources.map((from) => (
-        <section class="qgroup" key={from} data-qsource={from}>
-          <Source detail={detail} from={from} />
-          <ul class="qlist">{open.filter((q) => q.from === from).map(item)}</ul>
-        </section>
-      ))}
+      {sources.map((key) => {
+        const [from, file] = key.split("|") as [string, string | undefined];
+        return (
+          <section class="qgroup" key={key} data-qsource={from} {...(file ? { "data-qfile": file } : {})}>
+            <Source detail={detail} from={from} {...(file ? { file } : {})} />
+            <ul class="qlist">{open.filter((q) => where(q) === key).map(item)}</ul>
+          </section>
+        );
+      })}
       {!only && answered.length > 0 && (
         <details class="more">
           <summary>{answered.length} answered</summary>

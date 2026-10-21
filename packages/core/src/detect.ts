@@ -115,6 +115,8 @@ export interface OpenQuestion {
   open: boolean;
   /** As written: "olena.k (PO)", "Security Lead". */
   owner?: string;
+  /** For a team's item, the file it is written in, relative to the feature's folder: sad.md unless said. */
+  file?: string;
   /** The owner's roles.yaml user, when the owner is one. */
   user?: string;
   due?: string;
@@ -734,9 +736,13 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     }),
     ...teams.flatMap((t) =>
       (t.snapshot?.open_items ?? []).map((x): OpenQuestion => {
-        const before = x.before && flow.steps.some((s) => s.id === x.before) ? x.before : undefined;
+        // Due before a step's sign-off: settled before the next step can start, which the sign-off lets happen.
+        const gateAt = x.gate ? flow.steps.findIndex((s) => s.id === x.gate) : -1;
+        const after = gateAt >= 0 ? flow.steps.slice(gateAt + 1).find((s) => states.find((y) => y.id === s.id)?.status !== "skipped")?.id : undefined;
+        const before = x.before && flow.steps.some((s) => s.id === x.before) ? x.before : after;
+        const due = x.before ? `before ${x.before}` : x.gate ? `before the ${x.gate} sign-off` : undefined;
         const user = userOf(x.owner);
-        return { from: t.id, text: x.text, open: true, ...(x.owner ? { owner: x.owner } : {}), ...(user ? { user } : {}), ...(x.before ? { due: `before ${x.before}` } : {}), ...(before ? { before } : {}), overdue: started(before) };
+        return { from: t.id, text: x.text, open: true, ...(x.owner ? { owner: x.owner } : {}), ...(user ? { user } : {}), ...(due ? { due } : {}), ...(before ? { before } : {}), overdue: started(before), ...(x.file ? { file: x.file } : {}) };
       }),
     ),
   ].sort((a, b) => Number(b.open) - Number(a.open));

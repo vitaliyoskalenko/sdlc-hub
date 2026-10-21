@@ -567,6 +567,25 @@ describe("settling an open item of a team's design from the site", () => {
     expect(git(remote, "rev-parse", "feat/notes")).toBe(before);
   });
 
+  it("ticks an open question the api stage saved in its report, in that file", async () => {
+    const { remote, ctx, handler } = setup();
+    const report = "## Open questions saved by this stage\n\n- [ ] **OQ-API-1**: Draw the flows. Owner: `design` (oleh.b). Due: before the contract is signed off.\n";
+    const w = mkdtempSync(join(tmpdir(), "hub-settle-report-"));
+    temp.push(w);
+    git(w, "clone", "-q", "-b", "feat/notes", remote, ".");
+    mkdirSync(join(w, "docs/features/notes/contracts"), { recursive: true });
+    writeFileSync(join(w, "docs/features/notes/contracts/api-sync-report.md"), report);
+    git(w, "add", ".");
+    git(w, "-c", "user.name=o", "-c", "user.email=o@x", "commit", "-q", "-m", "api");
+    git(w, "push", "-q", "origin", "feat/notes");
+    const q = { from: "backend", text: "OQ-API-1: Draw the flows.", open: true, owner: "oleh.b (design)", user: "oleh.b", before: "screens", overdue: false, file: "contracts/api-sync-report.md" };
+    const withReport: ActionContext = { ...ctx, state: (slug) => (slug === "notes" ? ({ slug, questions: [q] } as unknown as ReturnType<ActionContext["state"]>) : undefined) };
+    const r = await handler.handle("POST", "/settle", "oleh.b", { slug: "notes", team: "backend", text: q.text, outcome: "Flows drawn" }, withReport);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(git(remote, "show", "feat/notes:docs/features/notes/contracts/api-sync-report.md")).toContain("- [x] **OQ-API-1**: Draw the flows. Owner: `design` (oleh.b). Due: before the contract is signed off. — settled on 2026-10-20 by oleh.b: Flows drawn");
+    expect(git(remote, "show", "feat/notes:docs/features/notes/sad.md")).toBe(SAD.trimEnd());
+  });
+
   it("removes the row when the developer says it no longer applies", async () => {
     const { remote, ctx, handler } = setup();
     expect((await handler.handle("POST", "/settle", "oleh.b", { ...body, outcome: "Answered in the spec", remove: true }, ctx)).status).toBe(200);

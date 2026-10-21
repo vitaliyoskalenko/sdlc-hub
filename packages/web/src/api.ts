@@ -274,6 +274,8 @@ export interface OpenQuestion {
   before?: string;
   overdue: boolean;
   answer?: string;
+  /** A team's item: the file it is written in, relative to the feature's folder; sad.md unless said. */
+  file?: string;
 }
 
 export interface FeatureFile {

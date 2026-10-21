@@ -6,6 +6,8 @@ import {
   memorySource,
   parseSadOpenItems,
   settleSadItem,
+  parseStageOpenQuestions,
+  settleChecklistItem,
   parseSpecQuestions,
   parseTasksJson,
   parseTeamSnapshot,
@@ -250,4 +252,52 @@ describe("open questions", () => {
       expect(() => settleSadItem(SAD, "Events are not versioned", { ...how, outcome: "  " })).toThrow(/Write the outcome/);
     });
   });
+  describe("the open questions an engine stage saved in its report", () => {
+    // As SDD 2.3's api stage wrote them in contracts/api-sync-report.md (low-stock-alerts, 20 October 2026).
+    const REPORT = [
+      "## Drift check",
+      "",
+      "- [ ] not a question of the section",
+      "",
+      "## Open questions saved by this stage",
+      "",
+      "- [ ] **OQ-API-1**: Draw the branches the contract already answers: product not found in flows 3 and 5. Add `invalid_request` to SAD §8's error kinds. Owner: `sequences` / `design` (oleh.b). Due: before the contract is signed off.",
+      "- [ ] **OQ-API-2**: The stock records and catalogue owners confirm the first-version rule. Owner: taras.m (Backend lead). Due: before `tasks`.",
+      "- [x] **OQ-API-4**: Settled already. Owner: taras.m. Due: before `tasks`. — settled on 2026-10-20 by taras.m: yes",
+      "",
+      "## Lint",
+      "",
+    ].join("\n");
+
+    it("reads each open one with its owner, and what it is due before: a step, or the sign-off of the stage's own step", () => {
+      expect(parseStageOpenQuestions(REPORT, "api")).toEqual([
+        { text: "OQ-API-1: Draw the branches the contract already answers: product not found in flows 3 and 5. Add `invalid_request` to SAD §8's error kinds.", severity: "Open question", mitigation: "Due: before the contract is signed off", owner: "oleh.b (sequences / design)", gate: "api" },
+        { text: "OQ-API-2: The stock records and catalogue owners confirm the first-version rule.", severity: "Open question", mitigation: "Due: before `tasks`", owner: "taras.m (Backend lead)", before: "tasks" },
+      ]);
+      expect(parseStageOpenQuestions("# Report\n\nNo questions.\n", "api")).toEqual([]);
+    });
+
+    it("settles one by ticking it with the outcome, or removes it, leaving the rest as it was", () => {
+      const how = { by: "oleh.b", date: "2026-10-21", outcome: "Flows 3 and 5 drawn; invalid_request added to §8" };
+      const item = "OQ-API-1: Draw the branches the contract already answers: product not found in flows 3 and 5. Add `invalid_request` to SAD §8's error kinds.";
+      const next = settleChecklistItem(REPORT, item, how);
+      expect(next.split("\n")[6]).toBe(`${REPORT.split("\n")[6]!.replace("- [ ]", "- [x]")} — settled on 2026-10-21 by oleh.b: Flows 3 and 5 drawn; invalid_request added to §8`);
+      expect(parseStageOpenQuestions(next, "api").map((q) => q.text.slice(0, 8))).toEqual(["OQ-API-2"]);
+      expect(settleChecklistItem(REPORT, item, { ...how, remove: true }).split("\n")).toHaveLength(REPORT.split("\n").length - 1);
+      expect(() => settleChecklistItem(REPORT, "OQ-API-9: nothing", how)).toThrow(/no open item/);
+    });
+  });
+  it("publishes the design's open items and the api stage's in one list, each saying where it is written", () => {
+    const dir = "docs/features/notes";
+    const source = memorySource({
+      [`${dir}/sad.md`]: "## 11. Risks and technical debt\n\n| Risk / debt | Severity | Mitigation | Owner |\n|---|---|---|---|\n| Size class | Open question | Re-confirm M | taras.m |\n",
+      [`${dir}/contracts/api-sync-report.md`]: "## Open questions saved by this stage\n\n- [ ] **OQ-API-1**: Draw the flows. Owner: `design` (oleh.b). Due: before the contract is signed off.\n",
+    });
+    const items = buildTeamSnapshot({ team: "backend", slug: "notes", source, commit: "abc", now: "2026-10-21T10:00:00Z" }).value!.open_items;
+    expect(items).toEqual([
+      { text: "Size class", severity: "Open question", mitigation: "Re-confirm M", owner: "taras.m" },
+      { text: "OQ-API-1: Draw the flows.", severity: "Open question", mitigation: "Due: before the contract is signed off", owner: "oleh.b (design)", gate: "api", file: "contracts/api-sync-report.md" },
+    ]);
+  });
 });
+

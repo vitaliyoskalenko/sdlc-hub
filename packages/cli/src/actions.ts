@@ -2,7 +2,7 @@
 
 import { catchUpMain, checkEdit, createSaver, editTeamFile, saveDocumentEdit, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
 import type { ActionHandler } from "@sdlc-hub/server";
-import { settleSadItem, type BugInput } from "@sdlc-hub/core";
+import { settleChecklistItem, settleSadItem, type BugInput } from "@sdlc-hub/core";
 import type { HeadlessRun } from "./headless.ts";
 
 export interface ActionOptions {
@@ -61,17 +61,21 @@ export function actionHandler(o: ActionOptions): ActionHandler {
     const repo = ctx.project.config.teams.find((t) => t.id === team);
     if (!repo) return { status: 404, body: { error: `There is no team ${team}` } };
     if (!person?.roles.includes("dev") || person.team !== team) return { status: 403, body: { error: `A developer of the ${repo.name} team settles its design's open items, in its repository` } };
-    if (!state.questions.some((q) => q.from === team && q.open && q.text === text)) return { status: 409, body: { error: "This item is no longer open in the team's published design" } };
+    const item = state.questions.find((q) => q.from === team && q.open && q.text === text);
+    if (!item) return { status: 409, body: { error: "This item is no longer open in the team's published design" } };
+    // sad.md's risks table, or the checklist a stage saved in its report (contracts/api-sync-report.md).
+    const file = item.file ?? "sad.md";
+    const settleIn = file === "sad.md" ? settleSadItem : settleChecklistItem;
     if (!outcome.trim()) return { status: 400, body: { error: "Write the outcome: what was decided, and by whom" } };
     const short = text.length > 60 ? `${text.slice(0, 59)}…` : text;
     const r = editTeamFile({
       clone: teamCloneDir(o.root, repo.repo),
       slug,
-      path: `docs/features/${slug}/sad.md`,
+      path: `docs/features/${slug}/${file}`,
       identity: o.identity(user),
       now,
       message: `${remove ? "Remove" : "Settle"} an open item of ${slug}: ${short}`,
-      edit: (t) => settleSadItem(t, text, { outcome, by: user, date: iso(now()).slice(0, 10), ...(remove ? { remove: true } : {}) }),
+      edit: (t) => settleIn(t, text, { outcome, by: user, date: iso(now()).slice(0, 10), ...(remove ? { remove: true } : {}) }),
     });
     return r.ok ? { status: 200, body: { text: r.text, at: iso(now()) } } : { status: 409, body: { error: r.error } };
   }

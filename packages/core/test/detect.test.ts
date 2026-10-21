@@ -392,6 +392,14 @@ describe("the contract step before its merge request to product-specs", () => {
     expect(api).toMatchObject({ status: "running", waitingOn: ["taras.m"], awaitsContract: true, reason: expect.stringMatching(/contract merge request to product-specs/) });
   });
 
+  it("reads a question due before the contract's sign-off as due before the next step, and says so", () => {
+    const withItem = (json: string) => JSON.stringify({ ...JSON.parse(withContract(json)), open_items: [{ text: "OQ-API-1: Draw the flows.", severity: "Open question", mitigation: "Due: before the contract is signed off", owner: "oleh.b (design)", gate: "api", file: "contracts/api-sync-report.md" }] });
+    const v = { ...view, hubState: memorySource({ ...f.hubState!, [snap]: withItem(f.hubState![snap]!) }) };
+    const q = detectFeature(project, v, "order-webhooks").questions.find((x) => x.text.startsWith("OQ-API-1"))!;
+    // order-webhooks has no user interface: screens is skipped, so the next step that runs is tasks.
+    expect(q).toMatchObject({ from: "backend", owner: "oleh.b (design)", user: "oleh.b", due: "before the api sign-off", before: "tasks", overdue: false, file: "contracts/api-sync-report.md" });
+  });
+
   it("waits for the sign-off once the contract is on main", () => {
     const merged = { ...view, specs: memorySource({ ...main, "docs/features/order-webhooks/contracts/openapi.yaml": "openapi: 3.1.0\n" }) };
     const api = detectFeature(project, merged, "order-webhooks").steps.find((s) => s.id === "api")!;
