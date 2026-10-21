@@ -63,6 +63,8 @@ export interface StepState {
   recheck?: boolean;
   /** The stage finished in someone's clone of a team repository; the team's snapshot does not have it yet. */
   unpublished?: boolean;
+  /** The contract is written; the contract merge request to product-specs, which completes the step, is not merged. */
+  awaitsContract?: boolean;
   /**
    * Who signs the step's gate when it is next asked for. waitingOn is who the step waits on now, which after a return
    * is whoever reworks it, not the signers.
@@ -219,6 +221,8 @@ interface Eval {
   stale?: boolean;
   /** Users still expected to sign. */
   missingSigners?: string[];
+  /** Missing evidence that is not a person's record: the contract merge request to product-specs. */
+  awaits?: "contract";
 }
 
 interface ActiveReturn {
@@ -502,7 +506,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
       case "mr-contract": {
         // Phase 1a has no host API: the merged contract merge request is seen as the contract files on main.
         const f = specsFiles.find((p) => p.startsWith("contracts/"));
-        return f ? { level: "full", source: "specs", by: view.specs.author?.(`${dir}/${f}`) } : { level: "none", humanMissing: ["dev"] };
+        return f ? { level: "full", source: "specs", by: view.specs.author?.(`${dir}/${f}`) } : { level: "none", awaits: "contract" };
       }
       case "release":
         return releaseEval(atom.what);
@@ -606,8 +610,17 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
         const last = lastEvent(step.id);
         const by = running ? view.hubState?.author?.(`${eventsPath}#L${running.line}`) : last?.event === "finished" ? view.hubState?.author?.(`${eventsPath}#L${last.line}`) : evals.find((e) => e.by)?.by;
         if (by) state.by = by;
+        // The contract is written and only its merge request to product-specs is missing: the contract team's lead (or
+        // whom the lead gave the step) opens it; nobody signs before it merges.
+        if (!running && evals.some((e) => e.awaits === "contract") && evals.every((e) => e.level === "full" || e.awaits === "contract")) {
+          Object.assign(state, { awaitsContract: true, waitingOn: stepPeople(step) });
+          state.reason =
+            evals.some((e) => e.source === "local-clone")
+              ? `The contract is in a clone of the team's repository: push feat/${slug}, then open the contract merge request to product-specs`
+              : "The contract is written: the contract merge request to product-specs, with sad.md, data-model.md and contracts/, completes the step";
+        }
         // The stage finished in someone's clone of a team repository, and the team has not published it yet.
-        if (!running && last?.event === "finished" && es && es.in !== "specs") {
+        else if (!running && last?.event === "finished" && es && es.in !== "specs") {
           state.unpublished = true;
           // On the machine that pushed it, the push is done and only the team's pipeline is left.
           const pushedHere = sourcesFor(es.in).filter((t) => view.teamClonePushed?.(t.id, slug)).map((t) => t.id);

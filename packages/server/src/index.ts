@@ -658,7 +658,9 @@ function summary(slug: string, s: FeatureState, opened: OpenedProject) {
     /** The current step's evidence is only in this machine's clone of a team repository, not published yet. */
     unpublished: !!cur?.unpublished,
     questions: s.questions.filter((q) => q.open),
-    localOnly: !!cur && cur.source === "local-clone" && ["signoff", "done"].includes(cur.status),
+    // The current step's result is only in this machine's clone: done, waiting for a sign-off, or a contract waiting
+    // for its merge request to product-specs.
+    localOnly: !!cur && cur.source === "local-clone" && (["signoff", "done"].includes(cur.status) || !!cur.awaitsContract),
   };
 }
 

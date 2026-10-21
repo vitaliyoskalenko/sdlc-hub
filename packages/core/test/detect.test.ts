@@ -371,3 +371,31 @@ describe("open questions of a feature", () => {
     expect(detectFeature(loadProject(v2.specs).value!, v2, "tasks-issues").questions[0]).toMatchObject({ before: "tech-design", overdue: true });
   });
 });
+
+describe("the contract step before its merge request to product-specs", () => {
+  // order-webhooks: tech-design signed, and the backend published contracts/ on feat/order-webhooks; product-specs has
+  // no contracts/ yet, because nobody opened the contract merge request.
+  const f = fixtures["demo"]!;
+  const snap = "features/order-webhooks/teams/backend.json";
+  const signoffs = "docs/features/order-webhooks/hub/signoffs.yaml";
+  const withContract = (json: string) => {
+    const s = JSON.parse(json) as { files: string[] };
+    s.files = [...s.files, "data-model.md", "contracts/openapi.yaml"];
+    return JSON.stringify(s);
+  };
+  const main = { ...f.main, [signoffs]: `${f.main[signoffs]}- { step: tech-design, user: taras.m, at: 2026-10-05T09:00:00Z, decision: pass }\n- { step: data-model, user: taras.m, at: 2026-10-05T10:00:00Z, decision: pass }\n` };
+  const view = { ...viewOf(f), specs: memorySource(main), hubState: memorySource({ ...f.hubState!, [snap]: withContract(f.hubState![snap]!) }) };
+  const project = loadProject(view.specs).value!;
+
+  it("runs, waiting on the contract team's lead to open the contract merge request; nobody is asked to sign yet", () => {
+    const api = detectFeature(project, view, "order-webhooks").steps.find((s) => s.id === "api")!;
+    expect(api).toMatchObject({ status: "running", waitingOn: ["taras.m"], awaitsContract: true, reason: expect.stringMatching(/contract merge request to product-specs/) });
+  });
+
+  it("waits for the sign-off once the contract is on main", () => {
+    const merged = { ...view, specs: memorySource({ ...main, "docs/features/order-webhooks/contracts/openapi.yaml": "openapi: 3.1.0\n" }) };
+    const api = detectFeature(project, merged, "order-webhooks").steps.find((s) => s.id === "api")!;
+    expect(api).toMatchObject({ status: "signoff", waitingOn: ["taras.m"] });
+    expect(api.awaitsContract).toBeUndefined();
+  });
+});
