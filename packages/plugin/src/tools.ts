@@ -89,9 +89,11 @@ function unpushed(l: Loaded, slug: string, step: string): string {
   const ahead = unpushedCommits(teamCloneDir(l.open.root, repo), slug);
   // The contract step is complete only with its merge request to product-specs, which carries what was pushed.
   const contract = (l.project.engine.steps[step]?.done_when ?? []).some((r) => r.anyOf.some((a) => a.kind === "mr-contract"));
-  const publish = contract ? ` Then the contract merge request to product-specs completes ${step}: once the push is done, ask whether to open it; if they say yes, call hub_contract.` : "";
   if (!ahead) return contract ? `\nThe contract merge request to product-specs completes ${step}: ask the person whether to open it now, from what feat/${slug} has on the remote; if they say yes, call hub_contract.` : "";
-  return `\nYour ${ahead} commit${ahead === 1 ? " is" : "s are"} only in your clone of ${name}, on feat/${slug}. Until the team's pipeline publishes them, the others see ${step} as running and nobody can review it. Ask the person whether to push feat/${slug} now; if they say yes, call hub_push. (By hand: git push -u origin feat/${slug} in ${name}.)${publish}`;
+  const only = `Your ${ahead} commit${ahead === 1 ? " is" : "s are"} only in your clone of ${name}, on feat/${slug}. Until the team's pipeline publishes them, the others see ${step} as running and nobody can review it.`;
+  // The contract step: the push and the contract merge request that completes it, asked as one.
+  if (contract) return `\n${only} The contract merge request to product-specs completes ${step}. Ask the person whether to push feat/${slug} and open it; on a clear yes, call hub_push and, only if it succeeds, hub_contract. If they want only the push, call hub_push alone. (By hand: git push -u origin feat/${slug} in ${name}.)`;
+  return `\n${only} Ask the person whether to push feat/${slug} now; if they say yes, call hub_push. (By hand: git push -u origin feat/${slug} in ${name}.)`;
 }
 
 /**
@@ -194,8 +196,10 @@ function planText(ctx: ToolContext, l: Loaded, s: FeatureState, plan: StepPlan):
         const local = s.steps.find((x) => x.id === plan.step)?.source === "local-clone";
         return [
           `The contract of ${slug} is written; its merge request to product-specs completes ${plan.step}. Do not run the stage again.`,
-          ...(local ? [`1. It is only in the clone of the contract team's repository: ask the person whether to push feat/${slug}; on a clear yes, call hub_push.`] : []),
-          `${local ? "2" : "1"}. Then ask whether to open the contract merge request; on a clear yes, call hub_contract. It carries sad.md, data-model.md and contracts/ as the remote has them, and the other teams' leads sign ${plan.step} off once it merges.`,
+          local
+            ? `It is only in the clone of the contract team's repository. Ask the person whether to push feat/${slug} and open the contract merge request; on a clear yes, call hub_push, and only if it succeeds, hub_contract. If they want only the push, call hub_push alone.`
+            : `Ask the person whether to open the contract merge request; on a clear yes, call hub_contract.`,
+          `It carries sad.md, data-model.md and contracts/ as the remote has them, merges itself when hub-guard passes, and the other teams' leads then sign ${plan.step} off.`,
         ].join("\n");
       }
       const invoke = l.project.engine.invoke[ctx.assistant];
