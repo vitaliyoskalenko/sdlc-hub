@@ -400,6 +400,15 @@ describe("the contract step before its merge request to product-specs", () => {
     expect(q).toMatchObject({ from: "backend", owner: "oleh.b (design)", user: "oleh.b", due: "before the api sign-off", before: "tasks", overdue: false, file: "contracts/api-sync-report.md" });
   });
 
+  it("still waits for the contract merge request while the finished contract is not published yet", () => {
+    // The api stage finished (its event is on hub-state), but the team's snapshot has no contracts/ yet: just pushed.
+    const events = "features/order-webhooks/events.jsonl";
+    const finished = `${f.hubState![events] ?? ""}{"step":"api","event":"finished","at":"2026-10-06T09:00:00Z","role":"dev","assistant":"claude"}\n`;
+    const pushed = { ...view, hubState: memorySource({ ...f.hubState!, [events]: finished }) };
+    const api = detectFeature(project, pushed, "order-webhooks").steps.find((s) => s.id === "api")!;
+    expect(api).toMatchObject({ status: "running", unpublished: true, awaitsContract: true });
+  });
+
   it("waits for the sign-off once the contract is on main", () => {
     const merged = { ...view, specs: memorySource({ ...main, "docs/features/order-webhooks/contracts/openapi.yaml": "openapi: 3.1.0\n" }) };
     const api = detectFeature(project, merged, "order-webhooks").steps.find((s) => s.id === "api")!;

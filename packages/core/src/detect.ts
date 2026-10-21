@@ -624,6 +624,8 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
         // The stage finished in someone's clone of a team repository, and the team has not published it yet.
         else if (!running && last?.event === "finished" && es && es.in !== "specs") {
           state.unpublished = true;
+          // A contract finished but not published yet: its merge request still completes the step.
+          if (evals.some((e) => e.awaits === "contract")) state.awaitsContract = true;
           // On the machine that pushed it, the push is done and only the team's pipeline is left.
           const pushedHere = sourcesFor(es.in).filter((t) => view.teamClonePushed?.(t.id, slug)).map((t) => t.id);
           state.reason ??= pushedHere.length

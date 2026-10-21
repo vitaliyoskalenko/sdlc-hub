@@ -672,3 +672,4 @@ details.more>.qlist{margin-top:8px}
   .idchange{grid-template-columns:minmax(0,1fr)}
   .idchange del,.idchange ins{grid-column:1}
 }
+.badge-step{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--sunk);font:600 .78rem/1 var(--f-mono);color:var(--ink);flex:none}

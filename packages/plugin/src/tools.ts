@@ -189,6 +189,15 @@ function planText(ctx: ToolContext, l: Loaded, s: FeatureState, plan: StepPlan):
     case "hub-step":
       return `${plan.step} of ${slug} is a hub step with no engine stage (${plan.status}). Its result is recorded on the site or with the matching hub command.`;
     case "run": {
+      // The contract is written: what is left is the push and the contract merge request, not the stage again.
+      if (s.steps.find((x) => x.id === plan.step)?.awaitsContract) {
+        const local = s.steps.find((x) => x.id === plan.step)?.source === "local-clone";
+        return [
+          `The contract of ${slug} is written; its merge request to product-specs completes ${plan.step}. Do not run the stage again.`,
+          ...(local ? [`1. It is only in the clone of the contract team's repository: ask the person whether to push feat/${slug}; on a clear yes, call hub_push.`] : []),
+          `${local ? "2" : "1"}. Then ask whether to open the contract merge request; on a clear yes, call hub_contract. It carries sad.md, data-model.md and contracts/ as the remote has them, and the other teams' leads sign ${plan.step} off once it merges.`,
+        ].join("\n");
+      }
       const invoke = l.project.engine.invoke[ctx.assistant];
       const commands = plan.stages.map((stage) => invoke.replace("{stage}", stage).replace("{slug}", slug));
       const where =
