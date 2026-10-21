@@ -39,7 +39,7 @@ const SKILLS: Skill[] = [
     name: "next",
     description: "Runs your next step on a feature through the engine, after the hub checks the gate. Use when the person wants to work on a feature.",
     hint: "[slug] [step]",
-    allowed: [tool("hub_next"), tool("hub_status"), tool("hub_record"), tool("hub_link"), tool("hub_push"), tool("hub_reply")],
+    allowed: [tool("hub_next"), tool("hub_status"), tool("hub_record"), tool("hub_link"), tool("hub_push"), tool("hub_contract"), tool("hub_reply")],
     body: [
       'Call `hub_next` with the slug and, if given, the step from "$ARGUMENTS" (in that order).',
       "",
@@ -72,7 +72,7 @@ const SKILLS: Skill[] = [
     name: "run",
     description: "Runs one named step of a feature through the engine, after the hub checks the gate: for example fix after a bug.",
     hint: "<step> <slug>",
-    allowed: [tool("hub_next"), tool("hub_record"), tool("hub_push"), tool("hub_reply")],
+    allowed: [tool("hub_next"), tool("hub_record"), tool("hub_push"), tool("hub_contract"), tool("hub_reply")],
     body: [
       'The arguments are "$ARGUMENTS": the step, then the feature slug.',
       "",

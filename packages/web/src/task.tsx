@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, type FeatureDetail, type TestRun } from "./api.ts";
 import { RecheckCard } from "./recheck.tsx";
 import { DueWarning, QuestionsCard } from "./questions.tsx";
+import { ContractCard } from "./contract.tsx";
 import { collectTasks, passWhyOf, ReplyBox, SCREEN, stagePrompt, stepCommand, TASK_LABEL, TaskCheck, waitsOf } from "./feature.tsx";
 import { sentDecision, SignoffBox } from "./saves.tsx";
 import { RunButton } from "./console.tsx";
@@ -367,12 +368,14 @@ function WhatToDo({ detail, id, leave }: { detail: FeatureDetail; id: string; le
   // is the sign-off itself (epic, accept) has nothing to run: the sign-off below is the same thing.
   // A step the lead gave to another developer is theirs to run.
   const givenAway = detail.state.stepOwners.some((o) => o.step === id && o.team === me.team && o.owner !== me.user);
-  const runs = st.status !== "signoff" && st.status !== "done" && me.roles.includes(s.role) && !givenAway && !(signs && cmd === hubCmd(assistant, "signoff", `${id} ${slug}`));
+  // A written contract waits for its merge request, not for the stage to run again.
+  const runs = st.status !== "signoff" && st.status !== "done" && !st.awaitsContract && me.roles.includes(s.role) && !givenAway && !(signs && cmd === hubCmd(assistant, "signoff", `${id} ${slug}`));
   // Epic approves the teams and their leads: they are named first, in the feature's details.
   const names_ = id === "epic" && me.roles.some((r) => r === "pm" || r === "admin");
   const teams = Object.entries(detail.feature?.teams ?? {});
   const replies = st.status === "returned" && (st.waitingOn ?? []).includes(me.user);
   const n = (runs ? 1 : 0) + (replies ? 1 : 0) + (names_ ? 1 : 0) + (signs ? 1 : 0);
+  if (st.awaitsContract && !signs) return <ContractCard detail={detail} step={id} />;
   return (
     <div class="card todo" id="what-to-do">
       <span class="k">What to do</span>

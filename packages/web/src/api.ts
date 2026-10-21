@@ -179,6 +179,8 @@ export interface StepState {
   unpublished?: boolean;
   /** Who signs the step's gate: after a return, waitingOn is whoever reworks it, not the signers. */
   signers?: string[];
+  /** The contract is written; its merge request to product-specs, which completes the step, is not merged. */
+  awaitsContract?: boolean;
 }
 
 /** A story or criterion before and after a change of the spec; one side is absent when it was added or removed. */
@@ -489,7 +491,7 @@ export const api = {
   /** Who is in the group or organization on the host; an error when this machine cannot ask. */
   members: (as?: string) => get<{ users: string[] } | { error: string }>(`/api/members${asQuery(as)}`),
   /** Any other save: verdicts, bug, bug-edit, release. */
-  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "details" | "design-system" | "task-check" | "assign" | "answer" | "edit", as: string | undefined, body: unknown) => action(name, as, body),
+  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "details" | "design-system" | "task-check" | "assign" | "answer" | "edit" | "contract", as: string | undefined, body: unknown) => action(name, as, body),
   /** Settles an open item of a team's sad.md: one row, pushed to feat/<slug> of the team's repository. */
   async settle(as: string | undefined, body: { slug: string; team: string; text: string; outcome: string; remove?: boolean }): Promise<{ ok: true; text: string; at: string } | { ok: false; error: string }> {
     if (SAMPLE) return { ok: false, error: SAMPLE_WHY };

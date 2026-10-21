@@ -1,6 +1,6 @@
 // The site's actions: a sign-off or a return of a gate, through the same save the plugin uses.
 
-import { catchUpMain, checkEdit, createSaver, editTeamFile, saveDocumentEdit, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
+import { catchUpMain, checkEdit, createSaver, editTeamFile, saveContract, saveDocumentEdit, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
 import type { ActionHandler } from "@sdlc-hub/server";
 import { settleChecklistItem, settleSadItem, type BugInput } from "@sdlc-hub/core";
 import type { HeadlessRun } from "./headless.ts";
@@ -159,6 +159,11 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         "/details": () => saveFeatureDetails({ ...feature, edit: b["edit"] }),
         "/answer": () => saveAnswer({ ...feature, n: b["n"], answer: b["answer"] }),
         "/edit": () => saveDocumentEdit({ ...feature, path: b["path"], base: b["base"], text: b["text"], wording: b["wording"] }),
+        // The contract merge request: the contract team's sad.md, data-model.md and contracts/ into product-specs.
+        "/contract": () => {
+          const contract = ctx.project.config.teams.find((t) => t.api_contract);
+          return saveContract({ ...feature, clone: teamCloneDir(o.root, contract?.repo ?? "") });
+        },
         "/assign": () => saveAssignment({ ...feature, team: b["team"], ...(b["step"] !== undefined ? { step: b["step"] } : { task: b["task"] }), owner: b["owner"] ?? null }),
         "/task-check": () => saveTaskCheck({ ...feature, team: b["team"], task: b["task"], decision: b["decision"], reason: b["reason"] }),
         "/estimate": () => saveEstimate({ ...feature, tokensM: b["tokens_m"] }),

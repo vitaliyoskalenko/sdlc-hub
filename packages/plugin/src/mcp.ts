@@ -3,7 +3,7 @@
 
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { hubAdoptPlan, hubAdoptSave, hubBug, hubConnected, hubLink, hubNew, hubPush, hubDecide, hubTools, hubToolsFix, hubValidation, hubNext, hubRecord, hubQa, hubRelease, hubReleaseEdit, hubSignoff, hubStatus, hubTest, hubVerdicts, type ToolContext, type ToolResult } from "./tools.ts";
+import { hubAdoptPlan, hubAdoptSave, hubBug, hubConnected, hubContract, hubLink, hubNew, hubPush, hubDecide, hubTools, hubToolsFix, hubValidation, hubNext, hubRecord, hubQa, hubRelease, hubReleaseEdit, hubSignoff, hubStatus, hubTest, hubVerdicts, type ToolContext, type ToolResult } from "./tools.ts";
 
 const text = (r: ToolResult) => ({ content: [{ type: "text" as const, text: r.text }], ...(r.isError ? { isError: true } : {}) });
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]*$/).describe("The feature's folder name under docs/features, for example tasks-issues");
@@ -239,6 +239,18 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       annotations: { destructiveHint: false },
     },
     async ({ slug: s }) => text(await hubPush(ctx, s)),
+  );
+
+  server.registerTool(
+    "hub_contract",
+    {
+      title: "Open the contract merge request to product-specs",
+      description:
+        "For the contract team's lead after the api stage: copies sad.md, data-model.md and contracts/ of the feature, as feat/<slug> of the contract team's repository has them on its remote, into the feature's folder of product-specs as one merge request in the person's name. It completes the api step; the other teams' leads then sign it off. Refused while the clone has unpushed commits: push first. Call it only after the person said yes in this chat.",
+      inputSchema: z.object({ slug }),
+      annotations: { destructiveHint: false },
+    },
+    async ({ slug: s }) => text(await hubContract(ctx, s)),
   );
 
   server.registerTool(

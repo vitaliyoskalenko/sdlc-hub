@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
 import type { OpenProject } from "@sdlc-hub/git";
-import { localTests, pushFeatureBranch, teamCloneDir, unpushedCommits, saveAdoption, saveBug, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
+import { localTests, pushFeatureBranch, saveContract, teamCloneDir, unpushedCommits, saveAdoption, saveBug, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
 import { readSeen, writeSeen } from "./seen.ts";
 
 export type Assistant = "claude" | "codex" | "cursor";
@@ -87,8 +87,11 @@ function unpushed(l: Loaded, slug: string, step: string): string {
   if (!repo) return "";
   const name = repo.split("/").pop()!;
   const ahead = unpushedCommits(teamCloneDir(l.open.root, repo), slug);
-  if (!ahead) return "";
-  return `\nYour ${ahead} commit${ahead === 1 ? " is" : "s are"} only in your clone of ${name}, on feat/${slug}. Until the team's pipeline publishes them, the others see ${step} as running and nobody can review it. Ask the person whether to push feat/${slug} now; if they say yes, call hub_push. (By hand: git push -u origin feat/${slug} in ${name}.)`;
+  // The contract step is complete only with its merge request to product-specs, which carries what was pushed.
+  const contract = (l.project.engine.steps[step]?.done_when ?? []).some((r) => r.anyOf.some((a) => a.kind === "mr-contract"));
+  const publish = contract ? ` Then the contract merge request to product-specs completes ${step}: once the push is done, ask whether to open it; if they say yes, call hub_contract.` : "";
+  if (!ahead) return contract ? `\nThe contract merge request to product-specs completes ${step}: ask the person whether to open it now, from what feat/${slug} has on the remote; if they say yes, call hub_contract.` : "";
+  return `\nYour ${ahead} commit${ahead === 1 ? " is" : "s are"} only in your clone of ${name}, on feat/${slug}. Until the team's pipeline publishes them, the others see ${step} as running and nobody can review it. Ask the person whether to push feat/${slug} now; if they say yes, call hub_push. (By hand: git push -u origin feat/${slug} in ${name}.)${publish}`;
 }
 
 /**
@@ -110,6 +113,16 @@ function returnedNote(l: Loaded, s: FeatureState, step: string, changed: boolean
 }
 
 /** Pushes feat/<slug> of the person's clone of their team's repository, once they said yes to it. */
+/** The contract merge request: the contract team's sad.md, data-model.md and contracts/ from its pushed branch, into product-specs. */
+export async function hubContract(ctx: ToolContext, slug: string): Promise<ToolResult> {
+  const l = load(ctx);
+  if (isResult(l)) return l;
+  const repo = l.project.config.teams.find((t) => t.api_contract)?.repo;
+  if (!repo) return fail("No team of this project publishes an API contract.");
+  const r = await saveContract({ saver: ctx.saver(l.user), project: l.project, state: l.state, local: l.open.view.specs, user: l.user, slug, at: iso(ctx.now()), clone: teamCloneDir(l.open.root, repo) });
+  return outcomeText(r, `The contract merge request for ${slug}`);
+}
+
 export async function hubPush(ctx: ToolContext, slug: string): Promise<ToolResult> {
   const l = load(ctx);
   if (isResult(l)) return l;

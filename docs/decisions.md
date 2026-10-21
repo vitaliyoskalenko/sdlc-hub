@@ -2,6 +2,18 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-21: Revision 94, the contract merge request from the hub, and what the api stage leaves open
+
+### The contract step waits on its merge request, which the hub opens
+- **Decision:** While the contract is written but its merge request to product-specs is not merged, api is running, waiting on the contract team's lead, with the reason (push first when the contract is only in a clone). Before, the missing merge request read as a missing record of the dev role, and the site asked every developer of every team to sign. The lead opens the merge request from the site or with `hub_contract`; the hub copies `sad.md`, `data-model.md` and `contracts/**` from `feat/<slug>` on the team's remote, never from the working copy, and refuses while the clone has unpushed commits.
+- **Why:** On low-stock-alerts, after the api stage the site said "waiting for the sign-off of each of Taras M., Petro V. and Oleh B.", offered Sign off to Taras, and nothing opened the merge request that completes the step: the hint only said to open it by hand.
+- **By:** Owner ("Fix all"); proposed (from the remote's branch only, the reason text).
+
+### The api stage's open questions reach the Questions tab
+- **Decision:** `hub-report` reads the checklist "Open questions saved by this stage" of `contracts/api-sync-report.md` beside `sad.md`'s risks table. A due "before the contract is signed off" is before the next step that runs. Settle… ticks such a question in its file.
+- **Why:** The api stage saved OQ-API-1 to OQ-API-3, one due before the contract's sign-off, and the site showed none of them.
+- **By:** Owner ("Fix all"); proposed (the mapping of the sign-off due).
+
 ## 2026-10-20: Revision 93, open questions are named before a step starts and before a sign-off
 
 ### A warning where a step starts, and a list in the sign-off review; nothing blocks

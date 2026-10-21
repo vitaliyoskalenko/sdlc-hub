@@ -592,3 +592,62 @@ describe("settling an open item of a team's design from the site", () => {
     expect(git(remote, "show", "feat/notes:docs/features/notes/sad.md")).not.toContain("Events are not versioned");
   });
 });
+
+describe("publishing the contract to product-specs from the site", () => {
+  /** The demo, and beside it Taras's clone of the backend repository with order-webhooks' contract on its remote. */
+  function setup(unpushed = false) {
+    const dir = mkdtempSync(join(tmpdir(), "hub-contract-"));
+    temp.push(dir);
+    const { root } = materialize(fixtures["demo"]!, dir);
+    const remote = addDemoRemote(root);
+    const host = demoHost({ root, remote, delayMs: 0 });
+    const backend = join(dir, "backend.git");
+    git(dir, "init", "-q", "--bare", "-b", "main", backend);
+    const clone = join(dir, "backend");
+    rmSync(clone, { recursive: true, force: true });
+    git(dir, "clone", "-q", backend, clone);
+    const f = "docs/features/order-webhooks";
+    mkdirSync(join(clone, f, "contracts"), { recursive: true });
+    mkdirSync(join(clone, f, "adr"), { recursive: true });
+    writeFileSync(join(clone, f, "sad.md"), "# SAD — order-webhooks\n");
+    writeFileSync(join(clone, f, "data-model.md"), "# Data model\n");
+    writeFileSync(join(clone, f, "contracts/openapi.yaml"), "openapi: 3.1.0\n");
+    writeFileSync(join(clone, f, "adr/0001-outbox.md"), "# ADR\n");
+    const id = ["-c", "user.name=t", "-c", "user.email=t@x"];
+    git(clone, ...id, "checkout", "-q", "-b", "feat/order-webhooks");
+    git(clone, "add", ".");
+    git(clone, ...id, "commit", "-q", "-m", "api");
+    git(clone, "push", "-q", "origin", "feat/order-webhooks");
+    if (unpushed) {
+      writeFileSync(join(clone, f, "contracts/openapi.yaml"), "openapi: 3.1.0\n# more\n");
+      git(clone, ...id, "commit", "-qam", "more");
+    }
+    const ctx = () => {
+      const opened = openProject(root, { now: fixtures["demo"]!.now });
+      return { project: opened.project!, specs: opened.view.specs, state: (slug: string) => detectFeature(opened.project!, opened.view, slug), emit: () => undefined } satisfies ActionContext;
+    };
+    const handler = actionHandler({ root, identity: (u) => ({ name: u, email: `${u}@example.com` }), pushOptions: () => [], afterPush: host.afterPush, now: () => new Date("2026-10-21T10:00:00Z") });
+    return { root, remote, host, ctx, handler };
+  }
+
+  it("carries sad.md, data-model.md and contracts/ from the pushed branch into product-specs, in the lead's name", async () => {
+    const { remote, host, ctx, handler } = setup();
+    const r = await handler.handle("POST", "/contract", "taras.m", { slug: "order-webhooks" }, ctx());
+    expect(r.status, JSON.stringify(r.body)).toBe(202);
+    const save = (r.body as { save: { branch: string; title: string; paths: string[] } }).save;
+    expect(save.title).toMatch(/^Contract of order-webhooks from backend \([0-9a-f]{7}\)$/);
+    expect(save.paths.sort()).toEqual(["docs/features/order-webhooks/contracts/openapi.yaml", "docs/features/order-webhooks/data-model.md", "docs/features/order-webhooks/sad.md"]);
+    await host.idle();
+    expect(git(remote, "show", "main:docs/features/order-webhooks/contracts/openapi.yaml")).toBe("openapi: 3.1.0");
+    // Once again, nothing changed: nothing to send.
+    expect(await handler.handle("POST", "/contract", "taras.m", { slug: "order-webhooks" }, ctx())).toMatchObject({ status: 409, body: { error: expect.stringMatching(/has this contract of order-webhooks already/) } });
+  });
+
+  it("refuses while the clone has unpushed work, and anyone hub-guard would refuse", async () => {
+    const pending = setup(true);
+    expect(await pending.handler.handle("POST", "/contract", "taras.m", { slug: "order-webhooks" }, pending.ctx())).toMatchObject({ status: 409, body: { error: expect.stringMatching(/not pushed: push them first/) } });
+    const { ctx, handler } = setup();
+    expect(await handler.handle("POST", "/contract", "petro.v", { slug: "order-webhooks" }, ctx())).toMatchObject({ status: 403, body: { findings: expect.arrayContaining([expect.objectContaining({ reason: expect.stringMatching(/petro.v/) })]) } });
+  });
+});
+
