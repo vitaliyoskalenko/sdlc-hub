@@ -359,6 +359,11 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
       return action("GET", "/members", null, url, res);
     }
 
+    if (parts[0] === "contract-drift" && parts.length === 1) {
+      if (!opts.actions) return send(res, 200, { files: [], ahead: 0 });
+      return action("GET", "/contract-drift", { slug: url.searchParams.get("slug") }, url, res);
+    }
+
     if (parts[0] === "saves" && parts.length === 1) {
       if (!opts.actions) return send(res, 200, { saves: [], enabled: false });
       return action("GET", "/saves", null, url, res);
@@ -425,6 +430,8 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
           // Each document with what the viewer may edit of it on the site, or why not.
           documents: listDocuments(opened.view.specs, slug).map((d) => ({ ...d, edit: editScope(project, opened.view.specs, slug, d.path, actor(url), d.owner) })),
           awaiting,
+          // The step the contract merge request completes, for the contract team's card; none without a contract step.
+          contractStep: Object.entries(project.engine.steps).find(([, es]) => es.done_when.some((r) => r.anyOf.some((a) => a.kind === "mr-contract")))?.[0] ?? null,
           qa: { matrix: verificationMatrix(opened.view.specs, slug, platforms), decisions: signoffs.filter((e) => e.step === "qa-final" || e.step === "verify") },
           release: { ...rel, watchEnds, now: opened.view.now },
         });

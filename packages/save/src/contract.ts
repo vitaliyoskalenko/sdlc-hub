@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
-import type { Change } from "@sdlc-hub/core";
+import type { Change, FileSource } from "@sdlc-hub/core";
 import { Unchanged } from "./index.ts";
 import { checkedSave, feature, isOutcome, type FeatureSaveInput, type SaveOutcome } from "./signoff.ts";
 import { unpushedCommits } from "./push.ts";
@@ -54,4 +54,22 @@ export async function saveContract(i: FeatureSaveInput & { clone: string }): Pro
     },
     fallback: i.project,
   });
+}
+
+/**
+ * How the contract on feat/<slug> of the team's remote differs from what product-specs has: the files to publish again,
+ * and the clone's commits no remote has yet. For the contract team's developers, after the contract merge request.
+ */
+export function contractDrift(clone: string, slug: string, specs: FileSource): { files: string[]; ahead: number } | { error: string } {
+  if (!existsSync(join(clone, ".git"))) return { error: `There is no clone of ${basename(clone)} on this machine` };
+  const git = (...args: string[]) => spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd: clone, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, maxBuffer: 64 * 1024 * 1024, timeout: 60_000 });
+  const branch = `feat/${slug}`;
+  const ref = `refs/remotes/origin/${branch}`;
+  if (git("fetch", "-q", "origin", `+refs/heads/${branch}:${ref}`).status !== 0) return { files: [], ahead: 0 };
+  const dir = `docs/features/${slug}`;
+  const paths = git("ls-tree", "-r", "--name-only", ref, "--", `${dir}/`).stdout.split("\n").filter((p) => p && CONTRACT_FILES(p.slice(dir.length + 1)));
+  const files = paths.filter((p) => specs.read(p) !== git("show", `${ref}:${p}`).stdout);
+  // A contract file product-specs has that the team removed.
+  for (const p of specs.list(`${dir}/contracts`)) if (!paths.includes(p)) files.push(p);
+  return { files: files.map((p) => p.slice(dir.length + 1)), ahead: unpushedCommits(clone, slug) ?? 0 };
 }

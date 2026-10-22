@@ -548,6 +548,12 @@ function StepRechecks({ detail, id }: { detail: FeatureDetail; id: string }) {
 }
 
 /** The command for a step, by its kind and state (revision 52: decide is the QA final check; return sends a step back). */
+/** The feature's documents in product-specs a step's file names: the file itself, or each under a folder (contracts/*). */
+export function docsFor(detail: FeatureDetail, file: string): string[] {
+  const paths = detail.documents.map((d) => d.path);
+  return file.endsWith("/*") ? paths.filter((p) => p.startsWith(file.slice(0, -1))) : paths.filter((p) => p === file);
+}
+
 export function stepCommand(a: Parameters<typeof hubCmd>[0], s: FlowStep, st: StepState, current: string, slug: string): string {
   if (s.id === "qa-final") return hubCmd(a, "decide", slug);
   if (st.status === "signoff" || (s.kind === "hub" && !s.llm && s.id !== "autotests")) return hubCmd(a, "signoff", `${s.id} ${slug}`);
@@ -600,7 +606,6 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
   const text = STEP[id];
   const slug = detail.state.slug;
   const n = steps.indexOf(s) + 1;
-  const docPaths = new Set(detail.documents.map((x) => x.path));
   const cmd = stepCommand(assistant, s, st, detail.state.current, slug);
   const { engine, prompt } = stagePrompt(project, assistant, s, detail);
   const gateOwner = s.gate && s.gate.role !== "auto" && (st.signers ?? st.waitingOn ?? []).includes(me.user);
@@ -730,10 +735,12 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
             <span class="k">Files</span>
             <span class="chips">
               {text.files.map((x) =>
-                docPaths.has(x) ? (
-                  <button type="button" key={x} class="filechip" onClick={() => go(`/features/${slug}/documents`, { doc: x })}>
-                    {x}
-                  </button>
+                docsFor(detail, x).length ? (
+                  docsFor(detail, x).map((p) => (
+                    <button type="button" key={p} class="filechip" onClick={() => go(`/features/${slug}/documents`, { doc: p })}>
+                      {p}
+                    </button>
+                  ))
                 ) : teamLinks(x).length ? (
                   teamLinks(x).map(([team, url]) => (
                     <a key={`${team}:${x}`} class="filechip" href={url} target="_blank" rel="noopener noreferrer" data-team-file={`${team}:${x}`} title={`${x} in the ${team} repository, on its branch for this feature`}>

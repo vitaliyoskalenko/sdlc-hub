@@ -1,6 +1,6 @@
 // The site's actions: a sign-off or a return of a gate, through the same save the plugin uses.
 
-import { catchUpMain, checkEdit, createSaver, editTeamFile, saveContract, saveDocumentEdit, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
+import { catchUpMain, checkEdit, contractDrift, createSaver, editTeamFile, saveContract, saveDocumentEdit, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
 import type { ActionHandler } from "@sdlc-hub/server";
 import { settleChecklistItem, settleSadItem, type BugInput } from "@sdlc-hub/core";
 import type { HeadlessRun } from "./headless.ts";
@@ -86,6 +86,16 @@ export function actionHandler(o: ActionOptions): ActionHandler {
       if (method === "GET" && path === "/checklist") {
         if (!ctx.project.roles.people.find((p) => p.user === user)?.roles.includes("admin")) return { status: 403, body: { error: "The host checklist is the admin's" } };
         return { status: 200, body: o.checklist ? await o.checklist() : { error: "This site does not read the host" } };
+      }
+      // For the contract team's developers: how feat/<slug> on the team's remote differs from the contract product-specs has.
+      if (method === "GET" && path === "/contract-drift") {
+        const slug = b0["slug"];
+        const person = ctx.project.roles.people.find((p) => p.user === user);
+        const contract = ctx.project.config.teams.find((t) => t.api_contract);
+        if (typeof slug !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(slug)) return { status: 400, body: { error: "Name the feature" } };
+        if (!contract || !person?.roles.includes("dev") || person.team !== contract.id) return { status: 200, body: { files: [], ahead: 0 } };
+        const r = contractDrift(teamCloneDir(o.root, contract.repo), slug, ctx.specs);
+        return "error" in r ? { status: 200, body: { files: [], ahead: 0, error: r.error } } : { status: 200, body: r };
       }
       if (method === "GET" && path === "/members") return { status: 200, body: o.members ? await o.members() : { error: "This site does not check membership" } };
       // The person's own push of a feature's branch of their team repository, from their clone, when they click it.

@@ -297,6 +297,8 @@ export interface FeatureDetail {
   documents: { path: string; owner: string; signoff: "current" | "stale" | "none"; edit?: EditScope }[];
   /** Steps whose gate waits for a sign-off now. */
   awaiting: string[];
+  /** The step the contract merge request completes, or null (absent in an older sample). */
+  contractStep?: string | null;
   qa: { matrix: Matrix; decisions: SignoffEntry[] };
   release: ReleaseInfo;
 }
@@ -498,6 +500,16 @@ export const api = {
     const r = await fetch(`/api/actions/settle${asQuery(as)}`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const data = (await r.json().catch(() => ({}))) as { text?: string; at?: string; error?: string };
     return r.ok && data.at ? { ok: true, text: data.text ?? "", at: data.at } : { ok: false, error: data.error ?? `The server answered ${r.status}` };
+  },
+  /** For the contract team's developers: how feat/<slug> on the team's remote differs from the contract product-specs has. */
+  async contractDrift(as: string | undefined, slug: string): Promise<{ files: string[]; ahead: number }> {
+    if (SAMPLE) return { files: [], ahead: 0 };
+    try {
+      const d = await get<{ files?: string[]; ahead?: number }>(`/api/contract-drift?slug=${encodeURIComponent(slug)}${as ? `&as=${encodeURIComponent(as)}` : ""}`);
+      return { files: d.files ?? [], ahead: d.ahead ?? 0 };
+    } catch {
+      return { files: [], ahead: 0 };
+    }
   },
   /** What an edit of a document would do; saves nothing. */
   async editCheck(as: string | undefined, body: { slug: string; path: string; base: string; text: string }): Promise<EditCheck> {

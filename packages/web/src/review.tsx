@@ -3,7 +3,7 @@
 
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { FeatureDetail } from "./api.ts";
-import { teamFileLinks } from "./feature.tsx";
+import { docsFor, teamFileLinks } from "./feature.tsx";
 import { dueBy } from "./questions.tsx";
 import { STEP } from "./text.ts";
 import { hostCompareUrl, personName, Pill, useApp } from "./ui.tsx";
@@ -89,7 +89,22 @@ export function SignoffReview({ detail, step, busy, onConfirm, onClose }: { deta
           <div>
             <span class="k">What to read</span>
             <ul class="reviewdocs" id="review-docs">
-              {text.files.map((f) => {
+              {text.files.flatMap((f) => {
+                // In product-specs: each document the file names (contracts/* is the whole folder), read on the site.
+                const inSpecs = docsFor(detail, f);
+                if (inSpecs.length)
+                  return inSpecs.map((p) => {
+                    const d = docs.get(p)!;
+                    return (
+                      <li key={p} data-review-doc={p}>
+                        <code>{p}</code>
+                        <Pill kind={SIGNED[d.signoff]![0]}>{SIGNED[d.signoff]![1]}</Pill>
+                        <button type="button" class="linkbtn" onClick={() => open(p)}>
+                          Read it
+                        </button>
+                      </li>
+                    );
+                  });
                 const d = docs.get(f);
                 const links = teamFileLinks(project, detail, s, st, f);
                 return (

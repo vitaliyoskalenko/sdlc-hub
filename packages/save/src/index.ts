@@ -358,7 +358,7 @@ export { saveAdoption, saveAnswer, saveAssignment, saveDesignSystem, saveTaskChe
 export { catchUpMain, pullMain, puller, type CatchUp } from "./catch-up.ts";
 export { pushFeatureBranch, teamCloneDir, unpushedCommits, type PushResult } from "./push.ts";
 export { editTeamFile, type TeamEdit, type TeamEditResult } from "./team-edit.ts";
-export { CONTRACT_FILES, saveContract } from "./contract.ts";
+export { CONTRACT_FILES, contractDrift, saveContract } from "./contract.ts";
 export { tokenEnv, writeHubState, type HubStateWrite } from "./hub-state.ts";
 export { flushEvents, queueEvent, queuedEvents, type QueuedEvent } from "./events.ts";
 export { localTests, type Line, type LocalTestOptions } from "./local-tests.ts";

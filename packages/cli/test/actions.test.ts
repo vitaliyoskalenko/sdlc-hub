@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { detectFeature, parseConfig, parseSignoffs } from "@sdlc-hub/core";
 import { fixtures, materialize } from "@sdlc-hub/fixtures";
@@ -641,6 +641,26 @@ describe("publishing the contract to product-specs from the site", () => {
     expect(git(remote, "show", "main:docs/features/order-webhooks/contracts/openapi.yaml")).toBe("openapi: 3.1.0");
     // Once again, nothing changed: nothing to send.
     expect(await handler.handle("POST", "/contract", "taras.m", { slug: "order-webhooks" }, ctx())).toMatchObject({ status: 409, body: { error: expect.stringMatching(/has this contract of order-webhooks already/) } });
+  });
+
+  it("after the merge, says what changed on the team's branch, and publishes only that again", async () => {
+    const { root, host, ctx, handler } = setup();
+    expect((await handler.handle("POST", "/contract", "taras.m", { slug: "order-webhooks" }, ctx())).status).toBe(202);
+    await host.idle();
+    git(root, "pull", "-q", "--ff-only", "origin", "main");
+    expect((await handler.handle("GET", "/contract-drift", "taras.m", { slug: "order-webhooks" }, ctx())).body).toEqual({ files: [], ahead: 0 });
+    // Oleh settles OQ-API-1 in sad.md and pushes; the clone beside product-specs is Taras's.
+    const clone = join(dirname(root), "backend");
+    writeFileSync(join(clone, "docs/features/order-webhooks/sad.md"), "# SAD — order-webhooks\n\nFlows drawn.\n");
+    git(clone, "-c", "user.name=o", "-c", "user.email=o@x", "commit", "-qam", "flows");
+    expect((await handler.handle("GET", "/contract-drift", "taras.m", { slug: "order-webhooks" }, ctx())).body).toEqual({ files: [], ahead: 1 });
+    git(clone, "push", "-q", "origin", "feat/order-webhooks");
+    expect((await handler.handle("GET", "/contract-drift", "taras.m", { slug: "order-webhooks" }, ctx())).body).toEqual({ files: ["sad.md"], ahead: 0 });
+    // Nobody outside the contract team is told.
+    expect((await handler.handle("GET", "/contract-drift", "petro.v", { slug: "order-webhooks" }, ctx())).body).toEqual({ files: [], ahead: 0 });
+    const again = await handler.handle("POST", "/contract", "taras.m", { slug: "order-webhooks" }, ctx());
+    expect(again.status, JSON.stringify(again.body)).toBe(202);
+    expect((again.body as { save: { paths: string[] } }).save.paths).toEqual(["docs/features/order-webhooks/sad.md"]);
   });
 
   it("refuses while the clone has unpushed work, and anyone hub-guard would refuse", async () => {
