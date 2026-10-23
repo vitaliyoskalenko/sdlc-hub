@@ -426,3 +426,77 @@ export function settleChecklistItem(text: string, item: string, how: { outcome: 
   return lines.join("\n");
 }
 
+
+// --- screens.md, the screen manifest
+
+export interface ScreensManifest {
+  /** figma, pencil or code: where the visuals are (code: wireframes inline). */
+  tool?: string;
+  /** The Figma file's address, or the .pen file's path. */
+  file?: string;
+  /** The hub's stamp: the hash of the snapshots in design/ when the stage saved them. */
+  designHash?: string;
+  /** The design's pinned version: a Figma named version's link, or a note of what is approved. */
+  designVersion?: string;
+  screens: { id: string; name: string; states: { state: string; ref: string }[] }[];
+}
+
+const unquote = (v: string) => v.trim().replace(/^["']|["']$/g, "");
+const SCREEN_HEADING = /^###\s+(SCR-\d+[a-z]?)\s*(?:[—–-]+\s*(.+?))?\s*$/;
+
+/**
+ * The manifest SDD's screens stage writes. @assumed-sdd-format: SDD 2.3's template (skills/screens/templates/screens.md):
+ * front matter `tool: figma | pencil | code`; under "## Source" the line `- **File:** <URL / screens.pen>`; a `### SCR-NN —
+ * name` section per screen with a table whose first column is the state and last the source-ref (a Figma node id, a
+ * node of the .pen file, or the wireframe below). `design_hash` and `design_version` are the hub's, in the front matter.
+ */
+export function parseScreensManifest(text: string): ScreensManifest {
+  const front = splitFrontMatter(text)?.front ?? "";
+  const key = (k: string) => {
+    const m = new RegExp(`^${k}:\\s*(.+)$`, "m").exec(front);
+    return m ? unquote(m[1]!.replace(/\s+#.*$/, "")) : undefined;
+  };
+  const tool = key("tool");
+  const designHash = key("design_hash");
+  const designVersion = key("design_version");
+  const file = /^-\s*\*\*File:\*\*\s*(.+?)\s*$/m.exec(text)?.[1]?.replace(/^`|`$/g, "");
+  const screens: ScreensManifest["screens"] = [];
+  let current: ScreensManifest["screens"][number] | undefined;
+  let header = false;
+  for (const line of text.split("\n")) {
+    const h = SCREEN_HEADING.exec(line);
+    if (h) {
+      current = { id: h[1]!, name: (h[2] ?? "").trim(), states: [] };
+      screens.push(current);
+      header = false;
+      continue;
+    }
+    if (/^#{1,3}\s/.test(line)) {
+      current = undefined;
+      continue;
+    }
+    if (!current || !/^\s*\|/.test(line)) continue;
+    const c = cells(line);
+    if (!header) {
+      header = /state/i.test(c[0] ?? "");
+      continue;
+    }
+    if (c.every((x) => /^:?-+:?$/.test(x)) || !c[0] || /^n\/a\b/i.test(c[0])) continue;
+    current.states.push({ state: c[0].replace(/[*`]/g, "").trim(), ref: (c.at(-1) ?? "").replace(/`/g, "").trim() });
+  }
+  return { ...(tool ? { tool } : {}), ...(file ? { file } : {}), ...(designHash ? { designHash } : {}), ...(designVersion ? { designVersion } : {}), screens };
+}
+
+/** The file name of a state's snapshot in design/: SCR-01-error-403.png. */
+export const snapshotName = (screen: string, state: string): string =>
+  `${screen}-${state.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}.png`;
+
+/** screens.md with `design_hash` set in its front matter, replacing an older one. */
+export function stampScreens(text: string, hash: string): string {
+  const line = `design_hash: "${hash}"`;
+  if (!text.startsWith("---\n")) return `---\n${line}\n---\n\n${text}`;
+  const end = text.indexOf("\n---", 3);
+  const front = text.slice(4, end);
+  const next = /^design_hash:.*$/m.test(front) ? front.replace(/^design_hash:.*$/m, line) : `${front}\n${line}`;
+  return `---\n${next}${text.slice(end)}`;
+}

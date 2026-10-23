@@ -1,9 +1,13 @@
 // How core reads files without doing I/O itself. packages/git implements this over a working tree, a ref
 // such as hub-state, or a team clone; tests use memorySource.
 
+import { isBinaryPath } from "./content/binary.ts";
+
 export interface FileSource {
   /** The text of a repository-relative file, or undefined when it does not exist. */
   read(path: string): string | undefined;
+  /** The bytes of a file, for a binary one (a design snapshot), where the source has them. */
+  bytes?(path: string): Uint8Array | undefined;
   /** Every file under a directory prefix (no trailing slash), as repository-relative paths, sorted. */
   list(prefix: string): string[];
   /** The git author of the commit that last changed the path, when known. */
@@ -41,6 +45,8 @@ export function memorySource(files: Record<string, string>, authors: Record<stri
   const paths = Object.keys(files).sort();
   return {
     read: (path) => files[path],
+    // A binary file's text here is its base64.
+    bytes: (path) => (files[path] === undefined ? undefined : isBinaryPath(path) ? Buffer.from(files[path]!, "base64") : Buffer.from(files[path]!, "utf8")),
     list: (prefix) => paths.filter((p) => p.startsWith(prefix === "" ? "" : `${prefix}/`)),
     author: (path) => authors[path],
   };

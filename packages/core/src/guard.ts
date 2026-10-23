@@ -9,7 +9,8 @@ import { parseAssignments, parseFeature, parseSignoffs, parseTaskChecks } from "
 import type { FeatureState } from "./detect.ts";
 import { platformsOf, verificationMatrix } from "./verification.ts";
 import { stepOwnerReader } from "./signoff.ts";
-import { contractTeam, guardSettings, type Flow, type Person } from "./schema/project.ts";
+import { contractTeam, guardSettings, type Flow, type Person } from "./schema/project.ts";import { designFindings } from "./design.ts";
+
 
 export interface GuardContext extends AccessContext {
   flow: Flow;
@@ -58,7 +59,8 @@ export function guard(input: GuardInput, given: GuardContext): { ok: boolean; fi
   const { checks } = guardSettings(ctx.config);
   const findings: Finding[] = [];
   // A file the site could not read is refused in any mode.
-  const invalid = invalidFiles(input.changes, ctx.main).map((x) => ({ user: input.author, ...x }));
+  // So is a design whose snapshots and screens.md's stamp do not match: the sign-off would approve other images.
+  const invalid = [...invalidFiles(input.changes, ctx.main), ...(ctx.main ? designFindings(input.changes, ctx.main) : [])].map((x) => ({ user: input.author, ...x }));
   const users = [...new Set([input.author, ...(checks.pushers ? input.pushers : [])])];
   for (const change of input.changes) {
     for (const user of users) {

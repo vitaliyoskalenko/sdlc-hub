@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import { base, dir } from "@sdlc-hub/fixtures";
+import { checkChange, designHashOf, designOf, fanoutFiles, guard, loadProject, memorySource, parseScreensManifest, snapshotName, stampScreens, type Change } from "../src/index.ts";
+
+const slug = "notes";
+const F = dir(slug);
+// Two tiny images, as base64: the in-memory source keeps a binary file's text as its base64.
+const PNG_A = Buffer.from("png-a-bytes").toString("base64");
+const PNG_B = Buffer.from("png-b-bytes").toString("base64");
+
+/** SDD 2.3's screens manifest in figma mode, as its template has it, stamped by the hub. */
+const screens = (hash?: string, version = "https://www.figma.com/design/KEY/Shop?node-id=40-0&version-id=2291583477") =>
+  [
+    "---",
+    "status: draft",
+    'tool: "figma"',
+    ...(hash ? [`design_hash: "${hash}"`] : []),
+    `design_version: "${version}"`,
+    "---",
+    "",
+    "# Screens — notes",
+    "",
+    "## Source",
+    "",
+    "- **Tool:** figma (from `docs/design-system.md`)",
+    "- **File:** https://www.figma.com/design/KEY/Shop",
+    "",
+    "## Screens",
+    "",
+    "### SCR-01 — Note panel",
+    "",
+    "| State | Trigger / condition | Components (from the inventory) | Source-ref |",
+    "|---|---|---|---|",
+    "| default | a note exists | `Card` | 40:12 |",
+    "| empty | no note yet | `EmptyState` | 40:13 |",
+    "",
+    "## New components",
+    "",
+  ].join("\n");
+
+const design = { [`${F}/design/SCR-01-default.png`]: PNG_A, [`${F}/design/SCR-01-empty.png`]: PNG_B };
+
+describe("the screens manifest", () => {
+  it("reads the tool, the file, the stamp and the frame of each state", () => {
+    expect(parseScreensManifest(screens("sha256:abc"))).toEqual({
+      tool: "figma",
+      file: "https://www.figma.com/design/KEY/Shop",
+      designHash: "sha256:abc",
+      designVersion: "https://www.figma.com/design/KEY/Shop?node-id=40-0&version-id=2291583477",
+      screens: [{ id: "SCR-01", name: "Note panel", states: [{ state: "default", ref: "40:12" }, { state: "empty", ref: "40:13" }] }],
+    });
+  });
+
+  it("names the snapshot of each state, and stamps the hash into the front matter, replacing an older one", () => {
+    expect(snapshotName("SCR-01", "error — 403")).toBe("SCR-01-error-403.png");
+    const once = stampScreens(screens(), "sha256:one");
+    expect(parseScreensManifest(once).designHash).toBe("sha256:one");
+    expect(parseScreensManifest(stampScreens(once, "sha256:two")).designHash).toBe("sha256:two");
+    expect(stampScreens(once, "sha256:two").split("\n").filter((l) => l.startsWith("design_hash:"))).toHaveLength(1);
+  });
+});
+
+describe("the version of a feature's design", () => {
+  it("is one hash over the snapshots' bytes and names; any change of an image, a name or the set changes it", () => {
+    const h = designHashOf(memorySource(design), slug)!;
+    expect(h).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(designHashOf(memorySource({ ...design, [`${F}/design/SCR-01-empty.png`]: PNG_A }), slug)).not.toBe(h);
+    expect(designHashOf(memorySource({ [`${F}/design/SCR-01-default.png`]: PNG_A }), slug)).not.toBe(h);
+    expect(designHashOf(memorySource({}), slug)).toBeUndefined();
+    // The same files as changes on top of an empty main give the same hash.
+    const changes: Change[] = Object.entries(design).map(([path, next]) => ({ path, next, encoding: "base64" }));
+    expect(designHashOf(memorySource({}), slug, changes)).toBe(h);
+  });
+
+  it("says what a feature's design is: its manifest, its snapshots, whether the stamp matches, and frames with no snapshot", () => {
+    const h = designHashOf(memorySource(design), slug)!;
+    const ok = designOf(memorySource({ ...design, [`${F}/screens.md`]: screens(h) }), slug)!;
+    expect(ok).toMatchObject({ tool: "figma", hash: h, matches: true, missing: [], snapshots: [{ screen: "SCR-01", state: "default", path: "design/SCR-01-default.png" }, { screen: "SCR-01", state: "empty", path: "design/SCR-01-empty.png" }] });
+    const partial = designOf(memorySource({ [`${F}/design/SCR-01-default.png`]: PNG_A, [`${F}/screens.md`]: screens(h) }), slug)!;
+    expect(partial).toMatchObject({ matches: false, missing: ["SCR-01 empty"] });
+  });
+});
+
+describe("hub-guard and the design", () => {
+  const files = { ...base(), ...design, [`${F}/hub/feature.yaml`]: "title: Notes\nowner: olena.k\n" };
+  const project = loadProject(memorySource(files)).value!;
+  const h = designHashOf(memorySource(design), slug)!;
+  const run = (main: Record<string, string>, changes: Change[]) =>
+    guard({ author: "daria.l", pushers: ["daria.l"], changes }, { config: project.config, roles: project.roles, flow: project.flow, feature: () => files[`${F}/hub/feature.yaml`], main: memorySource(main) });
+
+  it("lets the designer write the snapshots and the .pen file", () => {
+    const ctx = { config: project.config, roles: project.roles };
+    expect(checkChange("daria.l", { path: `${F}/design/SCR-01-default.png`, next: PNG_A, encoding: "base64" }, ctx)).toMatchObject({ ok: true });
+    expect(checkChange("daria.l", { path: `${F}/screens.pen`, next: PNG_A, encoding: "base64" }, ctx)).toMatchObject({ ok: true });
+    expect(checkChange("taras.m", { path: `${F}/design/SCR-01-default.png`, next: PNG_A, encoding: "base64" }, ctx)).toMatchObject({ ok: false });
+  });
+
+  it("passes snapshots that come with a manifest stamped with their hash", () => {
+    const changes: Change[] = [...Object.entries(design).map(([path, next]): Change => ({ path, next, encoding: "base64" })), { path: `${F}/screens.md`, next: screens(h) }];
+    expect(run({ ...base(), [`${F}/hub/feature.yaml`]: files[`${F}/hub/feature.yaml`]! }, changes)).toMatchObject({ ok: true });
+  });
+
+  it("refuses, in any mode, a snapshot changed without the manifest, and a manifest stamped with another hash", () => {
+    const main = { ...files, [`${F}/screens.md`]: screens(h) };
+    const swapped = run(main, [{ path: `${F}/design/SCR-01-empty.png`, base: PNG_B, next: PNG_A, encoding: "base64" }]);
+    expect(swapped).toMatchObject({ ok: false, hard: true, findings: [{ path: `${F}/screens.md`, reason: expect.stringMatching(/does not match the snapshots in design\//) }] });
+    const wrong = run(main, [{ path: `${F}/screens.md`, base: screens(h), next: screens("sha256:0000") }]);
+    expect(wrong).toMatchObject({ ok: false, hard: true });
+  });
+});
+
+describe("fan-out of the design", () => {
+  it("copies the snapshots to the team's repository with the manifest, keeping their bytes", () => {
+    const files = { ...base(), ...design, [`${F}/screens.md`]: screens(), [`${F}/hub/feature.yaml`]: "title: Notes\nowner: olena.k\nteams:\n  web: { lead: petro.v }\n" };
+    const project = loadProject(memorySource(files)).value!;
+    const out = fanoutFiles(memorySource(files), project.config, "web", "abc");
+    expect(out[`${F}/design/SCR-01-default.png`]).toBe(PNG_A);
+    expect(out[`${F}/_handoff.md`]).toContain("`design/SCR-01-default.png`");
+  });
+});
