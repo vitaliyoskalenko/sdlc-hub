@@ -16,11 +16,13 @@ import { githubWeb } from "@sdlc-hub/install";
 import { createSaver, writeHubState, type Line, type SaverOptions } from "@sdlc-hub/save";
 import { identityToRecipient } from "age-encryption";
 import { keyPath, keyStore, keysOf, machineName, newKeyPair } from "@sdlc-hub/usage";
+import { assistantEnv } from "./assistant-env.ts";
+
 
 export type Run = (cmd: string, args: string[], cwd: string) => { status: number; out: string };
 
 export const runCommand: Run = (cmd, args, cwd) => {
-  const r = spawnSync(cmd, args, { cwd, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeout: 120_000 });
+  const r = spawnSync(cmd, args, { cwd, encoding: "utf8", env: { ...assistantEnv(), GIT_TERMINAL_PROMPT: "0" }, timeout: 120_000 });
   return { status: r.status ?? 1, out: `${r.stdout ?? ""}${r.stderr ?? ""}`.trim() };
 };
 

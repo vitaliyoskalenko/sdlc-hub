@@ -11,6 +11,8 @@ import { delimiter, join } from "node:path";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { ASSISTANT_INFO } from "@sdlc-hub/core";
 import type { ConsoleHandler, ConsoleSession } from "@sdlc-hub/server";
+import { assistantEnv } from "./assistant-env.ts";
+
 
 export type Assistant = "claude" | "codex" | "cursor";
 
@@ -152,7 +154,8 @@ export interface ConsoleOptions {
 }
 
 export function consoleHandler(o: ConsoleOptions): ConsoleHandler {
-  const env = { ...(o.env ?? process.env) };
+  // Without the markers of a Claude Code session the hub may run in: the assistant is the person's own, not its child.
+  const env = assistantEnv(o.env ?? process.env);
   const platform = o.platform ?? process.platform;
   const python = platform === "win32" ? undefined : onPath("python3", env);
   const sessions = new Map<string, Live>();

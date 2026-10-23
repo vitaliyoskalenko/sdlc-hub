@@ -3,6 +3,8 @@
 // run, so the usage of the run is recorded like any session. Off unless the admin sets headless.enabled.
 
 import { spawn } from "node:child_process";
+import { assistantEnv } from "./assistant-env.ts";
+
 
 export interface HeadlessResult {
   ok: boolean;
@@ -34,7 +36,7 @@ export const claudeReadOnlyArgs = (prompt: string, maxTurns = 30) => [
 export function claudeHeadless(bin = "claude", timeoutMs = 10 * 60_000): HeadlessRun {
   return (cwd, prompt) =>
     new Promise((resolve) => {
-      const child = spawn(bin, claudeReadOnlyArgs(prompt), { cwd, stdio: ["ignore", "pipe", "pipe"], env: process.env });
+      const child = spawn(bin, claudeReadOnlyArgs(prompt), { cwd, stdio: ["ignore", "pipe", "pipe"], env: assistantEnv() });
       let out = "";
       let err = "";
       const timer = setTimeout(() => child.kill("SIGTERM"), timeoutMs);

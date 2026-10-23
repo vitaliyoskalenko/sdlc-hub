@@ -18,6 +18,8 @@ import { ASSISTANT_INFO, hubCommand, mcpAddCommand, mcpFor, mcpName, mcpSignIn, 
 import type { OpenProject } from "@sdlc-hub/git";
 import { claudeSetupCommands, MARKETPLACE, PLUGIN } from "@sdlc-hub/plugin/files";
 import { readSeen } from "@sdlc-hub/plugin/seen";
+import { assistantEnv } from "./assistant-env.ts";
+
 
 export type CheckKind = "assistant" | "signin" | "plugin" | "engine" | "mcp";
 
@@ -51,7 +53,7 @@ export type AsyncRun = (cmd: string, args: string[], cwd: string, timeoutMs?: nu
 
 export const runAsync: AsyncRun = (cmd, args, cwd, timeoutMs = 20_000) =>
   new Promise((done) => {
-    const child = execFile(cmd, args, { cwd, encoding: "utf8", timeout: timeoutMs, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
+    const child = execFile(cmd, args, { cwd, encoding: "utf8", timeout: timeoutMs, env: { ...assistantEnv(), GIT_TERMINAL_PROMPT: "0" }, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
       const code = err ? (typeof (err as { code?: unknown }).code === "number" ? ((err as { code: number }).code) : 127) : 0;
       done({ status: code, out: `${stdout ?? ""}${stderr ?? ""}`.trim() });
     });
