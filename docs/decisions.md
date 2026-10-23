@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-23: Revision 95, the approved design is a snapshot in git with a pinned version
+
+### Snapshots of the frames in product-specs, stamped into screens.md; the live file is the workspace
+- **Decision:** At screens drawn in Figma or Pencil, the frame of every state `screens.md` names is exported to `docs/features/<slug>/design/` (and the `.pen` file kept there), and for Figma a named version is saved and linked as `design_version`. `hub_record` stamps `screens.md` with one hash over those files (`design_hash`) and saves them together, refusing while a state has no snapshot. The screens sign-off therefore covers the images; `hub-guard` refuses, in any mode, snapshots and a stamp that do not match. A design change goes through screens again, which stales the PO's sign-off and marks each team's tasks. Fan-out copies the snapshots to the team repositories; `hub_next` at tasks to fix points to them and the pinned version, over the live file; the site shows them on Documents and in the screens review. An edit of the live file outside the step is not detected (no Figma credential is kept): it changes nothing anyone builds.
+- **Why:** The owner asked that client developers have the actual design at implement, with access to every document and the design, and that a Figma change cannot leave screens.md describing an older design. A sign-off recorded only screens.md's hash, so a frame changed later in Figma went unnoticed, and the teams built whatever the file showed that day.
+- **By:** Owner ("Agree with all": the snapshot in git with a pinned version, rule-only for edits outside the step, fan-out of the snapshots); proposed (the names, the stamp, hub-guard's check). Not chosen: a Figma token per person to warn about later edits.
+
 ## 2026-10-21: Revision 94, the contract merge request from the hub, and what the api stage leaves open
 
 ### The contract step waits on its merge request, which the hub opens

@@ -672,3 +672,13 @@ details.more>.qlist{margin-top:8px}
   .idchange{grid-template-columns:minmax(0,1fr)}
   .idchange del,.idchange ins{grid-column:1}
 }
+/* The approved design: snapshots of the frames, by screen. */
+.design{display:flex;flex-direction:column;gap:10px}
+.design.compact{border-top:1px solid var(--line);padding-top:10px}
+.design.inline{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--sunk)}
+.shots{display:flex;flex-direction:column;gap:6px}
+.shotgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.design.compact .shotgrid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.shotgrid figure{margin:0;display:flex;flex-direction:column;gap:4px;min-width:0}
+.shotgrid img{width:100%;height:auto;max-height:280px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff}
+.shotgrid figcaption{font-size:.82rem;overflow-wrap:anywhere}

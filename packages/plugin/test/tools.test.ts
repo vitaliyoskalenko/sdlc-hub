@@ -408,6 +408,19 @@ describe("hub_record at screens, with the design drawn in Figma", () => {
   ].join("\n");
   const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00, 0xc3, 0x28]);
 
+  it("at implement, points the developer to the approved snapshots and the pinned version, over the live file", () => {
+    const { ctx } = demo("oleh.b");
+    const F = join(ctx.open().root, "docs/features/bulk-order-export");
+    mkdirSync(join(F, "design"), { recursive: true });
+    writeFileSync(join(F, "screens.md"), SCREENS);
+    writeFileSync(join(F, "design/SCR-01-default.png"), PNG);
+    writeFileSync(join(F, "design/SCR-01-error.png"), PNG);
+    const text = hubNext(ctx, "bulk-order-export", "implement").text;
+    expect(text).toContain("The approved design: 2 snapshots of 1 screen in docs/features/bulk-order-export/design/");
+    expect(text).toContain("the pinned version: https://www.figma.com/design/KEY/Shop?node-id=40-0&version-id=7");
+    expect(text).toContain("where it differs, ask the designer");
+  });
+
   it("refuses until every state has its snapshot, then saves the images with screens.md stamped with their hash", async () => {
     const { ctx, remote } = demo("daria.l");
     const root = ctx.open().root;

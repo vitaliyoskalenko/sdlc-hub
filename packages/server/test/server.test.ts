@@ -250,3 +250,29 @@ describe("two sites on 127.0.0.1", () => {
     }
   });
 });
+
+describe("the design of a feature", () => {
+  it("lists its snapshots with the screens, and serves an image under design/ only", async () => {
+    const f = fixtures["demo"]!;
+    const dir = "docs/features/tasks-issues";
+    const screens = `---\ntool: "figma"\n---\n\n# Screens\n\n## Screens\n\n### SCR-02 — Task form\n\n| State | Trigger | Components | Source-ref |\n|---|---|---|---|\n| default | open | Card | 40:12 |\n`;
+    const png = Buffer.from("PNG-snapshot-bytes").toString("base64");
+    const project = memoryProject({ ...f, main: { ...f.main, [`${dir}/screens.md`]: screens, [`${dir}/design/SCR-02-default.png`]: png } });
+    const own = await startServer({ open: () => project, user: "petro.v", demo: true, webRoot: web, port: 0 });
+    try {
+      const first = await new Promise<{ cookie: string }>((done) => httpRequest({ host: "127.0.0.1", port: own.port, path: "/", headers: { host: `127.0.0.1:${own.port}` } }, (res) => { res.resume(); done({ cookie: (res.headers["set-cookie"]?.[0] ?? "").split(";")[0]! }); }).end());
+      const fetchIt = (path: string) => new Promise<{ status: number; type: string | undefined; body: Buffer }>((done) => httpRequest({ host: "127.0.0.1", port: own.port, path, headers: { host: `127.0.0.1:${own.port}`, cookie: first.cookie } }, (res) => { const parts: Buffer[] = []; res.on("data", (c: Buffer) => parts.push(c)); res.on("end", () => done({ status: res.statusCode ?? 0, type: res.headers["content-type"], body: Buffer.concat(parts) })); }).end());
+      const detail = JSON.parse((await fetchIt("/api/features/tasks-issues")).body.toString("utf8"));
+      expect(detail.design).toMatchObject({ tool: "figma", snapshots: [{ screen: "SCR-02", state: "default", path: "design/SCR-02-default.png" }] });
+      const img = await fetchIt("/api/features/tasks-issues/asset?path=design/SCR-02-default.png");
+      expect(img).toMatchObject({ status: 200, type: "image/png" });
+      expect(img.body.toString("utf8")).toBe("PNG-snapshot-bytes");
+      expect((await fetchIt("/api/features/tasks-issues/asset?path=screens.md")).status).toBe(400);
+      expect((await fetchIt("/api/features/tasks-issues/asset?path=design/../spec.md")).status).toBe(400);
+      expect((await fetchIt("/api/features/tasks-issues/asset?path=design/none.png")).status).toBe(404);
+    } finally {
+      await own.close();
+    }
+  });
+});
+

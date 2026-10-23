@@ -289,6 +289,18 @@ export interface FeatureFile {
   ui?: boolean;
 }
 
+/** A feature's design: the tool, the pinned version, and the snapshots stamped into screens.md. */
+export interface FeatureDesign {
+  tool?: string;
+  file?: string;
+  version?: string;
+  hash?: string;
+  stamped?: string;
+  matches: boolean;
+  snapshots: { screen: string; name: string; state: string; ref: string; path: string }[];
+  missing: string[];
+}
+
 export interface FeatureDetail {
   feature: FeatureFile | null;
   state: FeatureState;
@@ -297,6 +309,8 @@ export interface FeatureDetail {
   documents: { path: string; owner: string; signoff: "current" | "stale" | "none"; edit?: EditScope }[];
   /** Steps whose gate waits for a sign-off now. */
   awaiting: string[];
+  /** The approved design: screens.md's manifest and its snapshots (absent in an older sample). */
+  design?: FeatureDesign | null;
   /** The step the contract merge request completes, or null (absent in an older sample). */
   contractStep?: string | null;
   qa: { matrix: Matrix; decisions: SignoffEntry[] };

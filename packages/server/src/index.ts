@@ -8,7 +8,7 @@ import { costOf, decryptWith, DEFAULT_PRICES, PRICES_AS_OF, usageRecordSchema, t
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, resolve, sep } from "node:path";
-import { adoptReportPath, editScope, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
+import { adoptReportPath, designOf, editScope, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
 
 export interface OpenedProject {
   root: string;
@@ -430,6 +430,8 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
           // Each document with what the viewer may edit of it on the site, or why not.
           documents: listDocuments(opened.view.specs, slug).map((d) => ({ ...d, edit: editScope(project, opened.view.specs, slug, d.path, actor(url), d.owner) })),
           awaiting,
+          // The approved design: screens.md's manifest, its snapshots and whether the stamp matches them.
+          design: designOf(opened.view.specs, slug) ?? null,
           // The step the contract merge request completes, for the contract team's card; none without a contract step.
           contractStep: Object.entries(project.engine.steps).find(([, es]) => es.done_when.some((r) => r.anyOf.some((a) => a.kind === "mr-contract")))?.[0] ?? null,
           qa: { matrix: verificationMatrix(opened.view.specs, slug, platforms), decisions: signoffs.filter((e) => e.step === "qa-final" || e.step === "verify") },
@@ -444,6 +446,17 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
           (e) => send(res, 500, { error: String(e) }),
         );
         return;
+      }
+      // A snapshot of the design, as its bytes: images under the feature's design/ only.
+      if (parts.length === 3 && parts[2] === "asset") {
+        const path = url.searchParams.get("path") ?? "";
+        const type = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" }[/\.([a-z]+)$/i.exec(path)?.[1]?.toLowerCase() ?? ""];
+        if (!type || !/^design\/[^/][^\\\0]*$/.test(path) || path.split("/").some((x) => x === ".." || x === "."))
+          return send(res, 400, { error: "Give an image under the feature's design/" });
+        const bytes = opened.view.specs.bytes?.(`${dir}/${path}`);
+        if (!bytes) return send(res, 404, { error: "No such image in this feature" });
+        res.writeHead(200, { "content-type": type, "cache-control": "no-store", ...SECURITY });
+        return res.end(Buffer.from(bytes));
       }
       if (parts.length === 3 && parts[2] === "file") {
         const path = url.searchParams.get("path") ?? "";

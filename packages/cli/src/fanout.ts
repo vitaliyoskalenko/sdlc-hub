@@ -9,7 +9,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { FANOUT_BRANCH, fanoutFiles, fanoutTokenVariable, loadProject, type FileSource } from "@sdlc-hub/core";
+import { FANOUT_BRANCH, fanoutFiles, isBinaryPath, fanoutTokenVariable, loadProject, type FileSource } from "@sdlc-hub/core";
 import { tokenEnv, type Line } from "@sdlc-hub/save";
 
 const TITLE = "Shared files from product-specs (hub-fanout)";
@@ -21,7 +21,8 @@ export function writeFanout(dir: string, files: Record<string, string>, env: Nod
   git("checkout", "-q", "-B", FANOUT_BRANCH);
   for (const [p, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, p)), { recursive: true });
-    writeFileSync(join(dir, p), text);
+    // A design snapshot comes as base64: written as its bytes.
+    writeFileSync(join(dir, p), isBinaryPath(p) ? Buffer.from(text, "base64") : text);
   }
   // Only the copies: the team's own files in the same folders are not touched.
   git("add", "--", ...Object.keys(files));

@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import type { FeatureDetail } from "./api.ts";
 import { docsFor, teamFileLinks } from "./feature.tsx";
 import { dueBy } from "./questions.tsx";
+import { DesignCard } from "./design.tsx";
 import { STEP } from "./text.ts";
 import { hostCompareUrl, personName, Pill, useApp } from "./ui.tsx";
 
@@ -139,6 +140,8 @@ export function SignoffReview({ detail, step, busy, onConfirm, onClose }: { deta
             ))}
           </div>
         )}
+        {/* At screens, the design itself: what the sign-off approves is screens.md with these snapshots. */}
+        {text?.files.includes("screens.md") && detail.design && <DesignCard detail={detail} compact />}
         {next && due.length > 0 && (
           <div class="caution" id="review-due">
             <p>

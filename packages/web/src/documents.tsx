@@ -10,6 +10,7 @@ import { PendingList, useAction, usePending } from "./saves.tsx";
 import { hubCmd, roleOf } from "./text.ts";
 import { Cmd, names, Pill, RoleChip, useApp } from "./ui.tsx";
 import { ValidateCard } from "./validate.tsx";
+import { DesignCard } from "./design.tsx";
 
 const SIGNOFF: Record<string, [string, string]> = { current: ["ok", "signed off"], stale: ["warn", "changed since sign-off"], none: ["mute", "no sign-off"] };
 
@@ -89,6 +90,7 @@ export function Documents({ slug, detail, params }: { slug: string; detail: Feat
             </span>
           </div>
           {edits.length > 0 && <PendingList saves={edits} />}
+          {sel.path === "screens.md" && !open && <DesignCard detail={detail} />}
           {open && scope && scope.kind !== "none" ? (
             <DocumentEditor key={open.path} slug={slug} path={open.path} scope={scope} base={open.base} onClose={() => setEditing(undefined)} />
           ) : read === undefined ? (

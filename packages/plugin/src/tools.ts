@@ -5,7 +5,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { designOf, isBinaryPath, stampScreens, ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
+import { designOf, isBinaryPath, parseScreensManifest, snapshotName, splitFrontMatter, stampScreens, ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
 import { workingTreeSource, type OpenProject } from "@sdlc-hub/git";
 import { localTests, pushFeatureBranch, saveContract, teamCloneDir, unpushedCommits, saveAdoption, saveBug, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
 import { readSeen, writeSeen } from "./seen.ts";
@@ -247,11 +247,43 @@ function planText(ctx: ToolContext, l: Loaded, s: FeatureState, plan: StepPlan):
         ...commands.map((c) => `  ${c}`),
         ...(prompt ? ["", "With this from the hub's prompt template:", prompt] : []),
         ...(tools.lines.length ? ["", ...tools.lines] : []),
+        ...designLines(l, s, plan.step),
         ...delegationLines(l, s, plan.step),
         ...(plan.thenSignoff ? ["", `When it is done, the gate needs your sign-off: ${hubCmd(ctx.assistant, "signoff", `${plan.step} ${slug}`)}.`] : []),
       ].join("\n");
     }
   }
+}
+
+/**
+ * The design's version, for the stage. At screens drawn in Figma or Pencil: the snapshots and the pinned version the
+ * hub needs with the manifest. At the steps that build or check the screens: the approved snapshots and version, which
+ * win over the live file.
+ */
+function designLines(l: Loaded, s: FeatureState, step: string): string[] {
+  const specs = l.open.view.specs;
+  const dir = `docs/features/${s.slug}`;
+  if (step === "screens") {
+    const front = splitFrontMatter(specs.read("docs/design-system.md") ?? "")?.front ?? "";
+    const tool = /^tool:\s*["']?(figma|pencil)/m.exec(front)?.[1];
+    if (!tool) return [];
+    return [
+      "",
+      `The approved design is a snapshot in product-specs, not the live ${tool === "figma" ? "Figma file" : ".pen file"}. When screens.md is written:`,
+      `  1. Export the frame of every state screens.md names as ${dir}/design/<SCR-NN>-<state>.png, named as the hub names them (for example ${snapshotName("SCR-01", "default")}), with ${tool === "figma" ? "Figma's MCP server (get_screenshot, by the state's node id)" : "Pencil's MCP server (export_nodes)"}.`,
+      ...(tool === "figma" ? [`  2. Save a named version of the Figma file ("${s.slug} screens v1", then v2 …) and write its link as design_version: in screens.md's front matter.`] : []),
+      `  ${tool === "figma" ? "3" : "2"}. Call hub_record: it stamps screens.md with the snapshots' hash and saves them together; it refuses while a state has no snapshot.`,
+    ];
+  }
+  if (!["tasks", "implement", "review", "verify", "qa-final", "fix"].includes(step)) return [];
+  const d = designOf(specs, s.slug);
+  if (!d || !d.snapshots.length) return [];
+  const m = parseScreensManifest(specs.read(`${dir}/screens.md`) ?? "");
+  return [
+    "",
+    `The approved design: ${d.snapshots.length} snapshot${d.snapshots.length === 1 ? "" : "s"} of ${m.screens.length} screen${m.screens.length === 1 ? "" : "s"} in ${dir}/design/ (in each team's repository too, by fan-out), one per state of screens.md${d.version ? `; the pinned version: ${d.version}` : ""}.`,
+    `Build and check against these snapshots and screens.md. The live ${d.tool === "pencil" ? ".pen file" : "Figma file"} may have moved on since the sign-off: where it differs, ask the designer; a change of the design comes through screens again.`,
+  ];
 }
 
 /**

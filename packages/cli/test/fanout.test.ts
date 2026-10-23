@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { fixtures, materialize } from "@sdlc-hub/fixtures";
 import { refSource } from "@sdlc-hub/git";
-import { fanoutInto, fanoutPush, fanoutTokenVariable } from "../src/fanout.ts";
+import { fanoutInto, fanoutPush, fanoutTokenVariable, writeFanout } from "../src/fanout.ts";
 import { print } from "../src/person.ts";
 
 const temp: string[] = [];
@@ -62,3 +62,16 @@ describe("hub fanout", () => {
     expect(() => fanoutInto({ specs: refSource(root, "HEAD"), sha: "x", team: "nope", dir: web, env })).toThrow(/no team nope/);
   });
 });
+
+describe("fan-out of the design", () => {
+  it("writes a snapshot into the team's checkout as its exact bytes", () => {
+    const dir = mkdtempSync(join(tmpdir(), "hub-fanout-bytes-"));
+    const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@x", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@x", GIT_CONFIG_GLOBAL: "/dev/null" };
+    execFileSync("git", ["init", "-q", "-b", "main"], { cwd: dir, env });
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00, 0xc3, 0x28]);
+    expect(writeFanout(dir, { "docs/features/x/design/SCR-01-default.png": png.toString("base64"), "docs/features/x/screens.md": "# Screens\n" }, env)).toBe(true);
+    expect(readFileSync(join(dir, "docs/features/x/design/SCR-01-default.png"))).toEqual(png);
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+

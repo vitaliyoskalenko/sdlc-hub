@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Oct 21, 2026 · @Vitaliy · revision 94
+Oct 23, 2026 · @Vitaliy · revision 95
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -115,7 +115,7 @@ product-specs/                             branch: main (human edits, through me
 └─ AGENTS.md  CLAUDE.md
 
 each team repository, docs/features/<slug>/ (written by the SDD stages there)
-├─ spec.md  .size  .route  CONTEXT.md  ux-flows.md  screens.md  test-plan.md  contracts/   read-only copies from hub-fanout
+├─ spec.md  .size  .route  CONTEXT.md  ux-flows.md  screens.md  design/  screens.pen  test-plan.md  contracts/   read-only copies from hub-fanout
 ├─ sad.md  adr/                             the team's own design (client teams at the tasks step)
 ├─ tasks.json  tasks/_epic.md  tasks/tracker.md  tasks/<task>.md
 ├─ _review/review-<date>.md                 review record with the verdict PASS or CHANGES REQUESTED
@@ -156,6 +156,7 @@ State is kept in small text files: one per bug, per test run and per person-mont
 | `.../hub/release.yaml` | main | Ops; the PM for the go or no-go | Staging state, ordered checklist (the default list is `release.checklist` in `flow.yaml`), the go or no-go, versions, rollout stage, watch period |
 | `.../hub/verification.yaml` | main | QA | One record per criterion and platform: pass, fail with its bugs, or na, with who and when. Records are appended; the newest per cell counts |
 | `.../hub/validation/<timestamp>.md` | main | The local server, for the PO or a team lead | Validation report from a read-only run |
+| `docs/features/<slug>/design/<SCR-NN>-<state>.png`, `screens.pen` | main | The designer, at screens (`hub_record`) | The approved design: a snapshot of each state's frame that `screens.md` names, and in Pencil mode the `.pen` file. One hash over them is stamped into `screens.md` as `design_hash` |
 | `features/<slug>/teams/<team>.json` | hub-state | `hub-report` CI job in the team repository | The team's `tasks.json`, statuses and cross-team references from `tasks/tracker.md`, the latest review verdict, the SDD artifacts present, merge request and latest pipeline |
 | `features/<slug>/tests/<run>.json` | hub-state | The hub job of a team pipeline (`hub-tests-passed`, `hub-tests-failed` or `hub-report`), or `/hub:test` | Source (ci or local), team, result (passed or failed), counts when known, the pipeline's address, the branch and commit, and for a local run who ran it |
 | `features/<slug>/events.jsonl` | hub-state | Plugin hooks | Stage started, finished or returned, with role and assistant. No username and no token counts: the site names the person from the git author of the commit that added the event |
@@ -367,6 +368,8 @@ mcp:
 - **In every stage.** `hub_next` names the servers of the person's roles for the step and the feature's links (see "How proxying works"). When the person's assistant showed that a server does not answer, the prompt says so and names `/hub:connect`.
 
 **The feature's Figma page.** Each feature gets its own page in the product's Figma file, named `<slug> — <title>`, with the sections `Flows`, `Screens` and `Archive`. At the designer's first design step (ux-flows, or screens when ux-flows is skipped), a feature with no page is asked for one: the assistant makes it with Figma's write tool where it has one, or the designer makes it and pastes the link. Its link, with its node id, is saved as `links.figma` in `feature.yaml` (`hub_link`, or "Set the Figma page" on the site): the one field of that file the designer may change. Renaming the page in Figma breaks nothing. Every later step gets that link; screens, implementation and QA also get the frame of each screen from `screens.md`.
+
+**The approved design and its version.** Figma or Pencil is the designer's workspace; what the PO approves at screens, the teams build and QA checks is a frozen copy in product-specs. When `docs/design-system.md` names Figma or Pencil, the screens stage draws there, and the assistant also exports the frame of every state `screens.md` names as `docs/features/<slug>/design/<SCR-NN>-<state>.png` through the tool's MCP server (`hub_next` says how); in Pencil mode `screens.pen` itself is in the folder. For Figma, the designer saves a named version of the file and its link goes into `screens.md`'s front matter as `design_version`, so a link opens the approved version even after the file moves on. `hub_record` stamps `screens.md` with one hash over the snapshots and the `.pen` file (`design_hash`, by their bytes) and saves them together; at screens in a design tool it refuses while a state has no snapshot. Because the screens sign-off records `screens.md`'s hash, it covers the images; `hub-guard` refuses, in any mode, snapshots and a stamp that do not match, so an image cannot change without `screens.md`. A change of the design comes through screens again: new snapshots, a new stamp and named version, a stale sign-off for the PO, and "needs validation" on each team's tasks. An edit of the live file without that changes nothing anyone builds. Fan-out copies `design/` and `screens.pen` into each team's repository, so a developer and their assistant see the approved screens beside the code without a Figma seat; at tasks, implement, review, verify, final check and fix, `hub_next` names the snapshots and the pinned version and says they win over the live file. The site shows the design on Documents (with `screens.md`) and in the screens sign-off review: each screen's states as snapshots, the pinned version, and whether the snapshots match the stamp. In code mode the wireframes in `screens.md` are the design. The hub keeps no Figma credential: the export and the named version are made in the designer's own assistant.
 
 **Adopting a project under way.** When the hub joins a project that already has a Figma file, a Jira project, a Confluence space or code, `/hub:adopt <source>` has the assistant read it through its server, read only, and propose how it maps onto the hub's features. It renames and moves nothing in the source. The proposal is `docs/adopt/<source>.yaml`, with one item per thing found:
 
@@ -591,7 +594,7 @@ The admin assigns roles in `roles.yaml`, and a CI job on protected `main` is wha
 | Admin | Everything, including `.hub/roles.yaml`, `.hub/config.yaml` and `.hub/flow.yaml` |
 | PO / analyst | `docs/features/*/spec.md`, `.size`, `.route`, `CONTEXT.md` at the root and in each feature folder, `hub/feature.yaml`, `hub/validation/**`, the `feature_size:` field in `sad.md` front matter; sign-offs and returns at clarify, ux-flows, screens and accept |
 | PM | `docs/roadmap.md`, `hub/feature.yaml`, the go or no-go in `hub/release.yaml`; sign-offs and returns at epic and sprint |
-| Designer | `docs/design-system.md`, `ux-flows.md`, `screens.md`, the field `links.figma` of `feature.yaml` (the feature's Figma page), `docs/adopt/figma.*`; confirmations on their own steps. The PO and the PM also write `docs/adopt/jira.*` and `docs/adopt/confluence.*`; every lead `docs/adopt/repos.*` |
+| Designer | `docs/design-system.md`, `ux-flows.md`, `screens.md`, `design/**` and `screens.pen` of a feature, the field `links.figma` of `feature.yaml` (the feature's Figma page), `docs/adopt/figma.*`; confirmations on their own steps. The PO and the PM also write `docs/adopt/jira.*` and `docs/adopt/confluence.*`; every lead `docs/adopt/repos.*` |
 | Developer | The status of bugs on their team; confirmations on their team's steps; "check it again" in `hub/task-checks.yaml` for their team's tasks |
 | Team lead (a developer with `lead: true`) | Also `hub/validation/**`. The lead of the contract team also `docs/features/*/sad.md`, `docs/features/*/data-model.md` and `docs/features/*/contracts/**`, the only files of steps 5 to 7 that live in product-specs (the PO also keeps `feature_size:` in `sad.md`); a developer the lead gave one of those steps to writes that step's file. With no contract team, no one but the admin may write them. Leads sign off and return at the Engineering gates of the steps of their feature (see "The twenty steps") |
 | QA | `test-plan.md`, the `## Test plan` section of `spec.md`, `hub/bugs/**`, `hub/verification.yaml`; sign-offs and returns at plan-tests and verify, and the decision at `qa-final` |
@@ -965,6 +968,8 @@ guard:
 - Codex and Cursor: how a skill is invoked (`$hub-name`, `/hub-name`), which hooks exist and what they receive, and whether Cursor reports usage outside headless runs.
 - Claude Code: whether one plugin can declare another as a dependency.
 - Figma: whether the write tool of Figma's MCP server (`use_figma`, in beta) can make a page, and on which plans and seats the server answers.
+- Figma: whether `get_screenshot` of Figma's MCP server exports a frame by its node id on the team's plan, and whether a link to a named version opens that version after the file changes.
+- Pencil: how its MCP server (a local app) is installed and connected for Claude Code, Codex and Cursor, and whether `export_nodes` writes an image of a node.
 - Atlassian: the address of its remote MCP server (several are published).
 - Codex: `codex mcp add`, `codex mcp login` and `codex login status`, and where `install.sh codex` puts SDD's skills.
 
