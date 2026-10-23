@@ -1,7 +1,7 @@
 // A sign-off or a return of a gate, saved: checked with the same guard that runs at merge, on main as it is on the
 // remote, and only then pushed. The site's action and the plugin's hub_signoff and hub_return both use this.
 
-import { adoptChanges, answerQuestionChange, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
+import { fileBytes, isBinaryPath, adoptChanges, answerQuestionChange, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
 import { Pending, Unchanged, type Save, type Saver } from "./index.ts";
 
 export type SaveOutcome =
@@ -552,6 +552,8 @@ export async function saveDesignSystem(i: { saver: Saver; project: Project; loca
 export interface StageFile {
   path: string;
   next?: string;
+  /** base64: next is a binary file's bytes (a design snapshot). */
+  encoding?: "base64";
 }
 
 /** The result of an engine stage in product-specs, saved as one merge request in the person's name. */
@@ -565,6 +567,11 @@ export async function saveStage(i: FeatureSaveInput & { step: string; files: Sta
     meta: { kind: "stage", slug: f.slug, step: i.step },
     build: (main) => {
       const changes = i.files.map((x): Change => {
+        if (x.encoding === "base64" || isBinaryPath(x.path)) {
+          const bytes = fileBytes(main, x.path);
+          const base = bytes ? Buffer.from(bytes).toString("base64") : undefined;
+          return { path: x.path, encoding: "base64", ...(base !== undefined ? { base } : {}), ...(x.next !== undefined ? { next: x.next } : {}) };
+        }
         const base = main.read(x.path);
         return { path: x.path, ...(base !== undefined ? { base } : {}), ...(x.next !== undefined ? { next: x.next } : {}) };
       });

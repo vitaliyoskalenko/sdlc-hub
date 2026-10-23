@@ -5,8 +5,8 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
-import type { OpenProject } from "@sdlc-hub/git";
+import { designOf, isBinaryPath, stampScreens, ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
+import { workingTreeSource, type OpenProject } from "@sdlc-hub/git";
 import { localTests, pushFeatureBranch, saveContract, teamCloneDir, unpushedCommits, saveAdoption, saveBug, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
 import { readSeen, writeSeen } from "./seen.ts";
 
@@ -387,18 +387,47 @@ function started(ctx: ToolContext, l: Loaded, slug: string, plan: StepPlan) {
  * What an engine stage left in the checkout: every file changed since the point main of the remote and this checkout
  * share, committed by the stage or not, and the new files. `since` is that point.
  */
-function changedFiles(root: string): { since: string; files: { path: string; next?: string; base?: string }[] } {
+function changedFiles(root: string): { since: string; files: { path: string; next?: string; base?: string; encoding?: "base64" }[] } {
   const git = (...a: string[]) => spawnSync("git", a, { cwd: root, encoding: "utf8" });
+  // A design snapshot is read as its bytes and carried as base64.
+  const bytes = (p: string, since: string) => {
+    const base = spawnSync("git", ["show", `${since}:${p}`], { cwd: root, maxBuffer: 256 * 1024 * 1024 });
+    const next = existsSync(join(root, p)) ? readFileSync(join(root, p)).toString("base64") : undefined;
+    return { path: p, encoding: "base64" as const, ...(base.status === 0 ? { base: base.stdout.toString("base64") } : {}), ...(next !== undefined ? { next } : {}) };
+  };
   const shared = git("merge-base", "HEAD", "refs/remotes/origin/main");
   const since = shared.status === 0 ? shared.stdout.trim() : git("rev-parse", "HEAD").stdout.trim();
   const listed = git("diff", "--name-only", "-z", "--no-renames", since).stdout.split("\0").filter(Boolean);
   const added = git("ls-files", "--others", "--exclude-standard", "-z").stdout.split("\0").filter(Boolean);
   const files = [...new Set([...listed, ...added])].map((p) => {
+    if (isBinaryPath(p)) return bytes(p, since);
     const base = git("show", `${since}:${p}`);
     const next = existsSync(join(root, p)) ? readFileSync(join(root, p), "utf8") : undefined;
     return { path: p, ...(base.status === 0 ? { base: base.stdout } : {}), ...(next !== undefined ? { next } : {}) };
   });
   return { since, files };
+}
+
+/**
+ * Before a stage's files are saved: screens.md stamped with the hash of the design's snapshots in this checkout, so the
+ * manifest and the images reach main together and the screens sign-off covers both. At screens in Figma or Pencil mode,
+ * a state with no snapshot stops the save: the approved design is the snapshot, not the live file.
+ */
+function stampDesign(root: string, slug: string, step: string): { refuse?: string; note?: string } {
+  const src = workingTreeSource(root);
+  const path = `docs/features/${slug}/screens.md`;
+  const text = src.read(path);
+  const d = text === undefined ? undefined : designOf(src, slug);
+  if (!d || text === undefined) return {};
+  if (step === "screens" && d.missing.length)
+    return {
+      refuse: `screens.md is drawn in ${d.tool}, and ${d.missing.length} state${d.missing.length === 1 ? " has" : "s have"} no snapshot in design/: ${d.missing.slice(0, 8).join(", ")}${d.missing.length > 8 ? ", …" : ""}. Export an image of each state's frame with the design tool's MCP server (Figma: get_screenshot; Pencil: export_nodes) as docs/features/${slug}/design/<SCR-NN>-<state>.png, named as the hub names them, then call hub_record again. Nothing was saved.`,
+    };
+  if (d.hash && d.hash !== d.stamped) writeFileSync(join(root, path), stampScreens(text, d.hash));
+  const unpinned = d.tool === "figma" && !d.version;
+  return d.hash
+    ? { note: `\nThe design's version is stamped in screens.md (design_hash) with its ${d.snapshots.length} snapshot${d.snapshots.length === 1 ? "" : "s"}.${unpinned ? " Save a named version in Figma for this design and write its link as design_version: in screens.md's front matter, so everyone opens the approved one." : ""}` }
+    : {};
 }
 
 /**
@@ -420,6 +449,9 @@ export async function hubRecord(ctx: ToolContext, slug: string, step: string): P
   } catch (e) {
     done = `Could not record that ${step} of ${slug} finished: ${(e as Error).message}.`;
   }
+  // The design's version: screens.md is stamped with the hash of the snapshots before they are saved together.
+  const design = stampDesign(l.open.root, slug, step);
+  if (design.refuse) return fail(`${done} ${design.refuse}`);
   // A developer the lead gave tech-design, data-model or api to writes its file here, as the lead would.
   const access = { config: l.project.config, roles: l.project.roles, stepOwner: stepOwnerReader(l.open.view.specs) };
   const { since, files } = changedFiles(l.open.root);
@@ -427,14 +459,14 @@ export async function hubRecord(ctx: ToolContext, slug: string, step: string): P
   const others = files.filter((f) => !mine.includes(f)).map((f) => f.path);
   const notMine = others.length ? `\nNot saved, because your role may not change them: ${others.join(", ")}.` : "";
   if (!mine.length) return { text: `${done} No file of yours changed here, so there is nothing to save.${unpushed(l, slug, step)}${returnedNote(l, s, step, false)}${notMine}` };
-  const r = await saveStage({ saver: ctx.saver(l.user), project: l.project, state: l.state, local: l.open.view.specs, user: l.user, slug, step, at: iso(ctx.now()), files: mine.map(({ path, next }) => ({ path, ...(next !== undefined ? { next } : {}) })) });
+  const r = await saveStage({ saver: ctx.saver(l.user), project: l.project, state: l.state, local: l.open.view.specs, user: l.user, slug, step, at: iso(ctx.now()), files: mine.map(({ path, next, encoding }) => ({ path, ...(next !== undefined ? { next } : {}), ...(encoding ? { encoding } : {}) })) });
   if (!r.ok && r.code === "unchanged") return { text: `${done} main has these files already, so there is nothing to save.${notMine}` };
   if (!r.ok) return fail(`${done} The files were not saved: ${outcomeText(r, "").text}${notMine}`);
   // Commits the stage made here are in the merge request now: main goes back to where it was, and the files stay in
   // the checkout until hub sync finds them on main.
   if (execFileSync("git", ["rev-parse", "HEAD"], { cwd: l.open.root, encoding: "utf8" }).trim() !== since) execFileSync("git", ["reset", "-q", since], { cwd: l.open.root });
   const where = r.save.mr ? `merge request !${r.save.mr.iid} (${r.save.mr.url})` : `branch ${r.save.branch}`;
-  return { text: `${done} Saved ${mine.length} file${mine.length === 1 ? "" : "s"} as ${where}. It merges by itself when hub-guard passes.${s.steps.find((x) => x.id === step)?.status === "returned" ? returnedNote(l, s, step, true) : nextAfterStage(ctx, l, s, step)}${unpushed(l, slug, step)}${notMine}` };
+  return { text: `${done} Saved ${mine.length} file${mine.length === 1 ? "" : "s"} as ${where}.${design.note ?? ""} It merges by itself when hub-guard passes.${s.steps.find((x) => x.id === step)?.status === "returned" ? returnedNote(l, s, step, true) : nextAfterStage(ctx, l, s, step)}${unpushed(l, slug, step)}${notMine}` };
 }
 
 export async function hubSignoff(ctx: ToolContext, step: string, slug: string, decision: "pass" | "return" | "confirm" | "reply", reason?: string): Promise<ToolResult> {

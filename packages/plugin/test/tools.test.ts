@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { parseBugFile, parseFeature, parseSignoffs, signoffChange } from "@sdlc-hub/core";
+import { designHashOf, parseBugFile, parseFeature, parseScreensManifest, parseSignoffs, signoffChange } from "@sdlc-hub/core";
+import { refSource } from "@sdlc-hub/git";
 import { fixtures, materialize } from "@sdlc-hub/fixtures";
 import { openProject } from "@sdlc-hub/git";
 import { createSaver } from "@sdlc-hub/save";
@@ -380,3 +381,53 @@ describe("QA and release from the assistant", () => {
     expect((await hubReleaseEdit(demo("iryna.s").ctx, "returns-portal", { kind: "go", value: "go" })).text).toMatch(/hub-guard would refuse this/);
   });
 });
+
+describe("hub_record at screens, with the design drawn in Figma", () => {
+  const SCREENS = [
+    "---",
+    'tool: "figma"',
+    'design_version: "https://www.figma.com/design/KEY/Shop?node-id=40-0&version-id=7"',
+    "---",
+    "",
+    "# Screens — returns-portal",
+    "",
+    "## Source",
+    "",
+    "- **Tool:** figma",
+    "- **File:** https://www.figma.com/design/KEY/Shop",
+    "",
+    "## Screens",
+    "",
+    "### SCR-01 — Return form",
+    "",
+    "| State | Trigger | Components | Source-ref |",
+    "|---|---|---|---|",
+    "| default | the order is returnable | `Card` | 40:12 |",
+    "| error | past 14 days | `InlineMessage` | 40:13 |",
+    "",
+  ].join("\n");
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00, 0xc3, 0x28]);
+
+  it("refuses until every state has its snapshot, then saves the images with screens.md stamped with their hash", async () => {
+    const { ctx, remote } = demo("daria.l");
+    const root = ctx.open().root;
+    const F = join(root, "docs/features/returns-portal");
+    mkdirSync(join(F, "design"), { recursive: true });
+    writeFileSync(join(F, "screens.md"), SCREENS);
+    writeFileSync(join(F, "design/SCR-01-default.png"), PNG);
+    const first = await hubRecord(ctx, "returns-portal", "screens");
+    expect(first.isError).toBe(true);
+    expect(first.text).toContain("1 state has no snapshot in design/: SCR-01 error");
+    expect(git(remote, "branch", "--list", "hub/*")).toBe("");
+
+    writeFileSync(join(F, "design/SCR-01-error.png"), Buffer.concat([PNG, PNG]));
+    const r = await hubRecord(ctx, "returns-portal", "screens");
+    expect(r.isError, r.text).toBeUndefined();
+    expect(r.text).toContain("The design's version is stamped in screens.md (design_hash) with its 2 snapshots.");
+    const branch = git(remote, "branch", "--list", "hub/*").replace("*", "").trim();
+    const saved = refSource(remote, branch);
+    expect(Buffer.from(saved.bytes!("docs/features/returns-portal/design/SCR-01-default.png")!)).toEqual(PNG);
+    expect(parseScreensManifest(saved.read("docs/features/returns-portal/screens.md")!).designHash).toBe(designHashOf(saved, "returns-portal"));
+  });
+});
+

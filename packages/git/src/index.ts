@@ -13,6 +13,17 @@ export const resetGitCalls = (): void => {
   for (const k of Object.keys(calls)) delete calls[k];
 };
 
+/** Like git(), with the output as bytes: a batch of files that may hold binary ones (design snapshots). */
+function gitBytes(cwd: string, args: string[], input?: string): Buffer | undefined {
+  const sub = args.find((a) => !a.startsWith("-") && !a.includes("=")) ?? "";
+  calls[sub] = (calls[sub] ?? 0) + 1;
+  try {
+    return execFileSync("git", ["-c", "core.quotePath=false", ...args], { cwd, input, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "ignore"], maxBuffer: 256 * 1024 * 1024 });
+  } catch {
+    return undefined;
+  }
+}
+
 function git(cwd: string, args: string[], input?: string): string | undefined {
   const sub = args.find((a) => !a.startsWith("-") && !a.includes("=")) ?? "";
   calls[sub] = (calls[sub] ?? 0) + 1;
@@ -137,6 +148,16 @@ export function workingTreeSource(root: string, who: Resolve = (n) => n): FileSo
         return undefined;
       }
     },
+    bytes(path) {
+      const full = resolve(base, path);
+      known ??= new Set(all());
+      if (!full.startsWith(base + sep) || !known.has(path)) return undefined;
+      try {
+        return readFileSync(full);
+      } catch {
+        return undefined;
+      }
+    },
     list: (prefix) => listUnder(all(), prefix),
     author(path) {
       authors ??= authorsOf(base, "HEAD", who);
@@ -151,6 +172,7 @@ export function refSource(root: string, ref: string, who: Resolve = (n) => n): F
   let paths: string[] | undefined;
   const all = () => (paths ??= (git(root, ["ls-tree", "-r", "--name-only", "-z", ref]) ?? "").split("\0").filter(Boolean).sort());
   let texts: Map<string, string> | undefined;
+  const blobs = new Map<string, Buffer>();
   let authors: Map<string, string> | undefined;
   const lineAuthors = new Map<string, string[]>();
   /** Every file of the ref in one `git cat-file --batch`: hub-state holds small machine records. */
@@ -159,9 +181,9 @@ export function refSource(root: string, ref: string, who: Resolve = (n) => n): F
     texts = new Map();
     const names = all();
     if (!names.length) return texts;
-    const out = git(root, ["cat-file", "--batch"], names.map((p) => `${ref}:${p}`).join("\n") + "\n");
-    if (out === undefined) return texts;
-    const buf = Buffer.from(out, "utf8");
+    // As bytes: sizes are in bytes, and a binary file decoded as text would shift every file after it.
+    const buf = gitBytes(root, ["cat-file", "--batch"], names.map((p) => `${ref}:${p}`).join("\n") + "\n");
+    if (buf === undefined) return texts;
     let at = 0;
     for (const name of names) {
       const nl = buf.indexOf(10, at);
@@ -171,13 +193,16 @@ export function refSource(root: string, ref: string, who: Resolve = (n) => n): F
       const m = /^[0-9a-f]+ blob (\d+)$/.exec(header);
       if (!m) continue; // "missing"
       const size = Number(m[1]);
-      texts.set(name, buf.subarray(at, at + size).toString("utf8"));
+      const blob = buf.subarray(at, at + size);
+      blobs.set(name, blob);
+      texts.set(name, blob.toString("utf8"));
       at += size + 1;
     }
     return texts;
   };
   return {
     read: (path) => load().get(path),
+    bytes: (path) => (load(), blobs.get(path)),
     list: (prefix) => listUnder(all(), prefix),
     author(key) {
       const m = /^(.*)#L(\d+)$/.exec(key);

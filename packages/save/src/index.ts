@@ -7,7 +7,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { parseSaveRefusal, refusalPath, saveBranch, type Change, type FileSource, type Finding } from "@sdlc-hub/core";
+import { isBinaryPath, parseSaveRefusal, refusalPath, saveBranch, type Change, type FileSource, type Finding } from "@sdlc-hub/core";
 import { refSource } from "@sdlc-hub/git";
 
 /** The change is already on main. */
@@ -157,7 +157,8 @@ export function createSaver(o: SaverOptions) {
         if (c.next === undefined) rmSync(file, { force: true });
         else {
           mkdirSync(dirname(file), { recursive: true });
-          writeFileSync(file, c.next);
+          // A design snapshot comes as base64 and is written as its bytes.
+          writeFileSync(file, c.encoding === "base64" ? Buffer.from(c.next, "base64") : c.next);
         }
       }
       run(wt, ["add", "-A"]);
@@ -306,8 +307,24 @@ export function createSaver(o: SaverOptions) {
     const wt = checkout();
     const parent = run(o.root, ["rev-parse", `${s.sha}^`]).trim();
     for (const p of s.paths) {
-      const ours = tryRun(o.root, ["show", `${s.sha}:${p}`]);
       const file = join(wt, p);
+      // A binary file is copied as its bytes, never merged as text: unless main changed it too, which conflicts.
+      if (isBinaryPath(p)) {
+        const show = (ref: string) => spawnSync("git", ["show", `${ref}:${p}`], { cwd: o.root, env: baseEnv, maxBuffer: 256 * 1024 * 1024 });
+        const ours = show(s.sha);
+        if (ours.status !== 0) {
+          rmSync(file, { force: true });
+          continue;
+        }
+        if (how === "merge") {
+          const theirs = show(mainRef), base = show(parent);
+          if (theirs.status === 0 && !(base.status === 0 && theirs.stdout.equals(base.stdout))) return false;
+        }
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, ours.stdout);
+        continue;
+      }
+      const ours = tryRun(o.root, ["show", `${s.sha}:${p}`]);
       if (ours === undefined) {
         rmSync(file, { force: true });
         continue;

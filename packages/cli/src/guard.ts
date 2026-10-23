@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { blocks, guard, guardSettings, loadProject, refusalPath, type Change, type Finding, type SaveRefusal } from "@sdlc-hub/core";
+import { isBinaryPath, blocks, guard, guardSettings, loadProject, refusalPath, type Change, type Finding, type SaveRefusal } from "@sdlc-hub/core";
 import { refSource } from "@sdlc-hub/git";
 import type { GitHub, GitLab } from "@sdlc-hub/host";
 import { tokenEnv, writeHubState } from "@sdlc-hub/save";
@@ -58,6 +58,11 @@ export function guardRepo(o: GuardRepoOptions): GuardResult {
   const before = refSource(o.cwd, o.baseSha);
   const after = refSource(o.cwd, head);
   const changes: Change[] = changedPaths(o.cwd, o.baseSha, head).map(({ path, from }) => {
+    // A design snapshot is judged by its bytes, carried as base64.
+    if (isBinaryPath(path)) {
+      const b = before.bytes?.(from ?? path), n = after.bytes?.(path);
+      return { path, encoding: "base64", ...(from ? { from } : {}), ...(b ? { base: Buffer.from(b).toString("base64") } : {}), ...(n ? { next: Buffer.from(n).toString("base64") } : {}) };
+    }
     const base = before.read(from ?? path);
     const next = after.read(path);
     return { path, ...(from ? { from } : {}), ...(base !== undefined ? { base } : {}), ...(next !== undefined ? { next } : {}) };
