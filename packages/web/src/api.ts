@@ -299,6 +299,10 @@ export interface FeatureDesign {
   matches: boolean;
   snapshots: { screen: string; name: string; state: string; ref: string; path: string }[];
   missing: string[];
+  /** The files developers build the UI from: HTML, SVG, CSS, tokens, the .pen file (absent in an older sample). */
+  files?: { path: string; kind: string }[];
+  /** How the screens lead to one another (absent in an older sample). */
+  map?: { nodes: { id: string; name: string }[]; edges: { from: string; to: string; label: string }[] };
 }
 
 export interface FeatureDetail {

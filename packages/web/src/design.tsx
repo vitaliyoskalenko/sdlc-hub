@@ -2,6 +2,7 @@
 // with the pinned version in the design tool. What the PO signs off at screens, and what the teams build at implement.
 
 import type { FeatureDesign, FeatureDetail } from "./api.ts";
+import { ScreenMap } from "./screen-map.tsx";
 import { Pill } from "./ui.tsx";
 
 const assetUrl = (slug: string, path: string) => `/api/features/${encodeURIComponent(slug)}/asset?path=${encodeURIComponent(path)}`;
@@ -19,7 +20,15 @@ export function DesignCard({ detail, compact = false }: { detail: FeatureDetail;
   const d = detail.design;
   const slug = detail.state.slug;
   if (!d) return null;
-  const drawn = d.tool === "figma" || d.tool === "pencil";
+  const drawn = d.tool === "figma" || d.tool === "pencil" || d.tool === "claude";
+  const where = d.tool === "pencil" ? ".pen file" : d.tool === "claude" ? "Claude design" : "Figma file";
+  const counts = Object.fromEntries([...new Set(d.snapshots.map((x) => x.screen))].map((s) => [s, d.snapshots.filter((x) => x.screen === s).length]));
+  const pick = (id: string) => {
+    const el = document.querySelector(`#${compact ? "review-design" : "design"} [data-screen="${id}"]`);
+    el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    el?.classList.add("flash");
+    setTimeout(() => el?.classList.remove("flash"), 1200);
+  };
   const screens = [...new Set(d.snapshots.map((x) => x.screen))];
   return (
     <div class={compact ? "design compact" : "design inline"} id={compact ? "review-design" : "design"}>
@@ -31,17 +40,17 @@ export function DesignCard({ detail, compact = false }: { detail: FeatureDetail;
         </span>
       </div>
       {!drawn ? (
-        <p class="muted">The screens are wireframes in screens.md (code mode): no design file. A design system that names Figma or Pencil (docs/design-system.md) makes the screens stage draw them there.</p>
+        <p class="muted">The screens are wireframes in screens.md (code mode): no design file. A design system that names Figma, Pencil or Claude design (docs/design-system.md) makes the screens stage draw them there and attach them here.</p>
       ) : (
         <>
           <p class="muted">
-            The images below are the design as approved: snapshots of the frames, kept in product-specs and stamped into screens.md, so a later edit of the {d.tool === "figma" ? "Figma file" : ".pen file"} changes nothing until screens runs again.
-            {d.tool === "figma" && (isUrl(d.version) ? null : " No pinned version yet: the designer saves a named version in Figma and writes its link as design_version.")}
+            The images below are the design as approved: snapshots of each state, kept in product-specs and stamped into screens.md with the files below, so a later edit of the {where} changes nothing until screens runs again.
+            {isUrl(d.version) ? null : d.tool === "figma" ? " No pinned version yet: the designer saves a named version in Figma and writes its link as design_version." : " No link yet: the designer writes the design's link as design_version."}
           </p>
           <div class="row">
             {isUrl(d.version) && (
               <a class="btn sm" href={d.version} target="_blank" rel="noopener noreferrer" id="design-version">
-                Open the approved version ↗
+                {d.tool === "claude" ? "Open the design in Claude ↗" : "Open the approved version ↗"}
               </a>
             )}
             {isUrl(d.file) && (
@@ -53,6 +62,25 @@ export function DesignCard({ detail, compact = false }: { detail: FeatureDetail;
           {!d.matches && d.hash && !d.missing.length && <p class="bad-text">The snapshots in design/ are not the ones screens.md is stamped with: run screens again, so the sign-off and the teams see the same design.</p>}
           {d.missing.length > 0 && <p class="muted">No snapshot yet for: {d.missing.join(", ")}.</p>}
         </>
+      )}
+      {(d.files?.length ?? 0) > 0 && (
+        <div class="buildfiles" id="design-files">
+          <span class="k">Files to build the UI from</span>
+          <span class="chips">
+            {d.files!.map((f) => (
+              <a key={f.path} class="filechip" href={assetUrl(slug, f.path)} target="_blank" rel="noopener noreferrer" title={["html", "htm", "svg"].includes(f.kind) ? "Opens in a sandbox of its own" : f.path}>
+                {f.path.replace(/^design\//, "")} ↗
+              </a>
+            ))}
+          </span>
+        </div>
+      )}
+      {d.map && d.map.edges.length > 0 && (
+        <div class="mapwrap">
+          <span class="k">How the screens lead to one another</span>
+          <ScreenMap map={d.map} shots={counts} onPick={pick} />
+          <span class="muted small">From the screen inventory of ux-flows.md. Hover a line for how; click a screen for its states.</span>
+        </div>
       )}
       {screens.map((s) => {
         const shots = d.snapshots.filter((x) => x.screen === s);
@@ -70,7 +98,7 @@ export function DesignCard({ detail, compact = false }: { detail: FeatureDetail;
                   </a>
                   <figcaption>
                     {x.state}
-                    {x.ref ? <span class="muted"> · {x.ref}</span> : null}
+                    {/^[\w:.-]{1,24}$/.test(x.ref) ? <span class="muted"> · {x.ref}</span> : null}
                   </figcaption>
                 </figure>
               ))}

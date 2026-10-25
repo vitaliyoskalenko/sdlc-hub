@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-25: Revision 96, Claude design, the files to build from, and a map of the screens
+
+### Claude design is attached like Figma and Pencil; design/ carries what developers build from; the screens have a map
+- **Decision:** A design system may name Claude design (`tool: claude`). The designer's assistant attaches the design's HTML and assets, an image of every state, and the shared link; `hub_record` records the tool in `screens.md` (SDD writes code mode for it) and asks for every state's image. With any tool, `design/` holds the files developers build the UI from beside the snapshots, in the stamp and the fan-out; the site opens HTML and SVG in a sandbox of their own origin. A map of the screens, from the Entry and Exit columns of `ux-flows.md`'s screen inventory, shows how they lead to one another, on Documents and in the screens review.
+- **Why:** The owner asked for Claude design as a design option with the same flow as Figma and Pencil, for the link and the artifacts developers build from (images, HTML or other formats), for screen photos at review, and for a diagram of how the screens depend on one another.
+- **By:** Owner; proposed (the stamp covering every file of design/, the sandbox, the map's source).
+
 ## 2026-10-23: Revision 95, the approved design is a snapshot in git with a pinned version
 
 ### Snapshots of the frames in product-specs, stamped into screens.md; the live file is the workspace

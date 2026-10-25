@@ -682,3 +682,19 @@ details.more>.qlist{margin-top:8px}
 .shotgrid figure{margin:0;display:flex;flex-direction:column;gap:4px;min-width:0}
 .shotgrid img{width:100%;height:auto;max-height:280px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff}
 .shotgrid figcaption{font-size:.82rem;overflow-wrap:anywhere}
+/* The map of the screens and the design's build files. */
+.mapwrap{display:flex;flex-direction:column;gap:6px;min-width:0}
+.screenmap{overflow-x:auto;max-width:100%;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.screenmap svg{display:block}
+.sm-node rect{fill:var(--surface);stroke:var(--accent);stroke-width:1.5}
+.sm-node.none rect{stroke:var(--line);stroke-dasharray:4 3}
+.sm-node{cursor:pointer}
+.sm-node:hover rect,.sm-node:focus rect{fill:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.sm-id{font:600 12px var(--f-mono);fill:var(--ink)}
+.sm-count{font:500 10px var(--f-body);fill:var(--muted)}
+.sm-name{font:400 12px var(--f-body);fill:var(--ink)}
+.sm-edge{fill:none;stroke:var(--wire);stroke-width:1.4}
+.sm-edge.back{stroke-dasharray:5 4}
+.sm-head{fill:var(--wire)}
+.buildfiles{display:flex;flex-direction:column;gap:6px}
+.shots.flash{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
