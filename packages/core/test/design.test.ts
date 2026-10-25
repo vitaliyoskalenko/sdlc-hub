@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { base, dir } from "@sdlc-hub/fixtures";
-import { checkChange, designHashOf, designOf, fanoutFiles, guard, loadProject, memorySource, parseScreensManifest, snapshotName, stampScreens, type Change } from "../src/index.ts";
+import { checkChange, designHashOf, designOf, fanoutFiles, guard, loadProject, memorySource, parseScreenInventory, parseScreensManifest, snapshotName, stampScreens, type Change } from "../src/index.ts";
 
 const slug = "notes";
 const F = dir(slug);
@@ -118,3 +118,55 @@ describe("fan-out of the design", () => {
     expect(out[`${F}/_handoff.md`]).toContain("`design/SCR-01-default.png`");
   });
 });
+
+// SDD 2.3's ux-flows.md screen inventory, as the cycle's low-stock-alerts has it (shortened).
+const UX_FLOWS = [
+  "# UX flows — notes",
+  "",
+  "## Screen inventory",
+  "",
+  "| ID | Screen | Purpose | Entry | Exit |",
+  "|---|---|---|---|---|",
+  "| SCR-01 | Product page (admin) | Shows a product. | Admin search; a row of the Low stock list (SCR-02); the alert email link (SCR-04) | Back to where the user came from |",
+  "| SCR-02 | Low stock list (admin) | Every product at or below its threshold. | Admin navigation | A row, which opens the product's page (SCR-01) |",
+  "| SCR-04 | Low-stock alert email | One email per crossing. | Delivered to the Follower's inbox | The link, which leads to the product's page (SCR-01), through sign-in (SCR-07) |",
+  "| SCR-05 | Access denied (admin) | Not for you. | Opening the list without the role | The admin navigation |",
+  "| SCR-07 | Admin sign-in (existing) | Sign-in. | Any admin page opened while signed out | The page that was asked for, once signed in; access denied (SCR-05) without the role |",
+  "",
+  "## Flows",
+  "",
+].join("\n");
+
+describe("the map of the screens", () => {
+  it("reads the inventory's screens and how one leads to another, from both columns, once per pair", () => {
+    expect(parseScreenInventory(UX_FLOWS)).toEqual({
+      nodes: [
+        { id: "SCR-01", name: "Product page (admin)" },
+        { id: "SCR-02", name: "Low stock list (admin)" },
+        { id: "SCR-04", name: "Low-stock alert email" },
+        { id: "SCR-05", name: "Access denied (admin)" },
+        { id: "SCR-07", name: "Admin sign-in (existing)" },
+      ],
+      edges: [
+        { from: "SCR-02", to: "SCR-01", label: "A row, which opens the product's page" },
+        { from: "SCR-04", to: "SCR-01", label: "The link, which leads to the product's page" },
+        { from: "SCR-04", to: "SCR-07", label: "through sign-in" },
+        { from: "SCR-07", to: "SCR-05", label: "access denied" },
+      ],
+    });
+    expect(parseScreenInventory("# UX flows\n\nNo inventory.\n")).toEqual({ nodes: [], edges: [] });
+  });
+
+  it("comes with the design, with the files developers build from beside the snapshots", () => {
+    const h = designHashOf(memorySource({ ...design, [`${F}/design/prototype.html`]: "<html></html>", [`${F}/design/tokens.json`]: "{}" }), slug)!;
+    const claude = screens(h, "https://claude.ai/design/p/abc").replace('tool: "figma"', 'tool: "claude"');
+    const d = designOf(memorySource({ ...design, [`${F}/design/prototype.html`]: "<html></html>", [`${F}/design/tokens.json`]: "{}", [`${F}/screens.md`]: claude, [`${F}/ux-flows.md`]: UX_FLOWS }), slug)!;
+    expect(d).toMatchObject({ tool: "claude", version: "https://claude.ai/design/p/abc", matches: true, missing: [] });
+    expect(d.files).toEqual([{ path: "design/prototype.html", kind: "html" }, { path: "design/tokens.json", kind: "json" }]);
+    expect(d.map.edges).toHaveLength(4);
+    // A Claude design is drawn: a state without its snapshot is missing, as in Figma.
+    const partial = designOf(memorySource({ [`${F}/design/SCR-01-default.png`]: PNG_A, [`${F}/screens.md`]: claude }), slug)!;
+    expect(partial.missing).toEqual(["SCR-01 empty"]);
+  });
+});
+

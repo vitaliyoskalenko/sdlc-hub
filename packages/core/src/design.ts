@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import type { Change } from "./access.ts";
 import { bytesHash, isBinaryPath } from "./content/binary.ts";
 import { contentHash } from "./content/hash.ts";
-import { parseScreensManifest, snapshotName } from "./sdd.ts";
+import { parseScreenInventory, parseScreensManifest, snapshotName, type ScreenMap } from "./sdd.ts";
 import type { FileSource } from "./source.ts";
 
 export { bytesHash, isBinaryPath } from "./content/binary.ts";
@@ -79,7 +79,14 @@ export interface FeatureDesign {
   snapshots: { screen: string; name: string; state: string; ref: string; path: string }[];
   /** States of a design tool's manifest with no snapshot yet: "SCR-01 empty". */
   missing: string[];
+  /** The other files developers build from: the design's HTML, SVG, CSS, tokens, the .pen file. */
+  files: { path: string; kind: string }[];
+  /** How the screens lead to one another, from ux-flows.md's screen inventory, else the manifest's screens alone. */
+  map: ScreenMap;
 }
+
+/** The design tools that draw the screens elsewhere and attach snapshots: Figma, Pencil, and Claude design (claude.ai/design). */
+export const DRAWN_TOOLS = ["figma", "pencil", "claude"];
 
 /** What a feature's design is: its manifest, its snapshots, and whether the stamp matches them. */
 export function designOf(src: FileSource, slug: string): FeatureDesign | undefined {
@@ -90,7 +97,7 @@ export function designOf(src: FileSource, slug: string): FeatureDesign | undefin
   const have = new Set(designFiles(src, slug));
   const hash = designHashOf(src, slug);
   const tool = m.tool && !m.tool.startsWith("<") ? m.tool : undefined;
-  const drawn = tool === "figma" || tool === "pencil";
+  const drawn = !!tool && DRAWN_TOOLS.includes(tool);
   const snapshots: FeatureDesign["snapshots"] = [];
   const missing: string[] = [];
   for (const s of m.screens)
@@ -99,6 +106,10 @@ export function designOf(src: FileSource, slug: string): FeatureDesign | undefin
       if (have.has(path)) snapshots.push({ screen: s.id, name: s.name, state: st.state, ref: st.ref, path });
       else if (drawn) missing.push(`${s.id} ${st.state}`);
     }
+  const shot = new Set(snapshots.map((x) => x.path));
+  const files = [...have].filter((p) => !shot.has(p) && !(/\.(png|jpe?g|webp|gif)$/i.test(p) && /^design\/SCR-/.test(p))).sort().map((path) => ({ path, kind: /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase() ?? "file" }));
+  const inventory = parseScreenInventory(src.read(`${dir}/ux-flows.md`) ?? "");
+  const map: ScreenMap = inventory.nodes.length ? inventory : { nodes: m.screens.map((x) => ({ id: x.id, name: x.name })), edges: [] };
   return {
     ...(tool ? { tool } : {}),
     ...(m.file ? { file: m.file } : {}),
@@ -108,6 +119,8 @@ export function designOf(src: FileSource, slug: string): FeatureDesign | undefin
     matches: hash === m.designHash && missing.length === 0,
     snapshots,
     missing,
+    files,
+    map,
   };
 }
 

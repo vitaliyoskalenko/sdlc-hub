@@ -500,3 +500,60 @@ export function stampScreens(text: string, hash: string): string {
   const next = /^design_hash:.*$/m.test(front) ? front.replace(/^design_hash:.*$/m, line) : `${front}\n${line}`;
   return `---\n${next}${text.slice(end)}`;
 }
+
+// --- ux-flows.md, the screen inventory
+
+export interface ScreenMap {
+  nodes: { id: string; name: string }[];
+  /** One screen leads to another; the label is how, in the inventory's words. */
+  edges: { from: string; to: string; label: string }[];
+}
+
+const SCR = /\(?\b(SCR-\d+[a-z]?)\b\)?/g;
+
+/** Each screen a cell names, with the words before it since the last one: "A row, which opens the product's page". */
+function namedScreens(cell: string): { id: string; label: string }[] {
+  const out: { id: string; label: string }[] = [];
+  let at = 0;
+  for (const m of cell.matchAll(SCR)) {
+    // Only the part of the cell about this screen: after the last ";" before it.
+    const label = (cell.slice(at, m.index).split(";").at(-1) ?? "").replace(/^[\s),;:.]+|[\s(,;:.]+$/g, "").replace(/^(?:and|or)\s+/i, "");
+    out.push({ id: m[1]!, label });
+    at = m.index! + m[0].length;
+  }
+  return out;
+}
+
+/**
+ * How the screens of a feature lead to one another. @assumed-sdd-format: SDD 2.3's ux-flows.md has a "## Screen
+ * inventory" table with the columns ID, Screen, Purpose, Entry and Exit (its template, and the cycle's low-stock-alerts,
+ * 17 October 2026); a cell names other screens by id, in brackets or not. Exit gives the way and its words; Entry adds
+ * the ways only the other end names.
+ */
+export function parseScreenInventory(text: string): ScreenMap {
+  const lines = text.split("\n");
+  const at = lines.findIndex((l) => /^##\s+(?:\d+\.\s+)?Screen inventory\s*$/i.test(l));
+  if (at < 0) return { nodes: [], edges: [] };
+  const h = lines.findIndex((l, n) => n > at && /^\s*\|/.test(l));
+  if (h < 0) return { nodes: [], edges: [] };
+  const names = cells(lines[h]!).map((c) => c.toLowerCase());
+  const col = (re: RegExp, fallback: number) => {
+    const i = names.findIndex((c) => re.test(c));
+    return i < 0 ? fallback : i;
+  };
+  const [iId, iName, iFrom, iTo] = [col(/^id$/, 0), col(/^(screen|name)/, 1), col(/^(entry|entered)/, -1), col(/^(exit|leads)/, -1)];
+  const rows: { id: string; name: string; from: string; to: string }[] = [];
+  for (let n = h + 2; n < lines.length && /^\s*\|/.test(lines[n]!); n++) {
+    const c = cells(lines[n]!);
+    const id = /SCR-\d+[a-z]?/.exec(c[iId] ?? "")?.[0];
+    if (id) rows.push({ id, name: (c[iName] ?? "").replace(/[*`]/g, "").trim(), from: iFrom >= 0 ? (c[iFrom] ?? "") : "", to: iTo >= 0 ? (c[iTo] ?? "") : "" });
+  }
+  const known = new Set(rows.map((r) => r.id));
+  const edges: ScreenMap["edges"] = [];
+  const add = (from: string, to: string, label: string) => {
+    if (from !== to && known.has(from) && known.has(to) && !edges.some((e) => e.from === from && e.to === to)) edges.push({ from, to, label });
+  };
+  for (const r of rows) for (const x of namedScreens(r.to)) add(r.id, x.id, x.label);
+  for (const r of rows) for (const x of namedScreens(r.from)) add(x.id, r.id, x.label);
+  return { nodes: rows.map(({ id, name }) => ({ id, name })), edges };
+}
