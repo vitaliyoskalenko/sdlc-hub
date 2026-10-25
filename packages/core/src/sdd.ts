@@ -491,6 +491,16 @@ export function parseScreensManifest(text: string): ScreensManifest {
 export const snapshotName = (screen: string, state: string): string =>
   `${screen}-${state.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}.png`;
 
+/** screens.md with a key of its front matter set, replacing an older value. */
+export function setScreensKey(text: string, key: string, value: string): string {
+  const line = `${key}: "${value}"`;
+  if (!text.startsWith("---\n")) return `---\n${line}\n---\n\n${text}`;
+  const end = text.indexOf("\n---", 3);
+  const front = text.slice(4, end);
+  const re = new RegExp(`^${key}:.*$`, "m");
+  return `---\n${re.test(front) ? front.replace(re, line) : `${front}\n${line}`}${text.slice(end)}`;
+}
+
 /** screens.md with `design_hash` set in its front matter, replacing an older one. */
 export function stampScreens(text: string, hash: string): string {
   const line = `design_hash: "${hash}"`;

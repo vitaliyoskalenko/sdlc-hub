@@ -5,7 +5,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { designOf, isBinaryPath, parseScreensManifest, snapshotName, splitFrontMatter, stampScreens, ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
+import { designOf, isBinaryPath, parseScreensManifest, setScreensKey, snapshotName, splitFrontMatter, stampScreens, ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
 import { workingTreeSource, type OpenProject } from "@sdlc-hub/git";
 import { localTests, pushFeatureBranch, saveContract, teamCloneDir, unpushedCommits, saveAdoption, saveBug, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
 import { readSeen, writeSeen } from "./seen.ts";
@@ -264,9 +264,17 @@ function designLines(l: Loaded, s: FeatureState, step: string): string[] {
   const specs = l.open.view.specs;
   const dir = `docs/features/${s.slug}`;
   if (step === "screens") {
-    const front = splitFrontMatter(specs.read("docs/design-system.md") ?? "")?.front ?? "";
-    const tool = /^tool:\s*["']?(figma|pencil)/m.exec(front)?.[1];
+    const tool = designTool(specs);
     if (!tool) return [];
+    if (tool === "claude")
+      return [
+        "",
+        "The screens are designed in Claude design (claude.ai/design). The approved design is a copy in product-specs, not the live design. When screens.md is written:",
+        `  1. Save what the developers build the UI from in ${dir}/design/: the design's HTML with its assets (for example design/prototype.html), and the tokens or SVG it has.`,
+        `  2. Open each state screens.md names in a browser (the Playwright MCP server) and save an image of it as ${dir}/design/<SCR-NN>-<state>.png, named as the hub names them (for example ${snapshotName("SCR-01", "default")}).`,
+        "  3. Write the design's link, shared with the team, as design_version: in screens.md's front matter.",
+        "  4. Call hub_record: it records that the design is in Claude design, stamps screens.md with the hash of design/ and saves them together; it refuses while a state has no image.",
+      ];
     return [
       "",
       `The approved design is a snapshot in product-specs, not the live ${tool === "figma" ? "Figma file" : ".pen file"}. When screens.md is written:`,
@@ -279,11 +287,20 @@ function designLines(l: Loaded, s: FeatureState, step: string): string[] {
   const d = designOf(specs, s.slug);
   if (!d || !d.snapshots.length) return [];
   const m = parseScreensManifest(specs.read(`${dir}/screens.md`) ?? "");
+  const live = d.tool === "pencil" ? ".pen file" : d.tool === "claude" ? "Claude design" : "Figma file";
   return [
     "",
     `The approved design: ${d.snapshots.length} snapshot${d.snapshots.length === 1 ? "" : "s"} of ${m.screens.length} screen${m.screens.length === 1 ? "" : "s"} in ${dir}/design/ (in each team's repository too, by fan-out), one per state of screens.md${d.version ? `; the pinned version: ${d.version}` : ""}.`,
-    `Build and check against these snapshots and screens.md. The live ${d.tool === "pencil" ? ".pen file" : "Figma file"} may have moved on since the sign-off: where it differs, ask the designer; a change of the design comes through screens again.`,
+    ...(d.files.length ? [`Build the UI from these files of the design: ${d.files.map((f) => f.path).join(", ")}.`] : []),
+    ...(d.map.edges.length ? [`How the screens lead to one another (ux-flows.md, Screen inventory): ${d.map.edges.map((e) => `${e.from} → ${e.to}`).join(", ")}.`] : []),
+    `Build and check against these and screens.md. The live ${live} may have moved on since the sign-off: where it differs, ask the designer; a change of the design comes through screens again.`,
   ];
+}
+
+/** The design tool docs/design-system.md names: figma, pencil or claude; none in code mode. */
+function designTool(specs: { read(path: string): string | undefined }): string | undefined {
+  const front = splitFrontMatter(specs.read("docs/design-system.md") ?? "")?.front ?? "";
+  return /^tool:\s*["']?(figma|pencil|claude)\b/m.exec(front)?.[1];
 }
 
 /**
@@ -448,7 +465,13 @@ function changedFiles(root: string): { since: string; files: { path: string; nex
 function stampDesign(root: string, slug: string, step: string): { refuse?: string; note?: string } {
   const src = workingTreeSource(root);
   const path = `docs/features/${slug}/screens.md`;
-  const text = src.read(path);
+  let text = src.read(path);
+  // SDD knows Figma, Pencil and code: for a Claude design it writes the wireframes inline. The manifest says where the
+  // design is, so the snapshots it needs are asked for.
+  if (text !== undefined && step === "screens" && designTool(src) === "claude" && parseScreensManifest(text).tool !== "claude") {
+    text = setScreensKey(text, "tool", "claude");
+    writeFileSync(join(root, path), text);
+  }
   const d = text === undefined ? undefined : designOf(src, slug);
   if (!d || text === undefined) return {};
   if (step === "screens" && d.missing.length)

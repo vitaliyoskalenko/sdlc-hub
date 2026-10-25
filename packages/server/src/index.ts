@@ -447,15 +447,28 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         );
         return;
       }
-      // A snapshot of the design, as its bytes: images under the feature's design/ only.
+      // A file of the approved design, as its bytes: under the feature's design/ only. Images show as they are; HTML and
+      // SVG (a design's prototype) in a sandbox of their own origin, so their scripts never reach this site; text as
+      // plain text; anything else as a download.
       if (parts.length === 3 && parts[2] === "asset") {
         const path = url.searchParams.get("path") ?? "";
-        const type = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" }[/\.([a-z]+)$/i.exec(path)?.[1]?.toLowerCase() ?? ""];
-        if (!type || !/^design\/[^/][^\\\0]*$/.test(path) || path.split("/").some((x) => x === ".." || x === "."))
-          return send(res, 400, { error: "Give an image under the feature's design/" });
+        if (!/^design\/[^/]/.test(path) || /[\\\0]/.test(path) || path.split("/").some((x) => x === ".." || x === "." || x === ""))
+          return send(res, 400, { error: "Give a file under the feature's design/" });
         const bytes = opened.view.specs.bytes?.(`${dir}/${path}`);
-        if (!bytes) return send(res, 404, { error: "No such image in this feature" });
-        res.writeHead(200, { "content-type": type, "cache-control": "no-store", ...SECURITY });
+        if (!bytes) return send(res, 404, { error: "No such file in this feature's design" });
+        const ext = /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase() ?? "";
+        const image: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
+        const sandboxed: Record<string, string> = { html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8", svg: "image/svg+xml", pdf: "application/pdf" };
+        const text = ["css", "json", "md", "txt", "js", "ts", "tsx", "jsx", "yaml", "yml", "csv"];
+        const name = path.split("/").pop()!.replace(/[^\w.-]/g, "_");
+        const headers: Record<string, string> = image[ext]
+          ? { "content-type": image[ext]!, ...SECURITY }
+          : sandboxed[ext]
+            ? { "content-type": sandboxed[ext]!, ...SECURITY, "content-security-policy": "sandbox allow-scripts; default-src * data: blob: 'unsafe-inline'; frame-ancestors 'none'", "x-frame-options": "DENY" }
+            : text.includes(ext)
+              ? { "content-type": "text/plain; charset=utf-8", ...SECURITY }
+              : { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${name}"`, ...SECURITY };
+        res.writeHead(200, { "cache-control": "no-store", ...headers });
         return res.end(Buffer.from(bytes));
       }
       if (parts.length === 3 && parts[2] === "file") {

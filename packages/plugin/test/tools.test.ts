@@ -444,3 +444,27 @@ describe("hub_record at screens, with the design drawn in Figma", () => {
   });
 });
 
+describe("hub_record at screens, with the design in Claude design", () => {
+  it("records where the design is, asks for an image of each state, and saves them with the HTML to build from", async () => {
+    const { ctx, remote } = demo("daria.l");
+    const root = ctx.open().root;
+    writeFileSync(join(root, "docs/design-system.md"), '---\ntool: "claude"\n---\n\n# Design system\n');
+    const F = join(root, "docs/features/returns-portal");
+    mkdirSync(join(F, "design"), { recursive: true });
+    // SDD knows no Claude design: it wrote the wireframes inline, in code mode.
+    writeFileSync(join(F, "screens.md"), '---\ntool: "code"\ndesign_version: "https://claude.ai/design/p/abc"\n---\n\n# Screens\n\n## Screens\n\n### SCR-01 — Return form\n\n| State | Trigger | Components | Source-ref |\n|---|---|---|---|\n| default | open | Card | wireframe below |\n');
+    writeFileSync(join(F, "design/prototype.html"), "<!doctype html><title>Return form</title>");
+    const first = await hubRecord(ctx, "returns-portal", "screens");
+    expect(first.isError).toBe(true);
+    expect(first.text).toContain("screens.md is drawn in claude, and 1 state has no snapshot in design/: SCR-01 default");
+    writeFileSync(join(F, "design/SCR-01-default.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff]));
+    const r = await hubRecord(ctx, "returns-portal", "screens");
+    expect(r.isError, r.text).toBeUndefined();
+    const branch = git(remote, "branch", "--list", "hub/*").replace("*", "").trim();
+    const saved = refSource(remote, branch);
+    const m = parseScreensManifest(saved.read("docs/features/returns-portal/screens.md")!);
+    expect(m).toMatchObject({ tool: "claude", designVersion: "https://claude.ai/design/p/abc", designHash: designHashOf(saved, "returns-portal") });
+    expect(saved.read("docs/features/returns-portal/design/prototype.html")).toContain("Return form");
+  });
+});
+
