@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-10-26: Revision 97, a person is asked to connect a server where they work
+
+### Connect your tools on Home, on the steps that use the server, and on Your guide
+- **Decision:** When the admin turns an MCP server on for a role, each person of that role whose assistant does not have it working sees a Connect card at the top of Home, on the panel of each of their steps that uses it, and on Your guide: what it is for, at which of their steps, and one button that adds it through the site and opens the console with `/hub:connect <server>` for the sign-in and the check. The site reads the person's tools again when that session ends or waits, and when the project's servers change.
+- **Why:** After Nazar turned Figma on, Daria's site said nothing about it: only Your guide listed it among her tools, with a fix button and a command to copy. The owner asked for a clear place and an intuitive flow for designers.
+- **By:** Owner; proposed (the places, adding before the console so the session has the server).
+
 ## 2026-10-25: Revision 96, Claude design, the files to build from, and a map of the screens
 
 ### Claude design is attached like Figma and Pencil; design/ carries what developers build from; the screens have a map
