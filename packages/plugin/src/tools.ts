@@ -278,7 +278,7 @@ function designLines(l: Loaded, s: FeatureState, step: string): string[] {
     return [
       "",
       `The approved design is a snapshot in product-specs, not the live ${tool === "figma" ? "Figma file" : ".pen file"}. When screens.md is written:`,
-      `  1. Export the frame of every state screens.md names as ${dir}/design/<SCR-NN>-<state>.png, named as the hub names them (for example ${snapshotName("SCR-01", "default")}), with ${tool === "figma" ? "Figma's MCP server (get_screenshot, by the state's node id)" : "Pencil's MCP server (export_nodes)"}.`,
+      `  1. Export the frame of every state screens.md names as ${dir}/design/<SCR-NN>-<state>.png, named as the hub names them (for example ${snapshotName("SCR-01", "default")}), with ${tool === "figma" ? "Figma's MCP server (get_screenshot, by the state's node id)" : "Pencil's MCP server (export_nodes)"}. If the server stops before every frame is exported (Figma's Starter plan allows only a few MCP calls), ask the person to select the frames in the design tool, export them as PNG at 1x into one folder and give you its path, then copy each file in under the hub's name.`,
       ...(tool === "figma" ? [`  2. Save a named version of the Figma file ("${s.slug} screens v1", then v2 …) and write its link as design_version: in screens.md's front matter.`] : []),
       `  ${tool === "figma" ? "3" : "2"}. Call hub_record: it stamps screens.md with the snapshots' hash and saves them together; it refuses while a state has no snapshot.`,
     ];
@@ -476,7 +476,7 @@ function stampDesign(root: string, slug: string, step: string): { refuse?: strin
   if (!d || text === undefined) return {};
   if (step === "screens" && d.missing.length)
     return {
-      refuse: `screens.md is drawn in ${d.tool}, and ${d.missing.length} state${d.missing.length === 1 ? " has" : "s have"} no snapshot in design/: ${d.missing.slice(0, 8).join(", ")}${d.missing.length > 8 ? ", …" : ""}. Export an image of each state's frame with the design tool's MCP server (Figma: get_screenshot; Pencil: export_nodes) as docs/features/${slug}/design/<SCR-NN>-<state>.png, named as the hub names them, then call hub_record again. Nothing was saved.`,
+      refuse: `screens.md is drawn in ${d.tool}, and ${d.missing.length} state${d.missing.length === 1 ? " has" : "s have"} no snapshot in design/: ${d.missing.slice(0, 8).join(", ")}${d.missing.length > 8 ? ", …" : ""}. Export an image of each state's frame with the design tool's MCP server (Figma: get_screenshot; Pencil: export_nodes) as docs/features/${slug}/design/<SCR-NN>-<state>.png, named as the hub names them, then call hub_record again. If the server's limit stops the export, the person exports the frames as PNG from the design tool into one folder, and you copy them in under the hub's names. Nothing was saved.`,
     };
   if (d.hash && d.hash !== d.stamped) writeFileSync(join(root, path), stampScreens(text, d.hash));
   const unpinned = d.tool === "figma" && !d.version;
@@ -498,15 +498,16 @@ export async function hubRecord(ctx: ToolContext, slug: string, step: string): P
   // A step of the flow, or a return path of the engine (fix), which Engineering runs.
   const flowStep = l.project.flow.steps.find((x) => x.id === step) ?? (l.project.engine.returns?.[step] ? { role: "dev" } : undefined);
   if (!flowStep) return fail(`There is no step ${step}.`);
+  // The design's version: screens.md is stamped with the hash of the snapshots before they are saved together. Refused,
+  // the stage has not finished: a "finished" event would make a returned step look reworked with nothing saved.
+  const design = stampDesign(l.open.root, slug, step);
+  if (design.refuse) return fail(`${step} of ${slug} is not finished yet. ${design.refuse}`);
   let done = `Recorded: ${step} of ${slug} finished.`;
   try {
     ctx.record?.(slug, { step, event: "finished", role: flowStep.role, assistant: ctx.assistant, at: iso(ctx.now()) });
   } catch (e) {
     done = `Could not record that ${step} of ${slug} finished: ${(e as Error).message}.`;
   }
-  // The design's version: screens.md is stamped with the hash of the snapshots before they are saved together.
-  const design = stampDesign(l.open.root, slug, step);
-  if (design.refuse) return fail(`${done} ${design.refuse}`);
   // A developer the lead gave tech-design, data-model or api to writes its file here, as the lead would.
   const access = { config: l.project.config, roles: l.project.roles, stepOwner: stepOwnerReader(l.open.view.specs) };
   const { since, files } = changedFiles(l.open.root);

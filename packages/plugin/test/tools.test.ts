@@ -422,7 +422,10 @@ describe("hub_record at screens, with the design drawn in Figma", () => {
   });
 
   it("refuses until every state has its snapshot, then saves the images with screens.md stamped with their hash", async () => {
-    const { ctx, remote } = demo("daria.l");
+    const demoed = demo("daria.l");
+    const events: { event: string }[] = [];
+    const ctx = { ...demoed.ctx, record: (_slug: string, e: { event: string }) => void events.push(e) };
+    const { remote } = demoed;
     const root = ctx.open().root;
     const F = join(root, "docs/features/returns-portal");
     mkdirSync(join(F, "design"), { recursive: true });
@@ -432,11 +435,15 @@ describe("hub_record at screens, with the design drawn in Figma", () => {
     expect(first.isError).toBe(true);
     expect(first.text).toContain("1 state has no snapshot in design/: SCR-01 error");
     expect(git(remote, "branch", "--list", "hub/*")).toBe("");
+    // The stage has not finished while its result cannot be saved: a returned step would otherwise count as reworked.
+    expect(events).toEqual([]);
+    expect(first.text).not.toMatch(/^Recorded:/);
 
     writeFileSync(join(F, "design/SCR-01-error.png"), Buffer.concat([PNG, PNG]));
     const r = await hubRecord(ctx, "returns-portal", "screens");
     expect(r.isError, r.text).toBeUndefined();
     expect(r.text).toContain("The design's version is stamped in screens.md (design_hash) with its 2 snapshots.");
+    expect(events).toMatchObject([{ event: "finished" }]);
     const branch = git(remote, "branch", "--list", "hub/*").replace("*", "").trim();
     const saved = refSource(remote, branch);
     expect(Buffer.from(saved.bytes!("docs/features/returns-portal/design/SCR-01-default.png")!)).toEqual(PNG);
