@@ -3,10 +3,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { parsePersonState } from "@sdlc-hub/core";
+import { parsePersonState, type Person } from "@sdlc-hub/core";
 import { fixtures, materialize } from "@sdlc-hub/fixtures";
 import { hubUser } from "@sdlc-hub/git";
-import { doctor, personSetup, print, runCommand, type Run } from "../src/person.ts";
+import { claudeLocalSettings, doctor, personSetup, print, runCommand, type Run } from "../src/person.ts";
 
 const temp: string[] = [];
 afterAll(() => temp.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -46,10 +46,17 @@ describe("hub setup", () => {
     expect(claude).toEqual([`plugin marketplace add ${root} --scope local`, "plugin install hub@product-specs --scope local", "plugin install sdd@sdd --scope local", "mcp get figma", "mcp get atlassian", "mcp get gitlab", "mcp get playwright"]);
     const local = JSON.parse(readFileSync(join(root, ".claude/settings.local.json"), "utf8"));
     expect(local.permissions.deny).toContain("Edit(.hub/**)");
+    // Edit rules cover every tool that edits files; Claude Code warns that a Write rule never matches.
+    expect((local.permissions.deny as string[]).filter((r) => r.startsWith("Write("))).toEqual([]);
     const state = parsePersonState(git(remote, "show", "hub-state:people/iryna.s.json"), "p");
     expect(state.value).toMatchObject({ user: "iryna.s", setup_at: "2026-10-08T12:00:00Z", assistant: "claude" });
     // Nothing to commit, even without a global ignore file: setup excludes its local files in the checkout itself.
     expect(git(root, "-c", "core.excludesFile=/dev/null", "status", "--porcelain")).toBe("");
+  });
+  it("replaces the Write rules an earlier setup wrote, keeping the person's own", () => {
+    const old = JSON.stringify({ permissions: { deny: ["Edit(.hub/**)", "Write(.hub/**)", "Write(**/hub/signoffs.yaml)", "Read(.env)"] } });
+    const deny = JSON.parse(claudeLocalSettings(old, { user: "iryna.s", name: "Iryna S.", roles: ["qa"] } as Person)).permissions.deny as string[];
+    expect(deny).toEqual(["Read(.env)", "Edit(.hub/**)", "Edit(hub/**)", "Edit(.claude-plugin/**)", "Edit(**/hub/signoffs.yaml)"]);
   });
   it("is safe to run again", async () => {
     const { root, run } = clone();

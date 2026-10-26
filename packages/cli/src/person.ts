@@ -37,8 +37,10 @@ export const release = (root: string): string => {
 export function claudeLocalSettings(existing: string | null, person: Person): string {
   const s = existing?.trim() ? (JSON.parse(existing) as Record<string, unknown>) : {};
   const permissions = { ...((s["permissions"] as Record<string, unknown> | undefined) ?? {}) };
-  const ours = ["Edit(.hub/**)", "Write(.hub/**)", "Edit(hub/**)", "Write(hub/**)", "Edit(.claude-plugin/**)", "Edit(**/hub/signoffs.yaml)", "Write(**/hub/signoffs.yaml)"];
-  const deny = ((permissions["deny"] as string[] | undefined) ?? []).filter((r) => !ours.includes(r));
+  // Edit rules cover every tool that edits files, Write included; a Write rule never matches and Claude Code warns.
+  const ours = ["Edit(.hub/**)", "Edit(hub/**)", "Edit(.claude-plugin/**)", "Edit(**/hub/signoffs.yaml)"];
+  const before = ["Write(.hub/**)", "Write(hub/**)", "Write(**/hub/signoffs.yaml)"];
+  const deny = ((permissions["deny"] as string[] | undefined) ?? []).filter((r) => !ours.includes(r) && !before.includes(r));
   permissions["deny"] = person.roles.includes("admin") ? deny : [...deny, ...ours];
   return `${JSON.stringify({ ...s, permissions }, null, 2)}\n`;
 }
