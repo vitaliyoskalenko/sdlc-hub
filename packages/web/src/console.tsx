@@ -58,7 +58,8 @@ export function runnable(assistant: Assistant, text: string): boolean {
   return text.startsWith(prefix) && /^[a-z0-9 -]*$/.test(text.slice(prefix.length));
 }
 
-export function ConsoleProvider({ children, user, assistant, as }: { children: ComponentChildren; user: string; assistant: Assistant; as?: string | undefined }) {
+/** servers: the project's MCP servers, so turning one on in Settings reads the person's tools again. */
+export function ConsoleProvider({ children, user, assistant, as, servers = "" }: { children: ComponentChildren; user: string; assistant: Assistant; as?: string | undefined; servers?: string }) {
   const [mode, setMode] = useState<ConsoleMode>(null);
   const [sessions, setSessions] = useState<ConsoleSession[]>([]);
   const [ready, setReady] = useState<Readiness | null>(null);
@@ -75,6 +76,13 @@ export function ConsoleProvider({ children, user, assistant, as }: { children: C
     setReady(null);
     void refreshReady();
   }, [user, assistant]);
+  // A server turned on or off for the project: whether it is added and signed in to is read anew.
+  const firstServers = useRef(servers);
+  useEffect(() => {
+    if (servers === firstServers.current) return;
+    firstServers.current = servers;
+    void refreshReady(true);
+  }, [servers]);
   const [visible, setVisible] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const before = useRef<Map<string, ConsoleSession>>(new Map());

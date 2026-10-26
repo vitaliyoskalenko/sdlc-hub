@@ -277,7 +277,7 @@ function Root() {
 
   return (
     <App.Provider value={state}>
-      <ConsoleProvider user={me.user} assistant={assistant} as={session.demo ? me.user : undefined}>
+      <ConsoleProvider user={me.user} assistant={assistant} as={session.demo ? me.user : undefined} servers={JSON.stringify(project.mcp ?? {})}>
       <div class="app" inert={help !== null || task !== null}>
         <header class="top">
           <div class="brand">

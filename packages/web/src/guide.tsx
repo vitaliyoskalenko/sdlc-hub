@@ -2,6 +2,7 @@
 
 import { RepoLabels } from "./home.tsx";
 import { YourTools } from "./tools.tsx";
+import { ConnectCard } from "./connect.tsx";
 import { hubCmd, ROLE_CMDS, ROLE_SITE, roleOf } from "./text.ts";
 import { Cmd, Link, roleLabel, ruleText, useApp } from "./ui.tsx";
 import { hereQuery } from "./where.ts";
@@ -102,6 +103,7 @@ export function Guide() {
           </p>
         </div>
       </div>
+      {yours && <ConnectCard />}
       {yours && <YourTools />}
       <div class="grid2">
         <div class="card">

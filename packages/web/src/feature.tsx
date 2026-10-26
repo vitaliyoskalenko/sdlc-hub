@@ -8,6 +8,7 @@ import { RunButton } from "./console.tsx";
 import { engineCmd, hubCmd, ROLE_DOES, roleOf, STATUS, STEP } from "./text.ts";
 import { Costs } from "./costs.tsx";
 import { ContractCard } from "./contract.tsx";
+import { ConnectCard } from "./connect.tsx";
 import { Documents } from "./documents.tsx";
 import { QA } from "./qa.tsx";
 import { causeText, RecheckCard, recheckDoc, recheckFor, recheckList } from "./recheck.tsx";
@@ -652,6 +653,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
       <StepRechecks detail={detail} id={id} />
       <QuestionsCard detail={detail} only={(q) => dueBy(detail, steps, id).includes(q)} title="Open before this step" />
       <ContractCard detail={detail} step={id} />
+      {me.roles.includes(s.role) && st.status !== "done" && st.status !== "skipped" && <ConnectCard step={id} compact />}
       <div class="kv">
         {time && (
           <>

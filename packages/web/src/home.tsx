@@ -2,6 +2,7 @@
 
 import type { Person, ProjectInfo, Save, Summary } from "./api.ts";
 import { sentDecision, YourSaves } from "./saves.tsx";
+import { ConnectCard } from "./connect.tsx";
 import { roleOf, STEP } from "./text.ts";
 import { recheckActions } from "./recheck.tsx";
 import { Kpi, Link, listOf, names, personName, Pill, sentence, Progress, RoleChip, roleLabel, StatusPill, taskLabel, teamName, useApp, waitingTeams, waitText, WatchText } from "./ui.tsx";
@@ -286,6 +287,7 @@ export function Home() {
         </div>
       </div>
       <YourSaves />
+      <ConnectCard />
       <section>
         <h2>Project statistics</h2>
         <div class="statgroups">

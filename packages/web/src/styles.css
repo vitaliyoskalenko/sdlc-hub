@@ -698,3 +698,10 @@ details.more>.qlist{margin-top:8px}
 .sm-head{fill:var(--wire)}
 .buildfiles{display:flex;flex-direction:column;gap:6px}
 .shots.flash{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
+/* Connecting the MCP servers of a role. */
+.connect{display:flex;flex-direction:column;gap:8px;border-left:3px solid var(--accent)}
+.connect.compact{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:12px}
+.connect-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.connect-item{display:flex;flex-direction:column;gap:6px}
+.connect-steps{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
+.connect-steps li{line-height:1.5}

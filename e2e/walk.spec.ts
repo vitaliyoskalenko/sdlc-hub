@@ -699,3 +699,43 @@ test("the review before a sign-off links a team step's files and every change of
   await page.keyboard.press("Escape");
   await expect(review).toHaveCount(0);
 });
+
+test("a designer is asked to connect Figma where she works, and one button adds it and opens the console with /hub:connect", async ({ page }) => {
+  // The machine's own assistant decides what readiness says; here it is fixed: Figma, turned on for designers, not added.
+  const figma = { id: "mcp:figma", kind: "mcp", label: "Figma", ok: false, text: "Figma is not added to Claude Code", blocks: "none", fix: "Add Figma", purpose: "Frames, components and variables of the product's Figma file", connect: "/hub:connect figma" };
+  await page.route("**/api/readiness?*", (r) => r.fulfill({ json: { readiness: { assistant: "claude", name: "Claude Code", checks: [figma], at: new Date().toISOString() } } }));
+  const added: string[] = [];
+  await page.route("**/api/readiness/fix*", (r) => {
+    added.push((r.request().postDataJSON() as { id: string }).id);
+    return r.fulfill({ json: { ok: true, text: "Added Figma to Claude Code." } });
+  });
+  await page.goto("/?as=daria.l");
+  await ready(page);
+  await noConsoles(page);
+  const card = page.locator("#connect-tools");
+  await expect(card).toContainText("Connect Figma");
+  // Her own steps only, not QA's or a developer's.
+  await expect(card).toContainText("at ux-flows and screens");
+  await expect(card).not.toContainText("verify");
+  await expect(card).toContainText("type /mcp, choose Figma, and sign in");
+  // The same card on the panel of her step that uses it, and none on a step that does not.
+  await page.goto("/features/returns-portal?as=daria.l&step=screens");
+  await ready(page);
+  await expect(page.locator("#connect-screens")).toBeVisible();
+  await page.goto("/features/returns-portal?as=daria.l&step=epic");
+  await ready(page);
+  await expect(page.locator("#connect-epic")).toHaveCount(0);
+  // A role the server is not turned on for sees nothing.
+  await page.goto("/?as=olena.k");
+  await ready(page);
+  await expect(page.locator("#connect-tools")).toHaveCount(0);
+  // The button adds Figma first, then starts a session that has it.
+  await page.goto("/features/returns-portal?as=daria.l&step=screens");
+  await ready(page);
+  page.on("dialog", (d) => void d.accept());
+  await page.locator('#connect-screens [data-connect-run="figma"]').click();
+  await expect(page.locator("#console .xterm-rows")).toContainText("asked: /hub:connect figma");
+  expect(added).toEqual(["mcp:figma"]);
+  await page.click("#console-close");
+  await expect(page.locator("header #consolebtn")).toHaveCount(0);
+});
