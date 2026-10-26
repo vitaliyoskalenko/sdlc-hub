@@ -95,6 +95,19 @@ describe.skipIf(process.platform === "win32")("a console session", () => {
     expect(c.list()).toEqual([]);
   });
 
+  it("keeps a character whole when its bytes arrive in two pieces", async () => {
+    const { root, env } = fakeAssistant();
+    // "─" is three bytes, e2 94 80: the first two, a pause so they go as their own chunk, then the last.
+    writeFileSync(join(env["PATH"]!.split(":")[0]!, "claude"), `#!/bin/sh\nprintf 'a\\342\\224'\nsleep 0.4\nprintf '\\200b\\n'\nsleep 0.2\n`);
+    const c = consoleHandler({ root, assistants: () => ["claude"], env, quietMs: 300 });
+    const r = c.start("claude", "/hub:next returns-portal", { size: { cols: 90, rows: 25 }, serverUrl: "http://127.0.0.1:1" });
+    if ("error" in r) throw new Error(r.error);
+    let out = "";
+    c.subscribe(r.session.id, (chunk) => (out += chunk));
+    await until(() => c.list().find((x) => x.id === r.session.id)?.status === "exited");
+    expect(out).toContain("a─b");
+    expect(out).not.toContain("\uFFFD");
+  });
   it("takes the assistant's hooks at their word, with the session's secret, and continues the last conversation", async () => {
     const { root, env } = fakeAssistant();
     const c = consoleHandler({ root, assistants: () => ["claude"], env, quietMs: 200, claudePluginDirs: ["/x/hub/plugin"] });

@@ -9,6 +9,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { StringDecoder } from "node:string_decoder";
 import { ASSISTANT_INFO } from "@sdlc-hub/core";
 import type { ConsoleHandler, ConsoleSession } from "@sdlc-hub/server";
 import { assistantEnv } from "./assistant-env.ts";
@@ -264,16 +265,19 @@ export function consoleHandler(o: ConsoleOptions): ConsoleHandler {
         if (l.signalled) return;
         l.quiet = setTimeout(() => l.s.status === "running" && set(l, { status: "waiting", attention: true }), o.quietMs ?? QUIET_MS);
       };
-      const data = (b: Buffer) => {
-        const chunk = b.toString("utf8");
+      // A character's bytes can come in two reads: each pipe keeps the unfinished end for the next one, or the terminal
+      // gets U+FFFD, counts its columns wrong, and the assistant's redraws land on the wrong cells.
+      const data = (decoder: StringDecoder) => (b: Buffer) => {
+        const chunk = decoder.write(b);
+        if (!chunk) return;
         l.out = (l.out + chunk).slice(-KEEP);
         l.listeners.forEach((f) => f(chunk));
         if (chunk.includes("\x07") && !l.s.attention && !l.signalled) set(l, { attention: true });
         if (l.s.status === "waiting" && !l.signalled) set(l, { status: "running" });
         quietAgain();
       };
-      proc.stdout!.on("data", data);
-      proc.stderr!.on("data", data);
+      proc.stdout!.on("data", data(new StringDecoder("utf8")));
+      proc.stderr!.on("data", data(new StringDecoder("utf8")));
       proc.on("exit", (code) => {
         clearTimeout(l.quiet);
         set(l, { status: "exited", exitCode: code ?? null, attention: true });
