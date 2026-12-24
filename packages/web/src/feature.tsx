@@ -247,6 +247,7 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   const sent = sentDecision(saves, f.slug, f.current);
   const mine = !sent && (f.waitingOn.includes(me.user) || (me.roles.includes(role) && !(f.status === "running" && f.waitingOn.length)));
   // A document of theirs built on an older spec: the person's move even when the current step is someone else's.
+  const myRed = f.redCi.some((x) => x.lead === me.user);
   const myRecheck = f.rechecks.find((r) => recheckFor(me, project, r) === "owner");
   // An earlier step of theirs that came back: a changed document to sign again, or a return to rework.
   const cameBack = (f.earlier ?? []).filter((e) => !sentDecision(saves, f.slug, e.step));
@@ -258,7 +259,7 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   const gateBy = detail.awaiting.includes(f.current) ? (steps[i]?.gate?.by ?? "role") : undefined;
   const who = f.waitingOn.length ? (gateBy ? signersText(project, f.waitingOn, gateBy) : names(project, f.waitingOn)) : f.by ? names(project, [f.by]) : "";
   return (
-    <div class={`now${mine || myEarlier || myRecheck || myQuestions ? " mine" : ""}`}>
+    <div class={`now${mine || myEarlier || myRed || myRecheck || myQuestions ? " mine" : ""}`}>
       <div class="now-m">
         <span class="k">Now</span>
         <span class="row">
@@ -318,6 +319,11 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
                 Open the step
               </button>
             )}
+          </>
+        ) : myRed ? (
+          <>
+            <b>Your move</b>
+            <span class="muted">Fix the red pipeline</span>
           </>
         ) : myRecheck ? (
           <>
