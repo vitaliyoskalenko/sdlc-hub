@@ -351,6 +351,7 @@ const TROUBLE: [string, string][] = [
   ["My save was refused", "The site names each file and the rule it broke. Ask the admin if your role should allow it; in advisory mode a save goes through with warnings instead."],
   ["My save conflicts", "Someone changed the same lines first. Choose Keep mine to put your version on the newest main, or Use the newer one to drop yours."],
   ["My save is queued: offline", "The git host could not be reached. The site sends it when it can, at the next look or with node hub/cli.js sync."],
+  ["My save is not sent: key not accepted", "The git host answers but refuses this machine's key: it is missing, expired or was revoked. Run your setup script again to give a new key; the site then sends the save."],
   ["The site says it is read only", "Either this checkout has no remote, or the hub in product-specs is newer than the one running: run node hub/cli.js sync and start the site again."],
   ["I am not in roles.yaml", "Ask the admin to add you on the Team page, then run your setup script again."],
   ["There is no Sign off button", "The step does not wait for you: another role or lead signs it, or its evidence is not there yet. A person with several roles signs only in the role the step needs."],

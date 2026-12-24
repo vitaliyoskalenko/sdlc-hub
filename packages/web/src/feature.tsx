@@ -14,7 +14,7 @@ import { QA } from "./qa.tsx";
 import { causeText, RecheckCard, recheckDoc, recheckFor, recheckList } from "./recheck.tsx";
 import { Release } from "./release.tsx";
 import { dueBy, DueWarning, QuestionsCard } from "./questions.tsx";
-import { PendingList, SaveState, sentDecision, SignoffBox, useAction, usePending } from "./saves.tsx";
+import { PendingList, SaveNote, SaveState, sentDecision, SignoffBox, useAction, usePending } from "./saves.tsx";
 import { Cmd, CopyButton, hostFileUrl, jiraKey, Link, names, Pill, personName, RoleChip, signersText, StatusPill, teamName, useApp, waitText, WatchText } from "./ui.tsx";
 
 
@@ -299,7 +299,7 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
         ) : sent ? (
           <>
             <SaveState save={sent} />
-            <span class="muted">Nothing else is needed from you</span>
+            {sent.state === "queued" ? <SaveNote save={sent} /> : <span class="muted">Nothing else is needed from you</span>}
           </>
         ) : (
           <span class="muted">Nothing for you to do here now</span>

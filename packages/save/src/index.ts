@@ -30,6 +30,8 @@ export interface Save {
    * conflict: main changed the same lines after a rebase; the person keeps their version or the newer one.
    */
   state: "queued" | "pending" | "merged" | "refused" | "conflict";
+  /** Queued, and the host answers but does not accept the person's key: it waits for the key, not the network. */
+  waits?: "key";
   /** What the save was, for the site: for example kind, slug and step. */
   meta?: Record<string, string>;
   mr?: { iid: number; url: string };
@@ -81,6 +83,9 @@ export function gitlabPushOptions(title: string, target: string, autoMerge = tru
   return ["merge_request.create", `merge_request.target=${target}`, ...(autoMerge ? ["merge_request.merge_when_pipeline_succeeds"] : []), "merge_request.remove_source_branch", `merge_request.title=${title}`].flatMap((o) => ["-o", o]);
 }
 
+/** Whether git failed because the host does not accept the person's key (or there is none), not because it is away. */
+export const isKeyProblem = (stderr: string) => /could not read (Username|Password)|Authentication failed|HTTP Basic: Access denied|requested URL returned error: 40[13]|Permission denied \(publickey/i.test(stderr);
+
 export function createSaver(o: SaverOptions) {
   const remote = o.remote ?? "origin";
   const target = o.target ?? "main";
@@ -117,6 +122,16 @@ export function createSaver(o: SaverOptions) {
     mkdirSync(home, { recursive: true });
     writeFileSync(`${recordsFile}.tmp`, JSON.stringify(list, null, 2) + "\n");
     renameSync(`${recordsFile}.tmp`, recordsFile);
+  };
+
+  /** Whether the remote answers this person: "key" when it does but refuses the key. */
+  const reach = (): "ok" | "key" | "offline" => {
+    const r = spawnSync("git", ["ls-remote", "--heads", remote, target], { cwd: o.root, env: { ...baseEnv, LC_ALL: "C" }, encoding: "utf8" });
+    return r.status === 0 ? "ok" : isKeyProblem(r.stderr ?? "") ? "key" : "offline";
+  };
+  const queue = (s: Save, why: "key" | "offline") => {
+    if (why === "key") s.waits = "key";
+    else delete s.waits;
   };
 
   const fetch = (...branches: string[]) => run(o.root, ["fetch", "-q", remote, ...branches.map((b) => `+refs/heads/${b}:refs/remotes/${remote}/${b}`)]);
@@ -172,7 +187,9 @@ export function createSaver(o: SaverOptions) {
       const branch = saveBranch(req.user, req.label, at);
       const warnings = req.warnings?.();
       const s: Save = { branch, title: req.title, user: req.user, paths, at: at.toISOString().replace(/\.\d+Z$/, "Z"), sha, blobs, state: "queued", ...(req.meta ? { meta: req.meta } : {}), ...(warnings?.length ? { warnings } : {}) };
-      if (online && (await send(s)) === "offline") online = false;
+      const sent = online ? await send(s) : reach();
+      // A fetch that failed once and answers now stays queued: the next look sends it.
+      if (sent === "key" || sent === "offline") queue(s, sent);
       write([s, ...read()]);
       return s;
     },
@@ -193,10 +210,18 @@ export function createSaver(o: SaverOptions) {
       const list = read();
       const queued = list.filter((s) => s.state === "queued").reverse();
       if (!queued.length) return list;
-      if (tryRun(o.root, ["ls-remote", "--heads", remote, target]) === undefined) return list;
+      const answer = reach();
+      if (answer !== "ok") {
+        for (const s of queued) queue(s, answer);
+        write(list);
+        return list;
+      }
       for (const s of queued) {
         try {
-          if ((await send(s)) === "offline") break;
+          const sent = await send(s);
+          if (sent === "sent") continue;
+          queue(s, sent);
+          break;
         } catch (e) {
           // The host refused it (not a lost connection): the save fails like any other.
           s.state = "refused";
@@ -264,15 +289,16 @@ export function createSaver(o: SaverOptions) {
   };
 
   /**
-   * Pushes a save's branch and opens its request: pending after. "offline" when the host cannot be reached (the save
-   * stays queued); throws when the host refuses it.
+   * Pushes a save's branch and opens its request: pending after. "offline" when the host cannot be reached, "key" when
+   * it does not accept the person's key (the save stays queued); throws when the host refuses it.
    */
-  async function send(s: Save): Promise<"sent" | "offline"> {
+  async function send(s: Save): Promise<"sent" | "key" | "offline"> {
     const options = (o.pushOptions ?? gitlabPushOptions)(s.title, target);
     // From the checkout, not the worktree: a remote may be a path relative to the checkout. They share objects.
     const push = spawnSync("git", ["push", ...options, remote, `${s.sha}:refs/heads/${s.branch}`], { cwd: o.root, env: baseEnv, encoding: "utf8" });
     if (push.status !== 0) {
-      if (tryRun(o.root, ["ls-remote", "--heads", remote, target]) === undefined) return "offline";
+      const answer = reach();
+      if (answer !== "ok") return answer;
       throw new Error(`The push failed: ${(push.stderr || push.error?.message || "").trim()}`);
     }
     // GitLab answers with the merge request's address.
@@ -287,6 +313,7 @@ export function createSaver(o: SaverOptions) {
       }
     if (mr) s.mr = mr;
     s.state = "pending";
+    delete s.waits;
     return "sent";
   }
 

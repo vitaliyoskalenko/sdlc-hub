@@ -6,7 +6,7 @@
 //   and opens the pull request with its own token.
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { FANOUT_BRANCH, fanoutFiles, isBinaryPath, fanoutTokenVariable, loadProject, type FileSource } from "@sdlc-hub/core";
@@ -19,7 +19,14 @@ export { fanoutTokenVariable };
 export function writeFanout(dir: string, files: Record<string, string>, env: NodeJS.ProcessEnv): boolean {
   const git = (...a: string[]) => execFileSync("git", a, { cwd: dir, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   git("checkout", "-q", "-B", FANOUT_BRANCH);
+  const bytes = (p: string) => (isBinaryPath(p) ? Buffer.from(files[p]!, "base64") : Buffer.from(files[p]!));
+  const has = (p: string) => existsSync(join(dir, p)) && readFileSync(join(dir, p)).equals(bytes(p));
+  // The note says which commit the copies come from: it is written again only when one of them changed, else every
+  // feature's note would change with each fan-out, and conflict on the branches that have it.
+  const sameList = (p: string) => existsSync(join(dir, p)) && readFileSync(join(dir, p), "utf8").replace(/ at [0-9a-f]+, /, " ") === files[p]!.replace(/ at [0-9a-f]+, /, " ");
+  const stays = (p: string) => p.endsWith("/_handoff.md") && sameList(p) && Object.keys(files).every((q) => q === p || !q.startsWith(p.slice(0, -"_handoff.md".length)) || has(q));
   for (const [p, text] of Object.entries(files)) {
+    if (stays(p)) continue;
     mkdirSync(dirname(join(dir, p)), { recursive: true });
     // A design snapshot comes as base64: written as its bytes.
     writeFileSync(join(dir, p), isBinaryPath(p) ? Buffer.from(text, "base64") : text);

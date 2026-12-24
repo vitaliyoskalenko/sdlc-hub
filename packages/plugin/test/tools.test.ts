@@ -104,6 +104,12 @@ describe("hub_next", () => {
     const r = hubNext(demo("petro.v").ctx, "tasks-issues", "fix");
     expect(r.text).toContain("/sdd:fix tasks-issues");
     expect(r.text).toContain("Run it in your team's repository, for BUG-0014; then set its status to retest");
+    // The shared files first: they reach the branch from main, and main's copy wins where two copies of one file meet.
+    expect(r.text).toMatch(/First bring the shared files to feat\/tasks-issues.*merge origin\/main.*_handoff\.md.*main's copy/s);
+    expect(r.text.indexOf("First bring the shared files")).toBeLessThan(r.text.indexOf("/sdd:fix"));
+  });
+  it("does not speak of shared files in product-specs itself", () => {
+    expect(hubNext(demo("olena.k").ctx, "returns-portal").text).not.toContain("shared files");
   });
   it("tells the assistant about open questions due before the step, before the engine command", () => {
     const { ctx } = demo("taras.m");

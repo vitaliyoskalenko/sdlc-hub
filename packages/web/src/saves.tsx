@@ -52,7 +52,7 @@ function Conflict({ save }: { save: Save }) {
 
 export function SaveState({ save }: { save: Save }) {
   const { session } = useApp();
-  const [kind, label] = STATE[save.state];
+  const [kind, label] = save.state === "queued" && save.waits === "key" ? ["bad", "not sent: key not accepted"] : STATE[save.state];
   return (
     <span class="row">
       <Pill kind={kind}>{label}</Pill>
@@ -66,6 +66,18 @@ export function SaveState({ save }: { save: Save }) {
         <code>{save.branch}</code>
       )}
     </span>
+  );
+}
+
+/** What happens next with a save on its way, and what the person does when it could not leave this machine. */
+export function SaveNote({ save }: { save: Save }) {
+  const host = useApp().project.project.provider === "github" ? "GitHub" : "GitLab";
+  if (save.state !== "queued") return <p class="muted">It merges by itself when hub-guard passes, and the step moves on then. Nothing else is needed from you.</p>;
+  if (save.waits !== "key") return <p class="muted">{host} does not answer. Your answer is kept on this machine, and the site sends it when it can.</p>;
+  return (
+    <p class="bad-text">
+      {host} answers but does not accept this machine's key: it is missing, expired or was revoked. Your answer is kept here. Run your setup script again to give a new key; the site sends it then.
+    </p>
   );
 }
 
@@ -114,7 +126,7 @@ export function SignoffBox({ slug, step, passWhy, detail }: { slug: string; step
   const [problem, setProblem] = useState<{ error: string; findings?: Finding[] } | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const mine = saves.filter((x) => x.meta?.["slug"] === slug && x.meta?.["step"] === step);
-  const pending = mine.find((x) => x.state === "pending");
+  const pending = mine.find((x) => x.state === "pending" || x.state === "queued");
   const refused = mine[0]?.state === "refused" ? mine[0] : undefined;
 
   if (pending)
@@ -122,7 +134,7 @@ export function SignoffBox({ slug, step, passWhy, detail }: { slug: string; step
       <div class="card savebox" data-save="pending">
         <span class="k">Your {pending.meta?.["decision"] === "return" ? "return" : "sign-off"}</span>
         <SaveState save={pending} />
-        <p class="muted">It merges by itself when hub-guard passes, and the step moves on then. Nothing else is needed from you.</p>
+        <SaveNote save={pending} />
       </div>
     );
 

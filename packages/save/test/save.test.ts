@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
@@ -218,6 +218,25 @@ describe("saving from the site", () => {
     git(clone, "remote", "set-url", "origin", remote);
     expect((await saver.sendQueued())[0]!.state).toBe("pending");
     expect(git(remote, "show", `${s.branch}:docs/x.md`)).toBe("x");
+  });
+
+  it("says a queued save waits for the person's key when the host answers but does not accept it", async () => {
+    const { remote, clone } = setup();
+    // In its own process: git runs synchronously here.
+    const host = spawn(process.execPath, ["-e", 'require("http").createServer((q,r)=>{r.writeHead(401,{"WWW-Authenticate":"Basic realm=\\"GitLab\\""});r.end()}).listen(0,"127.0.0.1",function(){console.log(this.address().port)})'], { stdio: ["ignore", "pipe", "inherit"] });
+    try {
+      const port = await new Promise<string>((ok) => host.stdout.once("data", (b: Buffer) => ok(String(b).trim())));
+      const saver = createSaver({ root: clone, identity: { name: "O", email: "o@x" }, env: { ...env, GIT_CONFIG_NOSYSTEM: "1" } });
+      git(clone, "remote", "set-url", "origin", `http://127.0.0.1:${port}/a.git`);
+      const s = await saver.save({ user: "olena.k", label: "key", title: "Key", build: () => [{ path: "docs/x.md", next: "x\n" }] });
+      expect(s).toMatchObject({ state: "queued", waits: "key" });
+      git(clone, "remote", "set-url", "origin", join(tmpdir(), "hub-no-such-remote"));
+      expect((await saver.sendQueued())[0]!.waits).toBeUndefined();
+      git(clone, "remote", "set-url", "origin", remote);
+      expect((await saver.sendQueued())[0]).toMatchObject({ state: "pending" });
+    } finally {
+      host.kill();
+    }
   });
 
   it("nudges only pending saves older than a minute and a half", async () => {

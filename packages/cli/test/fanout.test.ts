@@ -64,6 +64,17 @@ describe("hub fanout", () => {
 });
 
 describe("fan-out of the design", () => {
+  it("leaves a feature's note as it is when none of its files changed", () => {
+    const { root, server, dir } = setup();
+    const web = join(dir, "web-note");
+    git(dir, "clone", "-q", join(server, "shop/web-admin.git"), web);
+    const specs = refSource(root, "HEAD");
+    fanoutInto({ specs, sha: "a".repeat(40), team: "web", dir: web, env });
+    git(web, "branch", "-f", "main", "hub/fanout");
+    git(web, "checkout", "-q", "main");
+    expect(fanoutInto({ specs, sha: "b".repeat(40), team: "web", dir: web, env }).changed).toBe(false);
+  });
+
   it("writes a snapshot into the team's checkout as its exact bytes", () => {
     const dir = mkdtempSync(join(tmpdir(), "hub-fanout-bytes-"));
     const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@x", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@x", GIT_CONFIG_GLOBAL: "/dev/null" };

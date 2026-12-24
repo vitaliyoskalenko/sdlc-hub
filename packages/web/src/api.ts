@@ -374,6 +374,8 @@ export interface Save {
   paths: string[];
   at: string;
   state: "queued" | "pending" | "merged" | "refused" | "conflict";
+  /** Queued because the host does not accept this machine's key, not because it is away. */
+  waits?: "key";
   meta?: Record<string, string>;
   mr?: { iid: number; url: string };
   findings?: Finding[];

@@ -242,8 +242,14 @@ function planText(ctx: ToolContext, l: Loaded, s: FeatureState, plan: StepPlan):
               `Tell the person, and run the command below only if they choose to go on. They are settled on the site's Questions tab of ${slug}: the PO answers the spec's there, and a developer of the team settles its sad.md items with Settle….`,
             ]
           : []),
+        ...(plan.where === "specs"
+          ? []
+          : [
+              "",
+              `First bring the shared files to feat/${slug} in that repository: git fetch, then merge origin/main into the branch. hub-fanout puts the approved files there through the merge request "Shared files from product-specs (hub-fanout)": when it is still open, the team lead merges it first. Where a file that docs/features/${slug}/_handoff.md lists (or the note itself) conflicts, take main's copy (git checkout --theirs -- <file>): both are copies from product-specs, and main's is the newer. Any other conflict is the person's to decide.`,
+            ]),
         "",
-        "Run this engine command unchanged:",
+        commands.length > 1 ? "Run these engine commands unchanged, one after the other:" : "Run this engine command unchanged:",
         ...commands.map((c) => `  ${c}`),
         ...(prompt ? ["", "With this from the hub's prompt template:", prompt] : []),
         ...(tools.lines.length ? ["", ...tools.lines] : []),
