@@ -1,4 +1,4 @@
-// Adopt: for a project the hub joins mid-way. /hub:adopt <source> has the assistant read Figma, Jira, Confluence or
+// Adopt: for a project the hub joins mid-way. /hub:adopt <source> has the assistant read Figma, Jira, TaskMe, Confluence or
 // the team repositories, read only, and propose how what is there maps onto the hub's features. Here each item is
 // taken by the role it belongs to: a link saved in feature.yaml, a feature started in the console, the design
 // system saved as docs/design-system.md. An item is done when main has what it proposes.
@@ -14,6 +14,7 @@ import { Cmd, Link, Pill, useApp } from "./ui.tsx";
 const SOURCES: { id: AdoptSource["source"]; name: string; roles: string[]; what: string; server?: string }[] = [
   { id: "figma", name: "Figma", roles: ["designer"], what: "the file's pages, mapped onto features, and its design system", server: "figma" },
   { id: "jira", name: "Jira", roles: ["po", "pm"], what: "the epics and stories under way", server: "atlassian" },
+  { id: "taskme", name: "TaskMe", roles: ["po", "pm"], what: "the lists and tasks under way", server: "taskme" },
   { id: "confluence", name: "Confluence", roles: ["po", "pm"], what: "the pages of each feature and its releases", server: "atlassian" },
   { id: "repos", name: "Team repositories", roles: ["dev"], what: "the features already in each team's docs/features and feat/ branches" },
 ];
@@ -40,13 +41,14 @@ export function Adopt() {
       <div class="ph">
         <div>
           <h1>Adopt what already exists</h1>
-          <p class="sub">When the hub joins a project under way: what Figma, Jira, Confluence and the team repositories already have, mapped onto the features here. Nothing in them is renamed or moved.</p>
+          <p class="sub">When the hub joins a project under way: what Figma, the issue tracker, Confluence and the team repositories already have, mapped onto the features here. Nothing in them is renamed or moved.</p>
         </div>
       </div>
       <div class="card" id="adopt-sources">
         <h3>Read a source</h3>
         <ul class="gates">
-          {SOURCES.map((x) => {
+          {/* A tracker the project does not use is no source, unless its server is on. */}
+          {SOURCES.filter((x) => x.id === "jira" ? project.tracker.type !== "taskme" || !!project.mcp?.["atlassian"] : x.id === "taskme" ? project.tracker.type === "taskme" || !!project.mcp?.["taskme"] : true).map((x) => {
             const missing = x.server && !project.mcp?.[x.server];
             const why = !runs(x) ? `For ${x.id === "repos" ? "a team lead" : x.roles.map((r) => roleOf(r).n).join(" or ")}.` : missing ? `The project has no ${x.server} MCP server: the admin adds it in Settings.` : "";
             return (

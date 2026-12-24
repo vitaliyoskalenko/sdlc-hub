@@ -132,6 +132,15 @@ export function TaskPage({ action, close, open = true }: { action: Action; close
                   </a>
                 </>
               )}
+              {d.feature?.links?.taskme && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <a href={d.feature.links.taskme} title={d.feature.links.taskme} target="_blank" rel="noopener noreferrer">
+                    TaskMe ↗
+                  </a>
+                </>
+              )}
             </p>
             {/* Once it no longer waits for this person, there is nothing to run or sign here. */}
             {open && <Detail action={action} detail={d} leave={leave} />}

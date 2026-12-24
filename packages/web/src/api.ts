@@ -88,7 +88,7 @@ export type AdoptItem = (
   | { kind: "unmatched"; link?: string }
 ) & { name: string; why?: string; state: AdoptState; roles: string[] };
 export interface AdoptSource {
-  source: "figma" | "jira" | "confluence" | "repos";
+  source: "figma" | "jira" | "taskme" | "confluence" | "repos";
   readAt?: string;
   items?: AdoptItem[];
   error?: string;
@@ -104,7 +104,7 @@ export interface ProjectInfo {
   /** The MCP servers of the project (config.yaml mcp:), and the ones the hub knows for Settings. */
   mcp?: Record<string, McpServer>;
   mcpPresets?: { id: string; name: string; use: string; server: McpServer; suggested: boolean }[];
-  tracker: { type: "none" | "jira"; url?: string; project_key?: string };
+  tracker: { type: "none" | "jira" | "taskme"; url?: string; project_key?: string; mirror_bugs?: boolean; mirror_tasks?: boolean };
   headless: boolean;
   settings: {
     assistants: Assistant[];
@@ -284,7 +284,7 @@ export interface FeatureFile {
   title: string;
   owner: string;
   teams?: Record<string, { lead: string }>;
-  links?: { jira?: string; confluence?: string; figma?: string; staging?: string };
+  links?: { jira?: string; taskme?: string; confluence?: string; figma?: string; staging?: string };
   estimate?: { days?: number; tokens_m?: [number, number] };
   ui?: boolean;
 }

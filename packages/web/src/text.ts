@@ -88,8 +88,8 @@ export const STEP: Record<string, StepText> = {
 
 /** Commands on Your guide, per role: [command, arguments, what it does]. */
 export const ROLE_CMDS: Record<string, [string, string, string][]> = {
-  po: [["new", "<slug>", "start a feature"], ["next", "<slug>", "run your next stage"], ["signoff", "clarify <slug>", "sign off the spec"], ["return", "ux-flows <slug> \"<reason>\"", "send a step back to its owner"], ["validate", "<slug>", "check other documents after you change the spec"], ["adopt", "jira", "map the work already in Jira onto features"]],
-  pm: [["status", "", "where every feature is"], ["signoff", "epic <slug>", "confirm size, route and the team leads"], ["return", "epic <slug> \"<reason>\"", "send the size or route back to the PO"], ["next", "<slug>", "plan the sprint"]],
+  po: [["new", "<slug>", "start a feature"], ["next", "<slug>", "run your next stage"], ["signoff", "clarify <slug>", "sign off the spec"], ["return", "ux-flows <slug> \"<reason>\"", "send a step back to its owner"], ["validate", "<slug>", "check other documents after you change the spec"], ["adopt", "jira", "map the work already in Jira onto features"], ["copy", "<slug>", "copy the feature's tasks and bugs to the tracker"]],
+  pm: [["status", "", "where every feature is"], ["signoff", "epic <slug>", "confirm size, route and the team leads"], ["return", "epic <slug> \"<reason>\"", "send the size or route back to the PO"], ["next", "<slug>", "plan the sprint"], ["copy", "<slug>", "copy the feature's tasks and bugs to the tracker"]],
   designer: [["next", "<slug>", "user flows, then screens, in the feature's Figma page"], ["status", "<slug>", "what waits for you"], ["connect", "figma", "set up Figma in your assistant"], ["adopt", "figma", "map a Figma file already in use onto the features"]],
   dev: [["next", "<slug>", "run your team's next stage"], ["run", "fix <slug>", "fix a bug on your team"], ["test", "<slug>", "run the autotests locally"], ["signoff", "tasks <slug>", "leads: sign off your team's task split"], ["connect", "", "set up the tools of your role in your assistant"]],
   qa: [["next", "<slug>", "write the test plan"], ["verify", "<slug>", "walk staging with the assistant"], ["bug", "<slug>", "file a bug"], ["decide", "<slug>", "return or pass to release"], ["connect", "", "set up the browser, Figma and Jira in your assistant"]],
@@ -147,7 +147,7 @@ export const COMMANDS: Record<string, CommandHelp> = {
   release: { title: "Walk the release checklist", what: "Goes through the release order with you. Every tick is recorded. It never starts a production job itself.", syntax: "release <slug>", args: [["<slug>", "The feature with a go from the PM."]], examples: (s) => [s], llm: true, output: () => "Go from the PM ✓\n1. backend deployed?\n> yes\nWrote hub/release.yaml", then: "The watch period starts when the rollout reaches 100%." },
   connect: {
     title: "Set up the tools of your role",
-    what: "Adds the MCP servers your role uses to your assistant (Figma, Jira and Confluence, the git host, a browser), tells you how to sign in to each, and checks that each one answers. Each person signs in from their own assistant: the hub stores no credential.",
+    what: "Adds the MCP servers your role uses to your assistant (Figma, Jira and Confluence, TaskMe, the git host, a browser), tells you how to sign in to each, and checks that each one answers. Each person signs in from their own assistant: the hub stores no credential.",
     syntax: "connect [<server>]",
     args: [["<server>", "Optional. One server by its name in Settings, such as figma."]],
     examples: () => ["", "figma"],
@@ -157,13 +157,23 @@ export const COMMANDS: Record<string, CommandHelp> = {
   },
   adopt: {
     title: "Map what already exists onto the hub",
-    what: "For a project the hub joins mid-way. The assistant reads one source through its MCP server, read only (the Figma file's pages and design system, Jira's epics, Confluence's pages, or the team repositories), and proposes how it maps onto the hub's features. Nothing in the source is renamed or moved.",
-    syntax: "adopt <figma|jira|confluence|repos>",
-    args: [["<source>", "figma for the designer, jira or confluence for the PO and the PM, repos for a team lead."]],
+    what: "For a project the hub joins mid-way. The assistant reads one source through its MCP server, read only (the Figma file's pages and design system, Jira's epics, TaskMe's lists, Confluence's pages, or the team repositories), and proposes how it maps onto the hub's features. Nothing in the source is renamed or moved.",
+    syntax: "adopt <figma|jira|taskme|confluence|repos>",
+    args: [["<source>", "figma for the designer, jira, taskme or confluence for the PO and the PM, repos for a team lead."]],
     examples: () => ["figma", "jira"],
     llm: true,
     output: () => "Read 14 pages of the product's Figma file.\nMatched 3 to features, found 2 under way, 1 design system.\nSave docs/adopt/figma.yaml and figma.md? (yes/no)",
     then: "The Adopt page lists each item for the role it belongs to: save a link, start a feature, or save the design system.",
+  },
+  copy: {
+    title: "Copy a feature's tasks and bugs to the tracker",
+    what: "Your assistant writes each task and bug of the feature to Jira or TaskMe, whichever the project uses, as you. It shows the list first and waits for your yes. Copying again updates the same copies. It goes one way: whatever people change or complete there, the hub's files stay as they are.",
+    syntax: "copy <slug>",
+    args: [["<slug>", "The feature whose tasks and bugs to copy."]],
+    examples: (s) => [s],
+    llm: true,
+    output: () => "To the TaskMe list \"Order notes\": 3 new, 2 updated, 1 to complete.\nWrite them? (yes/no)",
+    then: "Nothing changes in the repository. The admin chooses the tracker, and whether tasks and bugs are copied, in Settings.",
   },
   sync: { title: "Pull both branches", what: "Pulls main and hub-state so that the site and the assistant see what others did.", syntax: "sync", args: [], examples: () => [""], llm: false, output: () => "main: 2 new commits\nhub-state: 5 new records", then: "The site updates by itself when the files change." },
   doctor: { title: "Check the installation", what: "Checks your git identity, your role on main, the engine, the assistant and the session with the git host.", syntax: "doctor", args: [], examples: () => [""], llm: false, output: (me, role) => `✓ git identity ${me}\n✓ role ${role} on main\n✓ engine adapter is valid`, then: "A failed check says what to do." },

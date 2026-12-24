@@ -15,7 +15,7 @@ interface Answers {
   teams: { name: string; repo: string; kind: Kind }[];
   contract: number;
   project: string;
-  tracker: { type: "none" | "jira"; url: string; key: string; mirror: boolean };
+  tracker: { type: "none" | "jira" | "taskme"; url: string; key: string; mirror: boolean; mirrorTasks: boolean };
   links: { confluence: string; figma: string };
   assistants: { claude: true; codex: boolean; cursor: boolean };
   engine: "sdd" | "plain" | "custom";
@@ -29,10 +29,12 @@ interface Answers {
 const MCP: { id: string; name: string; who: string; fits: (a: Answers) => boolean; suggested: (a: Answers) => boolean }[] = [
   { id: "figma", name: "Figma", who: "Designers, engineers and QA read frames and the design system; the designer gets a page per feature", fits: () => true, suggested: (a) => !!a.links.figma.trim() },
   { id: "atlassian", name: "Jira and Confluence", who: "The PO, the PM and QA read each feature's issue and pages", fits: () => true, suggested: (a) => a.tracker.type === "jira" || !!a.links.confluence.trim() },
+  { id: "taskme", name: "TaskMe", who: "The PO, the PM, engineers and QA read each feature's list, and copy tasks and bugs to it", fits: () => true, suggested: (a) => a.tracker.type === "taskme" },
   { id: "gitlab", name: "GitLab", who: "Engineering, QA, the PM and Ops read merge requests and pipelines", fits: (a) => a.host === "gitlab", suggested: (a) => a.host === "gitlab" },
   { id: "github", name: "GitHub", who: "Engineering, QA, the PM and Ops read pull requests and workflow runs", fits: (a) => a.host === "github", suggested: (a) => a.host === "github" },
   { id: "playwright", name: "Playwright", who: "QA and engineers check the feature on staging in a browser", fits: () => true, suggested: () => true },
 ];
+const copied = (a: Answers) => [...(a.tracker.mirrorTasks ? ["tasks"] : []), ...(a.tracker.mirror ? ["bugs"] : [])].join(" and ");
 const mcpOf = (a: Answers) => a.mcp ?? MCP.filter((m) => m.fits(a) && m.suggested(a)).map((m) => m.id);
 type GuardCheck = "files" | "signoffs" | "pushers" | "members";
 const GUARD_CHECKS: [GuardCheck, string, string][] = [
@@ -88,7 +90,7 @@ const DEFAULTS: Answers = {
   teams: PRESETS[0]![1].map(([name, repo, kind]) => ({ name, repo, kind })),
   contract: 0,
   project: "Marketplace",
-  tracker: { type: "none", url: "", key: "", mirror: false },
+  tracker: { type: "none", url: "", key: "", mirror: false, mirrorTasks: false },
   links: { confluence: "", figma: "" },
   assistants: { claude: true, codex: true, cursor: false },
   engine: "sdd",
@@ -138,7 +140,7 @@ function problem(a: Answers, i: number, signed: SignedIn | null): string {
 function summary(a: Answers, i: number, signed: SignedIn | null): string {
   if (i === 0) return signed ? `${HOSTS[a.host].n} · ${a.address}` : "";
   if (i === 1) return `${a.namespace}/${a.repo} + ${a.teams.length} team ${a.teams.length === 1 ? "repository" : "repositories"}`;
-  if (i === 2) return `${a.project} · ${a.tracker.type === "jira" ? `Jira ${a.tracker.key}` : "no tracker"}`;
+  if (i === 2) return `${a.project} · ${a.tracker.type === "jira" ? `Jira ${a.tracker.key}` : a.tracker.type === "taskme" ? "TaskMe" : "no tracker"}`;
   if (i === 3) return ["Claude Code", ...(a.assistants.codex ? ["Codex"] : []), ...(a.assistants.cursor ? ["Cursor"] : [])].join(", ");
   return "";
 }
@@ -446,24 +448,35 @@ function Setup() {
         <p class="muted">The hub keeps tasks and bugs as files in the repository either way. A tracker only adds links.</p>
         <div class="choices">
           <Choice group="tracker" value="none" current={a.tracker.type} title="No tracker" sub="Tasks and bugs live in the repository only" set={(v) => set({ tracker: { ...a.tracker, type: v } })} />
-          <Choice group="tracker" value="jira" current={a.tracker.type} title="Jira" sub="Features and bugs link to Jira issues" set={(v) => set({ tracker: { ...a.tracker, type: v } })} />
+          <Choice group="tracker" value="jira" current={a.tracker.type} title="Jira" sub="Features link to Jira issues" set={(v) => set({ tracker: { ...a.tracker, type: v } })} />
+          <Choice group="tracker" value="taskme" current={a.tracker.type} title="TaskMe" sub="Features link to TaskMe lists" set={(v) => set({ tracker: { ...a.tracker, type: v } })} />
         </div>
-        {a.tracker.type === "jira" ? (
-          <>
+        {a.tracker.type === "jira" && (
             <div class="g2">
               <Field id="f-jira-url" label="Jira address" value={a.tracker.url} set={(v) => set({ tracker: { ...a.tracker, url: v } })} placeholder="https://jira.example.com" />
               <Field id="f-jira-key" label="Project key" value={a.tracker.key} set={(v) => set({ tracker: { ...a.tracker, key: v } })} hint={a.tracker.key.trim() ? `Issues look like ${a.tracker.key.trim()}-412` : ""} />
             </div>
+        )}
+        {a.tracker.type !== "none" ? (
+          <>
+            {a.tracker.type === "taskme" && <p class="hint">Nothing to fill in: each person signs in to TaskMe from their own assistant, and each feature gets its list's link later.</p>}
+            <label class="check">
+              <input type="checkbox" id="f-mirror-tasks" checked={a.tracker.mirrorTasks} onChange={(e) => set({ tracker: { ...a.tracker, mirrorTasks: e.currentTarget.checked } })} />
+              <div>
+                <b>Copy tasks to {a.tracker.type === "jira" ? "Jira" : "TaskMe"}</b>
+                <span>One way, when someone runs <code>/hub:copy</code>. The repository stays the source of truth.</span>
+              </div>
+            </label>
             <label class="check">
               <input type="checkbox" id="f-mirror" checked={a.tracker.mirror} onChange={(e) => set({ tracker: { ...a.tracker, mirror: e.currentTarget.checked } })} />
               <div>
-                <b>Copy new bugs to Jira</b>
-                <span>One way, from the hub to Jira. The repository stays the source of truth.</span>
+                <b>Copy bugs to {a.tracker.type === "jira" ? "Jira" : "TaskMe"}</b>
+                <span>The same way.</span>
               </div>
             </label>
           </>
         ) : (
-          <p class="hint">Nothing to connect. The hub then shows no tracker links. You can add Jira later in Settings.</p>
+          <p class="hint">Nothing to connect. The hub then shows no tracker links. You can choose Jira or TaskMe later in Settings.</p>
         )}
       </div>
       <div class="sec">
@@ -589,7 +602,7 @@ function Setup() {
             ["Specifications", `${a.namespace}/${a.repo}${a.repoMode === "new" ? " · new" : ""}`, 1],
             ["Team repositories", a.teams.map((t, i) => `${t.name} (${t.repo})${a.contract === i ? " · API contract" : ""}`).join(", "), 1],
             ["Project", a.project, 2],
-            ["Issue tracker", a.tracker.type === "jira" ? `Jira · ${a.tracker.key}${a.tracker.mirror ? " · bugs copied" : ""}` : "None", 2],
+            ["Issue tracker", a.tracker.type === "none" ? "None" : `${a.tracker.type === "jira" ? `Jira · ${a.tracker.key}` : "TaskMe"}${copied(a) ? ` · ${copied(a)} copied` : ""}`, 2],
             ["Assistants", summary(a, 3, signed), 3],
             ["Engine", a.engine === "sdd" ? "genkovich/sdd" : a.engine === "plain" ? "Plain" : "Custom adapter", 3],
             ["Run from the site", a.headless ? "Allowed" : "Off", 3],
@@ -751,7 +764,7 @@ function Start({ begin }: { begin: () => void }) {
             <li>Owner rights on the GitLab group, and a personal access token with the api scope.</li>
             <li>git and Node.js 22 or newer on your machine.</li>
             <li>The name of the repository for specifications, and of each team's repository.</li>
-            <li>Optional: your Jira address and project key, and links to Confluence and Figma.</li>
+            <li>Optional: your Jira address and project key, or TaskMe, and links to Confluence and Figma.</li>
           </ul>
           <div class="sec">
             <h3>Who you become</h3>

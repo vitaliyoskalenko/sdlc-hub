@@ -44,7 +44,7 @@ describe("the MCP servers and what /hub:adopt read, for the site", () => {
   it("names the project's servers and the ones the hub knows for this host", async () => {
     const p = (await (await fetch(url("/api/project"), { headers: { cookie } })).json()) as { mcp: unknown; mcpPresets: { id: string }[]; engine: { requires: Record<string, unknown> } };
     expect(p.mcp).toEqual({ figma: { url: "https://mcp.figma.com/mcp", roles: ["designer"] } });
-    expect(p.mcpPresets.map((x: { id: string }) => x.id)).toEqual(["figma", "atlassian", "gitlab", "playwright"]);
+    expect(p.mcpPresets.map((x: { id: string }) => x.id)).toEqual(["figma", "atlassian", "taskme", "gitlab", "playwright"]);
     expect(p.engine.requires.claude).toEqual({ check: "plugin:sdd@sdd", install: ["claude", "plugin", "install", "sdd@sdd", "--scope", "local"] });
   });
 

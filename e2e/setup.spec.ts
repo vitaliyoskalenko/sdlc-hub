@@ -44,6 +44,37 @@ for (const vp of [
   });
 }
 
+/** Only the sign-in is a stand-in: the screens and what they decide are the page's own. */
+test("the tracker: Jira needs an address and a key, TaskMe nothing; both copy only what is ticked, and TaskMe brings its server", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/api/setup/signin", (r) => r.fulfill({ json: { host: "gitlab", user: "nazar.t", name: "Nazar T.", address: "https://gitlab.example.com", version: "18.4.0", stored: false } }));
+  await page.goto(SETUP);
+  await page.click("#b-begin");
+  await page.fill("#f-token", "a-stand-in");
+  await page.click("#b-signin");
+  await page.click("#b-next");
+  await page.click("#b-next");
+  await expect(page.locator("h2")).toHaveText("Project and issue tracker");
+  await expect(page.locator("#f-mirror-tasks")).toHaveCount(0);
+  await page.click("#c-tracker-jira");
+  await expect(page.locator(".foot .why")).toHaveText("Jira needs an address and a project key");
+  await expect(page.locator("#f-mirror-tasks")).not.toBeChecked();
+  expect(await overflow(page)).toBe(0);
+  await page.click("#c-tracker-taskme");
+  await expect(page.locator("#f-jira-url")).toHaveCount(0);
+  await expect(page.locator(".foot .why")).toHaveCount(0);
+  await page.check("#f-mirror-tasks");
+  await expect(page.locator("label.check", { has: page.locator("#f-mirror") })).toContainText("Copy bugs to TaskMe");
+  expect(await overflow(page)).toBe(0);
+  await page.click("#b-next");
+  await expect(page.locator("h2")).toHaveText("Assistants and engine");
+  await expect(page.locator("label", { hasText: "read each feature's list, and copy tasks" }).locator("input")).toBeChecked();
+  expect(await overflow(page)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test.describe("with the local GitLab", () => {
   test.skip(!gitlab, "needs HUB_GITLAB_IT=1 and e2e/gitlab/bootstrap.mjs");
 
@@ -84,6 +115,11 @@ test.describe("with the local GitLab", () => {
       await expect(page.locator("h2")).toHaveText("Project and issue tracker");
       await page.click("#c-tracker-jira");
       await expect(page.locator(".foot .why")).toHaveText("Jira needs an address and a project key");
+      // TaskMe asks for nothing, and what to copy to it is off until chosen.
+      await page.click("#c-tracker-taskme");
+      await expect(page.locator(".foot .why")).toHaveCount(0);
+      await expect(page.locator("#f-mirror-tasks")).not.toBeChecked();
+      await check("screen 3 with TaskMe");
       await page.click("#c-tracker-none");
       await check("screen 3");
       await page.click("#b-next");

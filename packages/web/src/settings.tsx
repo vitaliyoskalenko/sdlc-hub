@@ -20,7 +20,9 @@ const ASSISTANTS: [string, string][] = [
   ["cursor", "Cursor"],
 ];
 
-type Form = { mode: "enforce" | "advisory"; checks: Record<GuardCheck, boolean>; codex: boolean; cursor: boolean; headless: boolean; confluence: string; figma: string };
+const TRACKER = { none: "None", jira: "Jira", taskme: "TaskMe" };
+
+type Form = { mode: "enforce" | "advisory"; checks: Record<GuardCheck, boolean>; codex: boolean; cursor: boolean; headless: boolean; confluence: string; figma: string; tracker: ProjectInfo["tracker"]["type"]; jiraUrl: string; jiraKey: string; copyTasks: boolean; copyBugs: boolean };
 
 const formOf = (p: ProjectInfo): Form => ({
   mode: p.settings.guard.mode,
@@ -30,6 +32,19 @@ const formOf = (p: ProjectInfo): Form => ({
   headless: p.headless,
   confluence: p.settings.links.confluence ?? "",
   figma: p.settings.links.figma ?? "",
+  tracker: p.tracker.type,
+  jiraUrl: p.tracker.url ?? "",
+  jiraKey: p.tracker.project_key ?? "",
+  copyTasks: !!p.tracker.mirror_tasks,
+  copyBugs: !!p.tracker.mirror_bugs,
+});
+
+/** The tracker as config.yaml keeps it: only what this kind of tracker has. */
+const trackerOf = (f: Form) => ({
+  type: f.tracker,
+  ...(f.tracker === "jira" ? { url: f.jiraUrl.trim(), project_key: f.jiraKey.trim() } : {}),
+  ...(f.tracker !== "none" && f.copyTasks ? { mirror_tasks: true } : {}),
+  ...(f.tracker !== "none" && f.copyBugs ? { mirror_bugs: true } : {}),
 });
 
 /** Only what differs from config.yaml, so a save names exactly what changed. */
@@ -45,6 +60,8 @@ function editOf(was: Form, f: Form): Record<string, unknown> {
   if (f.headless !== was.headless) edit["headless"] = f.headless;
   const links = Object.fromEntries((["confluence", "figma"] as const).filter((k) => f[k].trim() !== was[k]).map((k) => [k, f[k].trim()]));
   if (Object.keys(links).length) edit["links"] = links;
+  const tracker = trackerOf(f);
+  if (JSON.stringify(tracker) !== JSON.stringify(trackerOf(was))) edit["tracker"] = tracker;
   return edit;
 }
 
@@ -253,7 +270,7 @@ const PRICE_COLS: [keyof Price, string][] = [
 const MCP_ROLES = ["po", "pm", "designer", "dev", "qa", "ops"];
 
 /**
- * The MCP servers of the project: the ones the hub knows (Figma, Jira and Confluence, the git host, a browser) and
+ * The MCP servers of the project: the ones the hub knows (Figma, Jira and Confluence, TaskMe, the git host, a browser) and
  * any the admin added in config.yaml, each for the roles whose assistants get it. Only an address or a command is
  * stored: each person signs in from their own assistant.
  */
@@ -414,7 +431,7 @@ export function Settings() {
   const edit = editOf(was, f);
   const changed = Object.keys(edit).length > 0;
   const dis = !admin || busy;
-  const why = !admin ? `Only the admin changes Settings. As ${me.roles.map((r) => roleOf(r).n).join(" and ")} you can read them.` : !savesEnabled ? "This checkout has no remote to save to." : !changed ? "Change something first." : pending.length ? "Your earlier change to Settings is still waiting to merge." : "";
+  const why = !admin ? `Only the admin changes Settings. As ${me.roles.map((r) => roleOf(r).n).join(" and ")} you can read them.` : !savesEnabled ? "This checkout has no remote to save to." : !changed ? "Change something first." : f.tracker === "jira" && (!f.jiraUrl.trim() || !f.jiraKey.trim()) ? "Jira needs an address and a project key." : pending.length ? "Your earlier change to Settings is still waiting to merge." : "";
   const host = project.project.provider === "github" ? { n: "GitHub", cr: "pull request" } : { n: "GitLab", cr: "merge request" };
   const g = project.settings.guard;
   const off = CHECKS.filter(([k]) => !g.checks[k]).map(([, t]) => t.toLowerCase());
@@ -501,6 +518,48 @@ export function Settings() {
               </label>
             </div>
           </div>
+          <div class="card" id="set-tracker">
+            <h3>Issue tracker</h3>
+            <p>Tasks and bugs live in the repository either way. A tracker adds links, and copies if you want them.</p>
+            <div class="form">
+              <label class="fld full">
+                <span>Tracker</span>
+                <select id="set-tracker-type" value={f.tracker} disabled={dis} onChange={(e) => setF({ ...f, tracker: e.currentTarget.value as Form["tracker"] })}>
+                  <option value="none">None</option>
+                  <option value="jira">Jira</option>
+                  <option value="taskme">TaskMe</option>
+                </select>
+              </label>
+              {f.tracker === "jira" && (
+                <>
+                  <label class="fld">
+                    <span>Jira address</span>
+                    <input type="url" id="set-jira-url" value={f.jiraUrl} disabled={dis} placeholder="https://" onInput={(e) => setF({ ...f, jiraUrl: e.currentTarget.value })} />
+                  </label>
+                  <label class="fld">
+                    <span>Project key</span>
+                    <input type="text" id="set-jira-key" value={f.jiraKey} disabled={dis} placeholder="SHOP" onInput={(e) => setF({ ...f, jiraKey: e.currentTarget.value })} />
+                  </label>
+                </>
+              )}
+            </div>
+            {f.tracker !== "none" && (
+              <>
+                <div class="checks">
+                  <label>
+                    <input type="checkbox" id="set-copy-tasks" checked={f.copyTasks} disabled={dis} onChange={(e) => setF({ ...f, copyTasks: e.currentTarget.checked })} /> Copy tasks
+                  </label>
+                  <label>
+                    <input type="checkbox" id="set-copy-bugs" checked={f.copyBugs} disabled={dis} onChange={(e) => setF({ ...f, copyBugs: e.currentTarget.checked })} /> Copy bugs
+                  </label>
+                </div>
+                <p class="muted">
+                  One way, when someone runs <code>/hub:copy</code>: what people change in {TRACKER[f.tracker]} never changes the hub.
+                </p>
+                {!project.mcp?.[f.tracker === "jira" ? "atlassian" : "taskme"] && <p class="note">Also turn on {f.tracker === "jira" ? "Jira and Confluence" : "TaskMe"} under MCP servers below: the assistants reach {TRACKER[f.tracker]} through it.</p>}
+              </>
+            )}
+          </div>
         </div>
       </div>
       <div class="row">
@@ -532,7 +591,7 @@ export function Settings() {
             on {host.n} · <code>{project.project.host}</code>
           </span>
           <span class="k">Issue tracker</span>
-          <span>{project.tracker.type === "jira" ? `Jira · project key ${project.tracker.project_key ?? ""}` : "None: tasks and bugs live in the repository"}</span>
+          <span>{project.tracker.type === "jira" ? `Jira · project key ${project.tracker.project_key ?? ""}` : project.tracker.type === "taskme" ? "TaskMe" : "None: tasks and bugs live in the repository"}</span>
           <span class="k">Engine</span>
           <span>
             <code>{project.engine.id}</code> {project.engine.version}

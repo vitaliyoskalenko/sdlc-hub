@@ -15,7 +15,7 @@ export interface SetupAnswers {
   /** Index of the team that publishes the API contract, or -1. */
   contract: number;
   project: string;
-  tracker: { type: "none" | "jira"; url?: string; key?: string; mirror?: boolean };
+  tracker: { type: "none" | "jira" | "taskme"; url?: string; key?: string; /** Copy bugs, and tasks, to the tracker: /hub:copy. */ mirror?: boolean; mirrorTasks?: boolean };
   links: { confluence?: string; figma?: string };
   assistants: { claude: true; codex: boolean; cursor: boolean };
   engine: "sdd" | "plain" | "custom";
@@ -24,11 +24,11 @@ export interface SetupAnswers {
   guard?: { mode: "enforce" | "advisory"; checks: { files: boolean; signoffs: boolean; pushers: boolean; members: boolean } };
   /** false where the host has no auto-merge (GitHub Free with private repositories); set by the install, not asked. */
   autoMerge?: boolean;
-  /** The MCP servers the hub knows that the assistants get (figma, atlassian, gitlab, github, playwright); the ones that fit the answers when left out. */
+  /** The MCP servers the hub knows that the assistants get (figma, atlassian, taskme, gitlab, github, playwright); the ones that fit the answers when left out. */
   mcp?: string[];
 }
 
-/** The MCP servers the hub suggests for these answers: Figma with a Figma link, Jira and Confluence with either, the git host, a browser. */
+/** The MCP servers the hub suggests for these answers: Figma with a Figma link, Jira and Confluence with either, TaskMe with TaskMe, the git host, a browser. */
 export function suggestedMcp(a: Pick<SetupAnswers, "host" | "address" | "tracker" | "links">): string[] {
   const config = mcpConfigOf(a);
   return MCP_PRESETS.filter((p) => p.server(config) && p.suggested(config)).map((p) => p.id);
@@ -52,7 +52,7 @@ export function answersOf(config: Config): SetupAnswers {
     teams: config.teams.map((t) => ({ name: t.name, repo: t.repo.startsWith(`${ns}/`) ? t.repo.slice(ns.length + 1) : t.repo, kind: t.kind })),
     contract: config.teams.findIndex((t) => t.api_contract),
     project: config.project.name,
-    tracker: config.tracker.type === "jira" ? { type: "jira", url: config.tracker.url ?? "", key: config.tracker.project_key ?? "", mirror: !!config.tracker.mirror_bugs } : { type: "none" },
+    tracker: config.tracker.type === "jira" ? { type: "jira", url: config.tracker.url ?? "", key: config.tracker.project_key ?? "", mirror: !!config.tracker.mirror_bugs, mirrorTasks: !!config.tracker.mirror_tasks } : config.tracker.type === "taskme" ? { type: "taskme", mirror: !!config.tracker.mirror_bugs, mirrorTasks: !!config.tracker.mirror_tasks } : { type: "none" },
     links: { ...(config.links?.confluence ? { confluence: config.links.confluence } : {}), ...(config.links?.figma ? { figma: config.links.figma } : {}) },
     assistants: { claude: true, codex: config.assistants.includes("codex"), cursor: config.assistants.includes("cursor") },
     engine: config.engine === "sdd" || config.engine === "plain" ? config.engine : "custom",
@@ -112,7 +112,8 @@ export function configYaml(a: SetupAnswers): string {
     if (a.contract === i) L.push("    api_contract: true");
   });
   L.push("tracker:", `  type: ${a.tracker.type}`);
-  if (a.tracker.type === "jira") L.push(`  url: ${q(a.tracker.url!.trim())}`, `  project_key: ${q(a.tracker.key!.trim())}`, `  mirror_bugs: ${!!a.tracker.mirror}`);
+  if (a.tracker.type === "jira") L.push(`  url: ${q(a.tracker.url!.trim())}`, `  project_key: ${q(a.tracker.key!.trim())}`);
+  if (a.tracker.type !== "none") L.push(`  mirror_bugs: ${!!a.tracker.mirror}`, `  mirror_tasks: ${!!a.tracker.mirrorTasks}`);
   if (a.links.confluence?.trim() || a.links.figma?.trim()) {
     L.push("links:");
     if (a.links.confluence?.trim()) L.push(`  confluence: ${q(a.links.confluence.trim())}`);

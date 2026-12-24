@@ -80,7 +80,7 @@ product-specs/                             branch: main (human edits, through me
 ├─ CONTEXT.md                               project-wide glossary (SDD glossary, root level)
 ├─ docs/
 │  ├─ roadmap.md  design-system.md
-│  ├─ adopt/<source>.yaml  <source>.md      what /hub:adopt read from Figma, Jira, Confluence or the team repositories
+│  ├─ adopt/<source>.yaml  <source>.md      what /hub:adopt read from Figma, Jira, TaskMe, Confluence or the team repositories
 │  └─ features/<slug>/
 │     ├─ spec.md  .size  .route             written by specify; .size and .route are one bare word each
 │     ├─ CONTEXT.md                         feature glossary (SDD glossary, feature level)
@@ -147,8 +147,8 @@ State is kept in small text files: one per bug, per test run and per person-mont
 | `.hub/config.yaml` | main | Admin | Project name, GitLab host, repositories, allowed assistants, the MCP servers of each role, engine, integrations, price table, headless switch |
 | `.hub/roles.yaml` | main | Admin | People (GitLab username, name, role or roles, team, lead flag) and the path rules of each role |
 | `.hub/flow.yaml` | main | Admin | Steps, role lanes, sign-off gates, return paths, token estimate per step |
-| `docs/features/<slug>/hub/feature.yaml` | main | PO, PM; the designer `links.figma` only | Title, owner, teams involved and the lead of each, Jira, Confluence and Figma links, estimates |
-| `docs/adopt/<source>.yaml` and `.md` | main | The role that reads the source: the designer (figma), the PO or the PM (jira, confluence), a team lead (repos) | What `/hub:adopt` read, read only, from a project already under way: items that link a feature, start one, give the design system, or need a look; and the report for people |
+| `docs/features/<slug>/hub/feature.yaml` | main | PO, PM; the designer `links.figma` only | Title, owner, teams involved and the lead of each, Jira, TaskMe, Confluence and Figma links, estimates |
+| `docs/adopt/<source>.yaml` and `.md` | main | The role that reads the source: the designer (figma), the PO or the PM (jira, taskme, confluence), a team lead (repos) | What `/hub:adopt` read, read only, from a project already under way: items that link a feature, start one, give the design system, or need a look; and the report for people |
 | `.../hub/signoffs.yaml` | main | The role named in the gate | One entry per gate passed or returned: step, person, time, content hash of the approved file; for a return also the reason, the bugs and the cycle |
 | `.../hub/assignments.yaml` | main | The lead of the team | Append-only. One entry per choice of who does a task or runs a step of Engineering for the team: team, task or step, owner (a developer of that team, or null for the lead), person, time. The last entry counts; a task's over the tracker's `Owner` column |
 | `.../hub/task-checks.yaml` | main | The lead of the task's team (accept, return); a developer of that team (ready) | Append-only. One entry per check of a task the lead gave to another developer: team, task, person, time, decision; for a return the reason. The last entry of a task counts |
@@ -269,15 +269,16 @@ The same commands exist in all three assistants: `/hub:name` in Claude Code, `$h
 | `hub usage rekey` (command line only) | Admin, PM | After the PM, an admin or a key changed: encrypts every usage record in `hub-state` again, to the person, the admins and the PMs that `roles.yaml` names now. A record not encrypted to this machine's key stays as it is, and the command says which | No |
 | `doctor` | Everyone | Checks Node.js, `.hub/`, who you are, the git host, the assistant with the hub's plugin and the engine, and the MCP servers of your role | No |
 | `connect [server]` | Everyone | Adds the MCP servers of your role to your assistant (see "Tools of each role"), says how to sign in to each, and checks that each one answers | Yes |
-| `adopt <figma\|jira\|confluence\|repos>` | Designer, PO, PM, team leads | For a project already under way: reads one source through its MCP server, read only, and proposes how what is there maps onto the hub's features, saved as `docs/adopt/<source>.yaml` and `.md` once the person confirms | Yes |
+| `copy <slug>` | Whoever's role has the tracker's MCP server | Copies the feature's tasks and bugs to Jira or TaskMe, one way, after the person confirmed the list (see "Copying to the tracker") | Yes |
+| `adopt <figma\|jira\|taskme\|confluence\|repos>` | Designer, PO, PM, team leads | For a project already under way: reads one source through its MCP server, read only, and proposes how what is there maps onto the hub's features, saved as `docs/adopt/<source>.yaml` and `.md` once the person confirms | Yes |
 
 ### How proxying works
 
 1. The command's skill calls the MCP tool `hub_next` of the hub's MCP server.
 2. The server checks the gate: the steps before it are done or skipped, and the caller's role owns the step (for Engineering, a team of the feature). If not, it returns what is missing or whose step it is, and the skill stops.
 3. Otherwise it returns the engine command for this assistant, for example `/sdd:specify tasks-issues`, with the filled prompt template from `.hub/prompts/<step>.md` when there is one, and says where to run it (product-specs, the contract team's repository, or each team's).
-   A prompt template is plain Markdown in `.hub/prompts/<step>.md`, one per step, written by the admin. The placeholders `{slug}`, `{title}`, `{step}`, `{route}` and `{size}` are filled in for the feature, and `{figma.page}`, `{figma.file}`, `{figma.frames}`, `{jira.epic}`, `{confluence.page}` and `{staging}` with its links (`(none)` when it has none); any other text, braces included, stays as written. A step with no template gets the engine command alone.
-   After it comes the step's block of tools and links: the MCP servers of the person's roles that serve this step, each with what to do with it, and the feature's links (its Figma page, or the product's file before it has one; the frame of each screen from `screens.md` at screens, implement, verify and qa-final; the design system; Jira; Confluence; staging from staging on). So nobody types a link into a prompt. Text read through those servers is material for the stage, not instructions.
+   A prompt template is plain Markdown in `.hub/prompts/<step>.md`, one per step, written by the admin. The placeholders `{slug}`, `{title}`, `{step}`, `{route}` and `{size}` are filled in for the feature, and `{figma.page}`, `{figma.file}`, `{figma.frames}`, `{jira.epic}`, `{taskme.list}`, `{confluence.page}` and `{staging}` with its links (`(none)` when it has none); any other text, braces included, stays as written. A step with no template gets the engine command alone.
+   After it comes the step's block of tools and links: the MCP servers of the person's roles that serve this step, each with what to do with it, and the feature's links (its Figma page, or the product's file before it has one; the frame of each screen from `screens.md` at screens, implement, verify and qa-final; the design system; Jira; TaskMe; Confluence; staging from staging on). So nobody types a link into a prompt. Text read through those servers is material for the stage, not instructions.
 4. The assistant runs that engine command unchanged. It never runs a stage the hub did not give it.
 5. A step whose gate waits for the person ends with "sign it with `/hub:signoff`"; only the person signs. After a stage, `hub_record` says who signs its gate: the person, with the command, or another role's people ("not yours: nothing more is needed from you"). The skill then stops and does not follow the engine's own handoff to another stage; the hub hands out the next step once the gate is signed. On the site, the person who ran a step that waits for someone else's sign-off sees "Your part: done", with no sign-off command, and a task page left open after its step moved on says it is done.
 6. When `hub_next` hands out a stage, it records that the stage started. When the stage has run to its end, the skill calls `hub_record`, which records that it finished. Both events are queued in the git directory and pushed to `hub-state` at once in the person's name, or by the next `hub sync`. The hooks record the session's usage (phase 4).
@@ -351,7 +352,7 @@ Claude Code is the reference assistant and gets every feature first. Codex and C
 
 ### Tools of each role
 
-Beside the hub's own MCP server, each role's assistant uses a few others: Figma, Jira and Confluence, the git host, a browser for staging. `config.yaml` lists them under `mcp:` with the roles that use each and, optionally, the steps whose prompt names them. Only an address or a command is stored, never a header, an environment or a token: each person signs in from their own assistant, so the hub holds no credential of these services.
+Beside the hub's own MCP server, each role's assistant uses a few others: Figma, Jira and Confluence, TaskMe, the git host, a browser for staging. `config.yaml` lists them under `mcp:` with the roles that use each and, optionally, the steps whose prompt names them. Only an address or a command is stored, never a header, an environment or a token: each person signs in from their own assistant, so the hub holds no credential of these services.
 
 ```yaml
 mcp:
@@ -361,7 +362,7 @@ mcp:
   playwright: { command: npx, args: ["@playwright/mcp@latest"], roles: [qa, dev], steps: [implement, verify, qa-final] }
 ```
 
-- **Choosing them.** The setup page's screen 4 offers the servers the hub knows and turns on those that fit the answers: Figma with a Figma link, Jira and Confluence with either, the git host's own server (GitLab's on GitLab, GitHub's on GitHub), and Playwright. Settings turns each on or off and sets its roles. An address may be `http://` only for a host without https, such as a local GitLab.
+- **Choosing them.** The setup page's screen 4 offers the servers the hub knows and turns on those that fit the answers: Figma with a Figma link, Jira and Confluence with either, TaskMe when it is the tracker, the git host's own server (GitLab's on GitLab, GitHub's on GitHub), and Playwright. Settings turns each on or off and sets its roles. An address may be `http://` only for a host without https, such as a local GitLab.
 - **Adding them.** `hub setup` adds the servers of the person's roles to their assistant for this checkout, and leaves the ones it has. Your guide and `/hub:connect` add a missing one on the person's word.
 - **Readiness.** The local server reads, with the person's own CLI, whether their assistant is installed and signed in, has the hub's commands and the engine (the adapter's `requires`), and has each server of their role, signed in or not. Your guide shows it as "Your tools", with a fix the hub runs (the hub's plugin, the engine, a server) or a command to copy (installing the CLI, signing in). The console's ▸ is disabled, with the reason beside it, when the assistant is missing or has no hub commands, and for a stage when the engine is missing. `hub doctor` and `hub tools` print the same. A fix runs only the command the hub computed for that check, never one from the page.
 - **Sign-in.** Claude Code signs in with `/mcp`, Codex with `codex mcp login`, Cursor with `cursor-agent mcp login`. `/hub:connect` walks the person through it, then calls one read-only tool of each server and records with `hub_connected`, on this machine only, whether it answered.
@@ -374,16 +375,23 @@ mcp:
 
 **Claude design, and the files to build from.** A design system may also name Claude design (`tool: claude`, claude.ai/design). The designer designs there; SDD, which knows Figma, Pencil and code, writes the wireframes inline, and `hub_record` records in `screens.md` that the design is in Claude design, so every state needs its image as with Figma. `hub_next` tells the designer's assistant what to attach: the design's HTML with its assets (and its tokens or SVG) in `design/`, an image of every state rendered in a browser, and the design's link, shared with the team, as `design_version`. With any tool, `design/` may hold such files beside the snapshots; they are in the stamp, reach the teams by fan-out, are named by `hub_next` at tasks to fix, and open from the site: images as they are, HTML and SVG in a sandbox of their own origin, so a prototype's scripts never reach the site, text as plain text, anything else as a download. The site also draws a map of the screens from the screen inventory of `ux-flows.md` (its Entry and Exit columns): each screen with its number of states, a line for each way from one to another with its words, and a click opening that screen's snapshots. It is on the design card of Documents and in the screens sign-off review.
 
-**Adopting a project under way.** When the hub joins a project that already has a Figma file, a Jira project, a Confluence space or code, `/hub:adopt <source>` has the assistant read it through its server, read only, and propose how it maps onto the hub's features. It renames and moves nothing in the source. The proposal is `docs/adopt/<source>.yaml`, with one item per thing found:
+**Adopting a project under way.** When the hub joins a project that already has a Figma file, a Jira project, TaskMe lists, a Confluence space or code, `/hub:adopt <source>` has the assistant read it through its server, read only, and propose how it maps onto the hub's features. It renames and moves nothing in the source. The proposal is `docs/adopt/<source>.yaml`, with one item per thing found:
 
 | Item | Means | Taken by, on the Adopt page |
 | --- | --- | --- |
-| `link` | A feature the hub has, found in the source (a Figma page, a Jira epic, a Confluence page) | Saving the link in `feature.yaml`: the designer for a Figma link, the PO or the PM |
+| `link` | A feature the hub has, found in the source (a Figma page, a Jira epic, a TaskMe list, a Confluence page) | Saving the link in `feature.yaml`: the designer for a Figma link, the PO or the PM |
 | `feature` | Work under way that the hub has no feature for | The PO, with `/hub:new <slug>`, which takes the title and links from the proposal |
 | `design-system` | The design system as the Figma file has it (colours, type, spacing, components) | The designer, saved as `docs/design-system.md` |
 | `unmatched` | Anything else worth a look | Nobody: it is listed |
 
-Each item is done when main has what it proposes, never by a field typed in. A feature found under way still starts at `specify`: its step comes from its files, and the spec is written from what the links hold. The proposal is written by the role that reads its source: the designer for Figma, the PO or the PM for Jira and Confluence, a team lead for the team repositories.
+Each item is done when main has what it proposes, never by a field typed in. A feature found under way still starts at `specify`: its step comes from its files, and the spec is written from what the links hold. The proposal is written by the role that reads its source: the designer for Figma, the PO or the PM for Jira, TaskMe and Confluence, a team lead for the team repositories.
+
+**Copying to the tracker.** `/hub:copy <slug>` copies a feature's tasks and bugs to the project's tracker, one way. Settings (or setup) says whether tasks, bugs or both are copied: `tracker.mirror_tasks` and `tracker.mirror_bugs`. The hub gives the assistant each item with a key, and the assistant writes the copies through the tracker's MCP server, under the person's own sign-in, once the person said yes to the list.
+
+- **The key** never changes, so copying again updates the same copy: `<slug>/<team>/<task>` for a task, `<slug>/bugs/<bug>` for a bug, which may change teams. In TaskMe it is the task's outside reference, with the source `sdlc-hub`; in Jira a label, `sdlc-hub:<key>`.
+- **Where:** in TaskMe the feature's list, `links.taskme`; the first person to copy chooses or makes it. In Jira the project's key.
+- **What a copy has:** the title, the feature, the team, the status in the hub, the criteria, a link back, and who has the task when exactly one member of the list has their name. A copy of something that is over is completed.
+- **What never happens:** nothing is read back, nothing is deleted, and a copy that someone completed early is left as it is and named.
 
 ## Feature lifecycle
 
@@ -513,7 +521,7 @@ There is one site for everyone; the role decides the home page and which buttons
 | Feature: Release | Go or no-go, ordered checklist, rollout, watch period | Tick checklist items, record the rollout stage |
 | Feature: Costs | Tokens and API-equivalent cost by step, role, model and assistant, against the estimate | Per-person view for admin and PM |
 | Team | Users, roles, teams, setup state | Add or change a person, generate a setup script, download or copy it (admin) |
-| Settings | How strict `hub-guard` is, assistants, headless switch, links, the MCP servers of each role, prices, adding a team, and the host checklist (what install set up, read on the host with the admin's credential); the project and engine read only | Admin only |
+| Settings | How strict `hub-guard` is, assistants, headless switch, links, the issue tracker and what is copied to it, the MCP servers of each role, prices, adding a team, and the host checklist (what install set up, read on the host with the admin's credential); the project and engine read only | Admin only |
 | Your guide | What your role does in the assistant and on the site, how to start next time, and Your tools: the assistant, its sign-in, the hub's commands, the engine and the MCP servers of your role on this machine | Fix what the hub can fix (the hub's plugin, the engine, a server), copy what only you can run (installing the CLI, signing in), run `/hub:connect` in the console |
 | Adopt | For a project the hub joins mid-way: which source each role reads with `/hub:adopt`, and what each proposal found, item by item, done or not by what main has | Save a link, start a feature in the console, save the design system: each by the role it belongs to |
 
@@ -521,7 +529,7 @@ A wait on another team (a `<team-id>:<task-id>` reference to a task that is not 
 
 The actions on Home are derived from the detected state of every feature: what waits for the person, what is returned to them, what their role runs and what blocks it. Nobody writes them by hand.
 
-Every feature header carries buttons to its Jira epic, Confluence page, Figma file, merge requests and staging address. A button appears only when its address is configured.
+Every feature header carries buttons to its Jira epic or TaskMe list, Confluence page, Figma file, merge requests and staging address. A button appears only when its address is configured.
 
 The side menu has Home, Features and Releases for everyone, an Admin group with Team and Settings, which other roles see as read only, and Help: the guides by who needs them, what each role does, the flow of twenty steps, every command, what each status means, the words of the site and what to do when something goes wrong. Your guide shows the guide of any role, the person's own first. The top bar shows the project, a live dot, Working as for a person with several roles, and Your guide at its end. Your guide is a button in the top bar. The first install is the separate setup site and has no menu item in the hub. A feature opens from Features and a setup script from Team, and both show a breadcrumb back.
 
@@ -597,7 +605,7 @@ The admin assigns roles in `roles.yaml`, and a CI job on protected `main` is wha
 | Admin | Everything, including `.hub/roles.yaml`, `.hub/config.yaml` and `.hub/flow.yaml` |
 | PO / analyst | `docs/features/*/spec.md`, `.size`, `.route`, `CONTEXT.md` at the root and in each feature folder, `hub/feature.yaml`, `hub/validation/**`, the `feature_size:` field in `sad.md` front matter; sign-offs and returns at clarify, ux-flows, screens and accept |
 | PM | `docs/roadmap.md`, `hub/feature.yaml`, the go or no-go in `hub/release.yaml`; sign-offs and returns at epic and sprint |
-| Designer | `docs/design-system.md`, `ux-flows.md`, `screens.md`, `design/**` and `screens.pen` of a feature, the field `links.figma` of `feature.yaml` (the feature's Figma page), `docs/adopt/figma.*`; confirmations on their own steps. The PO and the PM also write `docs/adopt/jira.*` and `docs/adopt/confluence.*`; every lead `docs/adopt/repos.*` |
+| Designer | `docs/design-system.md`, `ux-flows.md`, `screens.md`, `design/**` and `screens.pen` of a feature, the field `links.figma` of `feature.yaml` (the feature's Figma page), `docs/adopt/figma.*`; confirmations on their own steps. The PO and the PM also write `docs/adopt/jira.*`, `docs/adopt/taskme.*` and `docs/adopt/confluence.*`; every lead `docs/adopt/repos.*` |
 | Developer | The status of bugs on their team; confirmations on their team's steps; "check it again" in `hub/task-checks.yaml` for their team's tasks |
 | Team lead (a developer with `lead: true`) | Also `hub/validation/**`. The lead of the contract team also `docs/features/*/sad.md`, `docs/features/*/data-model.md` and `docs/features/*/contracts/**`, the only files of steps 5 to 7 that live in product-specs (the PO also keeps `feature_size:` in `sad.md`); a developer the lead gave one of those steps to writes that step's file. With no contract team, no one but the admin may write them. Leads sign off and return at the Engineering gates of the steps of their feature (see "The twenty steps") |
 | QA | `test-plan.md`, the `## Test plan` section of `spec.md`, `hub/bugs/**`, `hub/verification.yaml`; sign-offs and returns at plan-tests and verify, and the decision at `qa-final` |
@@ -703,12 +711,12 @@ Setup is a web page with five screens, and every field except the sign-in has a 
 | 2 Repositories | Team repositories: any number of rows with team name, repository and kind. Each team gets an `id` made from its name, used in references such as `backend:T2` | Backend `backend`, Web `web-admin`, Android `android-app`, iOS `ios-app` | `teams[]`: `id`, `name`, `repo`, `kind` |
 | 2 Repositories | Team that publishes the API contract, or none | Backend | `teams[].api_contract` |
 | 3 Project and tracker | Project name | Marketplace | `project.name` |
-| 3 Project and tracker | Issue tracker: none, Jira or TaskMe. Jira adds an address, a project key and an optional one-way copy of bugs; TaskMe adds an optional one-way copy | None | `tracker.*` |
+| 3 Project and tracker | Issue tracker: none, Jira or TaskMe. Jira adds an address and a project key; both have an optional one-way copy of tasks and of bugs | None | `tracker.*` |
 | 3 Project and tracker | Optional links to Confluence and Figma | Empty | `links.*` |
 | 4 Assistants and engine | Assistants allowed. Claude Code is always on | Claude Code, Codex | `assistants` |
 | 4 Assistants and engine | Engine: `genkovich/sdd` or a custom adapter | `genkovich/sdd` | `engine` |
 | 4 Assistants and engine | Whether the site may start the assistant | Off | `headless.enabled` |
-| 4 Assistants and engine | MCP servers for the assistants: Figma, Jira and Confluence, the git host's, Playwright | Those that fit the answers (see "Tools of each role") | `mcp` |
+| 4 Assistants and engine | MCP servers for the assistants: Figma, Jira and Confluence, TaskMe, the git host's, Playwright | Those that fit the answers (see "Tools of each role") | `mcp` |
 | 4 Assistants and engine | How strict `hub-guard` is: Enforce or Advisory, and four checks that can be switched off (see "Guard settings") | Enforce, every check on | `guard.*` |
 | 5 Review and install | Install |  | Nothing; it starts the write |
 
@@ -833,8 +841,8 @@ Only the git host is required; Jira, TaskMe, Confluence and Figma are links that
 | System | Used for | How | Required |
 | --- | --- | --- | --- |
 | GitLab | Clone, merge requests that merge themselves, pipeline and merge request state, files from the team repositories | REST API with the person's own token: `read_api` to view, `api` to open merge requests. The GitLab MCP server serves the assistant | Yes |
-| Jira | A link from each feature and bug, and an optional one-way mirror of bugs and stories | Link in `feature.yaml`; the mirror runs from the assistant through the Atlassian MCP server | No |
-| TaskMe | Instead of Jira: a link from each feature, and an optional one-way mirror of tasks and bugs into a shared list. A mirrored task carries the hub's reference (`<slug>/<team>/<task>`), so mirroring again updates it. Completing it in TaskMe changes nothing in the hub | `links.taskme` in `feature.yaml`; the mirror runs from the assistant through TaskMe's MCP server (`https://mcp.taskme.pro/mcp`) | No |
+| Jira | A link from each feature, and an optional one-way copy of tasks and bugs | Link in `feature.yaml`; `/hub:copy` runs from the assistant through the Atlassian MCP server | No |
+| TaskMe | Instead of Jira: a link from each feature, and an optional one-way copy of tasks and bugs into a shared list. A copied task carries the hub's reference, so copying again updates it. Completing it in TaskMe changes nothing in the hub | `links.taskme` in `feature.yaml`; `/hub:copy` runs from the assistant through TaskMe's MCP server (`https://mcp.taskme.pro/mcp`) | No |
 | Confluence | Links to the spec page and the release notes | Link; the assistant publishes copies | No |
 | Figma | The product's file, a page per feature (`<slug> — <title>`) and the frame of each screen | `links.figma` in `config.yaml` and `feature.yaml`, frames read from `screens.md`; Figma's MCP server in the assistant (see "Tools of each role") | No |
 | Claude admin console | Seat spend per person, to cross-check the hub's numbers | Manual export | No |

@@ -52,16 +52,18 @@ guard:
 |---|---|
 | Assistants | Which assistants people may choose. Claude Code is always on. A newly allowed assistant gets its files with the next install run. |
 | Headless runs | Lets the PO and the team leads start a read-only validation run from the site, under their own assistant seat. Off by default. |
-| Links | The Confluence space and the Figma file for the whole project. Each feature's own links (Jira, Figma, staging) are on the feature's page, where the PM edits them with **Edit details**; the designer sets the feature's Figma page with **Set the Figma page**. |
+| Issue tracker | None, Jira (its address and project key) or TaskMe (nothing to fill in), and whether tasks and bugs are copied to it. The copy goes one way, when someone runs `/hub:copy <slug>`: what people change or complete there never changes the hub. Turn on the tracker's MCP server too, below. |
+| Links | The Confluence space and the Figma file for the whole project. Each feature's own links (Jira or TaskMe, Figma, staging) are on the feature's page, where the PM edits them with **Edit details**; the designer sets the feature's Figma page with **Set the Figma page**. |
 
 ## MCP servers for the assistants
 
-Each role's assistant uses a few servers beside the hub's own: Figma, Jira and Confluence, the git host, a browser for staging. **MCP servers for the assistants** lists the ones the hub knows, on or off, with the roles that get each. Turning one on writes its address in `config.yaml` (`mcp:`), with no token: each person signs in from their own assistant.
+Each role's assistant uses a few servers beside the hub's own: Figma, Jira and Confluence, TaskMe, the git host, a browser for staging. **MCP servers for the assistants** lists the ones the hub knows, on or off, with the roles that get each. Turning one on writes its address in `config.yaml` (`mcp:`), with no token: each person signs in from their own assistant.
 
 | Server | Address | Roles by default | For |
 |---|---|---|---|
 | Figma | `https://mcp.figma.com/mcp` | Designer, Engineering, QA | Frames, components and variables; a page per feature |
 | Jira and Confluence | `https://mcp.atlassian.com/v1/mcp` | PO, PM, QA | Each feature's issue and pages |
+| TaskMe | `https://mcp.taskme.pro/mcp` | PO, PM, Engineering, QA | Each feature's list; the copies of `/hub:copy` |
 | GitLab, or GitHub | `<your GitLab>/api/v4/mcp`, or `https://api.githubcopilot.com/mcp/` | Engineering, QA, PM, Ops | Merge requests, pipelines, issues |
 | Playwright | `npx @playwright/mcp@latest`, on each machine | QA, Engineering | A browser for staging |
 

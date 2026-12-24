@@ -51,7 +51,7 @@ export function YourTools() {
         )}
       </div>
       <p class="muted">
-        What your assistant needs for the hub on this machine, and the MCP servers of your role. Each stage is told which of them it can use and the feature's links, so you never paste a Figma link or a Jira key. You sign in to each server from {name}: the hub keeps no password or token.
+        What your assistant needs for the hub on this machine, and the MCP servers of your role. Each stage is told which of them it can use and the feature's links, so you never paste a link or an issue key. You sign in to each server from {name}: the hub keeps no password or token.
       </p>
       {r ? (
         <ul class="gates tools" id="tools-list">

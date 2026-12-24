@@ -393,6 +393,33 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator('.fhead a.btn[href*="node-id=40-0"]')).toHaveText("Figma ↗", { timeout: 20_000 });
   });
 
+  test("the admin moves the project from Jira to TaskMe on Settings; the PM then links a feature to its TaskMe list", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${DEMO}/settings?as=nazar.t`);
+    await expect(page.locator("#set-tracker-type")).toHaveValue("jira");
+    await page.fill("#set-jira-key", "");
+    await expect(page.locator("#set-save")).toBeDisabled();
+    await expect(page.locator(".reason", { hasText: "Jira needs an address and a project key" })).toBeVisible();
+    await page.selectOption("#set-tracker-type", "taskme");
+    await page.check("#set-copy-tasks");
+    await expect(page.locator("#set-tracker .note")).toContainText("Also turn on TaskMe");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.click("#set-save");
+    await expect(page.locator("#set-project")).toContainText("TaskMe", { timeout: 20_000 });
+    await page.click('[data-mcp-toggle="taskme"]');
+    await expect(page.locator('[data-mcp="taskme"] .pill')).toHaveText("on", { timeout: 20_000 });
+    await expect(page.locator("#set-tracker .note")).toHaveCount(0);
+
+    await page.goto(`${DEMO}/guide?as=nazar.t&role=pm`);
+    await expect(page.locator("#main")).toContainText("/hub:copy <slug>");
+
+    await page.goto(`${DEMO}/features/bulk-order-export?as=nazar.t`);
+    await page.click("#edit-details");
+    await page.fill("#df-taskme", "https://app.taskme.pro/list?id=l-7");
+    await page.click("#df-save");
+    await expect(page.locator('a.btn[href="https://app.taskme.pro/list?id=l-7"]')).toHaveText("TaskMe ↗", { timeout: 20_000 });
+  });
+
   test("the admin turns an MCP server off for the assistants on Settings; it merges", async ({ page }) => {
     await page.goto(`${DEMO}/settings?as=nazar.t`);
     await page.waitForSelector("#set-mcp");

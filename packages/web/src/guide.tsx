@@ -16,7 +16,11 @@ export function Guide() {
   const asked = hereQuery().get("role");
   const shown = asked && ALL_ROLES.includes(asked) ? asked : role;
   const yours = roles.includes(shown);
-  const cmds = ROLE_CMDS[shown] ?? [];
+  // The commands about a tracker, for the one this project uses.
+  const t = project.tracker;
+  const cmds = (ROLE_CMDS[shown] ?? [])
+    .filter(([c]) => c !== "copy" || (t.type !== "none" && (!!t.mirror_tasks || !!t.mirror_bugs)))
+    .map((x): typeof x => (x[0] === "adopt" && x[1] === "jira" && t.type === "taskme" ? ["adopt", "taskme", "map the work already in TaskMe onto features"] : x));
   const site = ROLE_SITE[shown] ?? [];
   const others = roles.filter((r) => r !== shown);
   // What may be changed: for your own guide all your roles together, for another role that role's paths.

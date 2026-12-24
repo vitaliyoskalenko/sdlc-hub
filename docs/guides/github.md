@@ -69,7 +69,7 @@ The setup site opens at `http://127.0.0.1:4173/setup`. It has five screens:
 
 1. **Git host.** Choose GitHub. The address is `github.com`, or your Enterprise Server. Paste the token and sign in.
 2. **Repositories.** The organization, the specifications repository, and one row per team repository. Mark the team that publishes the API contract, if any.
-3. **Project and tracker.** The project name, and Jira if you use it.
+3. **Project and tracker.** The project name, and Jira or TaskMe if you use one.
 4. **Assistants and engine.** Which assistants people may use (Claude Code is always on), the engine, whether the site may start a read-only validation run, and how strict `hub-guard` is (see [Settings](settings.md)). Choose **Advisory** here if you install private repositories on GitHub Free.
 5. **Review and install.** Setup runs its checks first:
    - your owner role;

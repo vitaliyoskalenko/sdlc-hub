@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { guardSettings, loadProject, memorySource, parseConfig } from "@sdlc-hub/core";
-import { configYaml, hubFiles, hubOwnedFiles, keepAdminFiles, hubGuardCi, hubReportJob, problem, reportStage, teamId, withBlock, withIgnore, withInclude, type SetupAnswers } from "../src/index.ts";
+import { answersOf, configYaml, hubFiles, hubOwnedFiles, keepAdminFiles, hubGuardCi, hubReportJob, problem, reportStage, teamId, withBlock, withIgnore, withInclude, type SetupAnswers } from "../src/index.ts";
 
 export const ANSWERS: SetupAnswers = {
   host: "gitlab",
@@ -175,6 +175,15 @@ describe("the MCP servers in config.yaml at install", () => {
     const c = parseConfig(configYaml(ANSWERS), "c").value!;
     expect(Object.keys(c.mcp!)).toEqual(["atlassian", "gitlab", "playwright"]);
     expect(c.mcp!["gitlab"]).toMatchObject({ url: "https://gitlab.example.com/api/v4/mcp", roles: ["dev", "qa", "pm", "ops"] });
+  });
+
+  it("have TaskMe's with TaskMe, which needs no address, and keep what is copied", () => {
+    const a: SetupAnswers = { ...ANSWERS, tracker: { type: "taskme", mirror: false, mirrorTasks: true } };
+    expect(problem(a, 2)).toBe("");
+    const c = parseConfig(configYaml(a), "c").value!;
+    expect(c.tracker).toEqual({ type: "taskme", mirror_bugs: false, mirror_tasks: true });
+    expect(Object.keys(c.mcp!)).toEqual(["taskme", "gitlab", "playwright"]);
+    expect(answersOf(c).tracker).toEqual(a.tracker);
   });
 
   it("are the ones chosen, those that fit the host only, and none when none", () => {

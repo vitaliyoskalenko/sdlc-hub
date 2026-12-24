@@ -114,6 +114,7 @@ export function Feature({ slug, tab, params }: { slug: string; tab: string; para
             {(
               [
                 [links.jira ? (jiraKey(links.jira) ?? "Jira") : "Jira", links.jira],
+                ["TaskMe", links.taskme],
                 ["Confluence", links.confluence],
                 ["Figma", links.figma],
                 ["Staging", links.staging],
@@ -595,7 +596,7 @@ export function stagePrompt(project: ReturnType<typeof useApp>["project"], assis
   const slug = detail.state.slug;
   const hint = STEP[s.id]?.hint;
   const engine = s.stages.map((stage) => engineCmd(project.engine.invoke[assistant], stage, slug));
-  const prompt = s.llm ? [...engine, ...(hint ? ["", hint] : []), "", `Feature: ${detail.summary.title} (${slug}).${detail.feature?.links?.jira ? ` Jira: ${detail.feature.links.jira}.` : ""}`].join("\n").trim() : "";
+  const prompt = s.llm ? [...engine, ...(hint ? ["", hint] : []), "", `Feature: ${detail.summary.title} (${slug}).${detail.feature?.links?.jira ? ` Jira: ${detail.feature.links.jira}.` : ""}${detail.feature?.links?.taskme ? ` TaskMe: ${detail.feature.links.taskme}.` : ""}`].join("\n").trim() : "";
   return { engine, prompt };
 }
 
@@ -905,6 +906,7 @@ function Flow({ detail, params }: { detail: FeatureDetail; params: URLSearchPara
 
 const LINKS = [
   ["jira", "Jira"],
+  ["taskme", "TaskMe"],
   ["confluence", "Confluence"],
   ["figma", "Figma"],
   ["staging", "Staging"],
@@ -937,10 +939,10 @@ function DetailsForm({ slug, title, links, teams, ui, jira, close }: { slug: str
           <span>Title</span>
           <input type="text" id="df-title" value={t} onInput={(e) => setT((e.target as HTMLInputElement).value)} />
         </label>
-        {LINKS.map(([k, label]) => (
+        {LINKS.filter(([k]) => (k !== "jira" && k !== "taskme") || !!links[k] || project.tracker.type === k || (k === "jira" && project.tracker.type === "none")).map(([k, label]) => (
           <label class="fld" key={k}>
             <span>{label}</span>
-            <input type="text" inputMode="url" id={`df-${k}`} value={l[k]} placeholder={k === "jira" && key ? `${key} or https://` : "https://"} onInput={(e) => setL({ ...l, [k]: (e.target as HTMLInputElement).value })} />
+            <input type="text" inputMode="url" id={`df-${k}`} value={l[k]} placeholder={k === "jira" && key ? `${key} or https://` : k === "taskme" ? "https://app.taskme.pro/list?id=…" : "https://"} onInput={(e) => setL({ ...l, [k]: (e.target as HTMLInputElement).value })} />
           </label>
         ))}
       </div>
@@ -979,7 +981,7 @@ function DetailsForm({ slug, title, links, teams, ui, jira, close }: { slug: str
         </label>
       </fieldset>
       <p class="note">
-        The PM names the teams and their leads, and whether there is a user interface, at the epic step. Each link opens this feature's own page: its Jira issue, its Confluence page, its Figma file, its staging address.
+        The PM names the teams and their leads, and whether there is a user interface, at the epic step. Each link opens this feature's own page: {project.tracker.type === "taskme" ? "its TaskMe list" : "its Jira issue"}, its Confluence page, its Figma file, its staging address.
         {key && (
           <>
             {" "}
