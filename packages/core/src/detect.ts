@@ -39,6 +39,11 @@ export interface ProjectView {
   teamCloneAhead?(team: string, slug: string): boolean;
   /** The person's clone is on feat/<slug> and every commit of it is pushed: what they pushed waits for the pipeline. */
   teamClonePushed?(team: string, slug: string): boolean;
+  /**
+   * A file as it is on `main` for everyone, when `specs` is one person's checkout and can hold work not saved yet.
+   * Undefined when the file is not on main, or this checkout knows no remote main.
+   */
+  savedText?(path: string): string | undefined;
   /** The current time, ISO 8601. */
   now: string;
 }
@@ -233,6 +238,9 @@ interface ActiveReturn {
   at: string;
   reason: string;
   user: string;
+  /** The file the return was about, as it was then; only when the step that wrote it is the one that reworks it. */
+  file?: string;
+  hash?: string;
 }
 
 export function detectFeature(project: Project, view: ProjectView, slug: string): FeatureState {
@@ -344,8 +352,10 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
   for (const s of flow.steps) {
     const decisions = signoffs.filter((e) => e.step === s.id && (e.decision === "pass" || e.decision === "return")).sort(byTime);
     const last = decisions.at(-1);
-    if (last?.decision === "return")
-      activeReturns.push({ gate: s.id, to: last.returns_to ?? s.gate?.returns_to ?? s.id, at: last.at, reason: last.reason ?? "", user: last.user });
+    if (last?.decision === "return") {
+      const to = last.returns_to ?? s.gate?.returns_to ?? s.id;
+      activeReturns.push({ gate: s.id, to, at: last.at, reason: last.reason ?? "", user: last.user, ...(to === s.id && last.file && last.hash ? { file: last.file, hash: last.hash } : {}) });
+    }
   }
   const reopenedAt = (stepId: string): string | undefined => {
     const i = index.get(stepId)!;
@@ -574,10 +584,12 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     const gateEval = step.gate && step.gate.role !== "auto" ? signoffEval(step.id) : undefined;
 
     // Reworked: the stage finished again after the return, and its result is published (a team's snapshot newer than
-    // that finish). The gate then waits for its signers again.
+    // that finish). The gate then waits for its signers again. A file that is still the one sent back is no rework,
+    // whatever the event says: the result may never have been saved.
     const lastRun = lastEvent(step.id);
+    const returnedFile = ret?.file ? (view.savedText?.(ret.file) ?? view.specs.read(ret.file)) : undefined;
     const reworked =
-      !!ret && lastRun?.event === "finished" && lastRun.at > ret.at && level === "full" && (!es || es.in === "specs" || sourcesFor(es.in).every((t) => t.source !== "hub-state" || (t.snapshot?.generated_at ?? "") >= lastRun.at));
+      !!ret && !(returnedFile !== undefined && contentHash(returnedFile) === ret.hash) && lastRun?.event === "finished" && lastRun.at > ret.at && level === "full" && (!es || es.in === "specs" || sourcesFor(es.in).every((t) => t.source !== "hub-state" || (t.snapshot?.generated_at ?? "") >= lastRun.at));
     // Or whoever reworks it answered that nothing had to change, and why.
     const reply = ret ? signoffs.filter((e) => e.step === step.id && e.decision === "reply" && e.at > ret.at).sort(byTime).at(-1) : undefined;
     if (ret && gateEval?.level !== "full" && !reworked && !(reply && level === "full")) {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { contentHash } from "../src/content/hash.ts";
 import { detectFeature, listFeatures, loadProject, memorySource, type FileSource, type ProjectView } from "../src/index.ts";
 import { fixtures } from "@sdlc-hub/fixtures";
 import type { Files, Fixture } from "@sdlc-hub/fixtures";
@@ -312,6 +313,22 @@ describe("a step of Engineering a lead gave to a developer", () => {
     expect(at("2026-10-07T15:00:00Z", "2026-10-07T12:30:00Z").status).toBe("returned");
     // Published: the gate waits again.
     expect(at("2026-10-07T15:00:00Z", "2026-10-07T15:30:00Z")).toMatchObject({ status: "signoff", waitingOn: ["taras.m"], reason: "Reworked after the return: AC-03 needs a time limit" });
+  });
+
+  it("after a return, a file that is still the one sent back is not a rework, whatever the assistant recorded", () => {
+    const id = "tasks-issues";
+    const file = `docs/features/${id}/screens.md`;
+    const log = `docs/features/${id}/hub/signoffs.yaml`;
+    const at = (main: Files) => {
+      const view = viewOf({ ...f, main, hubState: { ...f.hubState, [`features/${id}/events.jsonl`]: '{"step":"screens","event":"finished","role":"designer","assistant":"claude","at":"2026-12-02T10:00:00Z"}\n' } });
+      return detectFeature(loadProject(view.specs).value!, view, id).steps.find((x) => x.id === "screens")!;
+    };
+    const main = { ...f.main, [log]: `${f.main[log]}- step: screens\n  user: olena.k\n  at: 2026-12-01T10:00:00Z\n  file: ${file}\n  hash: ${contentHash(f.main[file]!)}\n  decision: return\n  reason: "Draw the screens in Figma"\n  cycle: 1\n` };
+    expect(at(main)).toMatchObject({ status: "returned", waitingOn: ["daria.l"] });
+    expect(at({ ...main, [file]: `${f.main[file]}\nDrawn in Figma.\n` })).toMatchObject({ status: "signoff", waitingOn: ["olena.k"], reason: "Reworked after the return: Draw the screens in Figma" });
+    // Reworked in the designer's own checkout, and not saved: still returned, for the designer too.
+    const own = viewOf({ ...f, main: { ...main, [file]: `${f.main[file]}\nDrawn in Figma.\n` }, hubState: { ...f.hubState, [`features/${id}/events.jsonl`]: '{"step":"screens","event":"finished","role":"designer","assistant":"claude","at":"2026-12-02T10:00:00Z"}\n' } });
+    expect(detectFeature(loadProject(own.specs).value!, { ...own, savedText: (p) => (main as Files)[p] }, id).steps.find((x) => x.id === "screens")!.status).toBe("returned");
   });
 
   it("after a return, an answer that nothing had to change asks the gate's signers again", () => {

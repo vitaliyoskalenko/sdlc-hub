@@ -14,6 +14,16 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **Why:** The first copy to the real TaskMe put tasks of three teams with the same number and title in one list, told apart only in their details.
 - **By:** Owner.
 
+### A returned step counts as reworked only when the returned file changed
+- **Decision:** After a return, the hub compares the file with the hash kept in the return. While it is the same, the step stays returned and waits on whoever reworks it, even if an assistant recorded the stage as finished. An answer that nothing had to change (`hub_reply`) works as before.
+- **Why:** On low-stock-alerts, Daria's screens were finished in her clone but never saved. The recorded event made the site ask Olena to sign off the draft she had sent back, and told Daria nothing was waiting for her.
+- **By:** Proposed, found while running the cycle.
+
+### The screens sign-off review shows every state
+- **Decision:** The review dialog shows the snapshot of every state, as Documents does. It showed the first four of each screen and did not say so.
+- **Why:** The sign-off covers all the snapshots. On low-stock-alerts the PO would have approved 44 states after seeing 20, without the later ones, such as the empty and error states.
+- **By:** Proposed, found while running the cycle.
+
 ## 2026-10-26: Revision 97, a person is asked to connect a server where they work
 
 ### Connect your tools on Home, on the steps that use the server, and on Your guide

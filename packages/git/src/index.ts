@@ -301,6 +301,7 @@ export function openProject(root: string, opts: OpenOptions = {}): OpenProject {
       if (!dir || git(dir, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim() !== `feat/${slug}`) return false;
       return git(dir, ["rev-parse", "--verify", "-q", `refs/remotes/origin/feat/${slug}`]) !== undefined && Number(git(dir, ["rev-list", "--count", "HEAD", "--not", "--remotes"])?.trim() || "0") === 0;
     },
+    savedText: (path) => git(root, ["show", `refs/remotes/origin/main:${path}`]),
     now: opts.now ?? new Date().toISOString(),
   };
   return { root, view, ...(loaded.value ? { project: loaded.value } : {}), issues: loaded.issues };

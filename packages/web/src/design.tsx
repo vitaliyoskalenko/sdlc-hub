@@ -91,7 +91,7 @@ export function DesignCard({ detail, compact = false }: { detail: FeatureDetail;
               {shots[0]?.name ? ` — ${shots[0].name}` : ""}
             </b>
             <div class="shotgrid">
-              {(compact ? shots.slice(0, 4) : shots).map((x) => (
+              {shots.map((x) => (
                 <figure key={x.path}>
                   <a href={assetUrl(slug, x.path)} target="_blank" rel="noopener noreferrer">
                     <img src={assetUrl(slug, x.path)} alt={`${s} ${x.state}`} loading="lazy" />
