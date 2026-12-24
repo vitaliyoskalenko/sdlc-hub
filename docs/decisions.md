@@ -4,6 +4,11 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 
 ## 2026-12-24: Revision 98, TaskMe can be the issue tracker
 
+### What was shipped stays shipped
+- **Decision:** `hub report` keeps a team's merged merge request in every later snapshot: from main, and from the feature's branch while a fix has no merge request yet. When no earlier record has it, main reads it from the host's merge commit.
+- **Why:** In the cycle the fix of a bug was merged, then the shared files. The second run of main dropped the merge request, and the feature fell from step 16 back to step 14, `ship`, with QA's sign-off no longer possible.
+- **By:** Proposed.
+
 ### A bug is somebody's next action
 - **Decision:** Home, the Now strip and "what is next" in the assistant tell the lead of the team that owns a bug to fix it, and tell QA to retest it once its status is retest. While every criterion has a verdict and only failures with open bugs are left, verify waits for the lead who fixes, not for QA. A bug's steps can be read on the site.
 - **Why:** In the cycle QA filed a bug and the web lead's Home said "nothing is waiting for you"; their assistant said verify was not theirs. QA was still asked to act.

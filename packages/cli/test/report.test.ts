@@ -78,6 +78,34 @@ describe("hub report", () => {
     expect(parseTeamSnapshot(read(specs, "features/bulk-order-export/teams/web.json"), "web.json").value?.mr).toEqual({ iid: 6, state: "merged" });
   });
 
+  it("keeps it on every later run of main, and while a fix is pushed but has no merge request yet", () => {
+    const { specs, team } = repos();
+    const opts = { team: "web", cwd: team, specsUrl: specs, push: true };
+    const mr = () => parseTeamSnapshot(read(specs, "features/bulk-order-export/teams/web.json"), "web.json").value?.mr;
+    const main = { env: { CI_COMMIT_REF_NAME: "main", CI_DEFAULT_BRANCH: "main" }, branches: () => ["main"] };
+    report({ ...opts, now: "2026-10-08T10:00:00Z", env: { CI_COMMIT_REF_NAME: "feat/bulk-order-export", CI_OPEN_MERGE_REQUESTS: "shop/web-admin!6" } });
+    report({ ...opts, ...main, now: "2026-10-09T10:00:00Z" });
+    // The shared files merge next: another run of main.
+    report({ ...opts, ...main, now: "2026-10-10T10:00:00Z" });
+    expect(mr()).toEqual({ iid: 6, state: "merged" });
+    report({ ...opts, now: "2026-10-11T10:00:00Z", env: { CI_COMMIT_REF_NAME: "feat/bulk-order-export" } });
+    expect(mr()).toEqual({ iid: 6, state: "merged" });
+    report({ ...opts, now: "2026-10-11T11:00:00Z", env: { CI_COMMIT_REF_NAME: "feat/bulk-order-export", CI_OPEN_MERGE_REQUESTS: "shop/web-admin!9" } });
+    expect(mr()).toEqual({ iid: 9, state: "opened" });
+  });
+
+  it("reads the merge request from main's own merge commit when no earlier record has it", () => {
+    for (const message of ["Merge branch 'feat/bulk-order-export' into 'main'\n\nExport\n\nSee merge request shop/web-admin!12", "Merge pull request #12 from shop/feat/bulk-order-export"]) {
+      const { specs, team } = repos();
+      git(team, "checkout", "-q", "-b", "feat/bulk-order-export");
+      git(team, "commit", "-q", "--allow-empty", "-m", "work");
+      git(team, "checkout", "-q", "main");
+      git(team, "merge", "-q", "--no-ff", "-m", message, "feat/bulk-order-export");
+      report({ team: "web", cwd: team, specsUrl: specs, push: true, now: "2026-10-09T10:00:00Z", env: { CI_COMMIT_REF_NAME: "main", CI_DEFAULT_BRANCH: "main" }, branches: () => ["main"] });
+      expect(parseTeamSnapshot(read(specs, "features/bulk-order-export/teams/web.json"), "web.json").value?.mr).toEqual({ iid: 12, state: "merged" });
+    }
+  });
+
   it("says nothing from any other branch, such as the merge request of shared files", () => {
     const { specs, team } = repos();
     const r = report({ team: "web", cwd: team, specsUrl: specs, push: true, env: { CI_COMMIT_REF_NAME: "hub/fanout", CI_DEFAULT_BRANCH: "main", CI_OPEN_MERGE_REQUESTS: "shop/web-admin!2" }, now: "2026-10-08T10:00:00Z" });

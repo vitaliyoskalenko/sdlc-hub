@@ -77,6 +77,19 @@ function mrOf(env: ReportOptions["env"]): TeamSnapshot["mr"] {
   return Number.isInteger(iid) ? { iid, state: "opened" } : null;
 }
 
+/** On main: the merge request that brought the feature's branch in, from the host's merge commit in the log. */
+function mergedOf(cwd: string, slug: string): TeamSnapshot["mr"] {
+  const r = spawnSync("git", ["log", "--merges", "--format=%B%x00"], { cwd, encoding: "utf8" });
+  for (const m of r.status === 0 ? r.stdout.split("\0") : []) {
+    // GitLab: Merge branch 'feat/x' into 'main' … See merge request group/project!12. GitHub: Merge pull request #12 from org/feat/x.
+    const gitlab = m.includes(`Merge branch 'feat/${slug}' into`) ? /^See merge request \S+!(\d+)$/m.exec(m) : null;
+    const github = /^\s*Merge pull request #(\d+) from [^/\s]+\/(\S+)$/m.exec(m);
+    const iid = gitlab?.[1] ?? (github?.[2] === `feat/${slug}` ? github[1] : undefined);
+    if (iid) return { iid: Number(iid), state: "merged" };
+  }
+  return null;
+}
+
 const withoutTime = (s: string) => {
   try {
     const { generated_at: _t, ...rest } = JSON.parse(s) as Record<string, unknown>;
@@ -94,7 +107,7 @@ export function report(o: ReportOptions): ReportResult {
   const onMain = !featureOf(o.env.CI_COMMIT_REF_NAME);
   const snapshots: TeamSnapshot[] = [];
   for (const slug of slugs) {
-    const r = buildTeamSnapshot({ team: o.team, slug, source, commit: o.env.CI_COMMIT_SHA ?? null, now: o.now, mr: mrOf(o.env) });
+    const r = buildTeamSnapshot({ team: o.team, slug, source, commit: o.env.CI_COMMIT_SHA ?? null, now: o.now, mr: mrOf(o.env) ?? (onMain ? mergedOf(o.cwd, slug) : null) });
     // Never publish a record the site would ignore.
     const check = parseTeamSnapshot(JSON.stringify(r.value), "snapshot");
     if (!check.value) throw new Error(`The snapshot of ${slug} is not valid: ${check.issues.map((i) => i.message).join("; ")}`);
@@ -112,8 +125,9 @@ export function report(o: ReportOptions): ReportResult {
         const path = join(dir, "features", fresh.slug, "teams", `${o.team}.json`);
         // The waits on other teams keep their start from the snapshot before this one.
         const prev = existsSync(path) ? parseTeamSnapshot(readFileSync(path, "utf8"), path).value : undefined;
-        // On main, after the feature's branch merged and went: its merge request is merged, not gone.
-        const merged = onMain && !fresh.mr && prev?.mr?.state === "opened" ? { ...fresh, mr: { ...prev.mr, state: "merged" as const } } : fresh;
+        // On main, after the feature's branch merged and went: its merge request is merged, not gone. Later runs, on main
+        // or of a fix not in a merge request yet, keep it: what was shipped stays shipped.
+        const merged = !fresh.mr && (prev?.mr?.state === "merged" || (onMain && prev?.mr?.state === "opened")) ? { ...fresh, mr: { ...prev.mr, state: "merged" as const } } : fresh;
         const s = carryWaits(prev, merged, o.now);
         const text = JSON.stringify(s, null, 2) + "\n";
         if (existsSync(path) && withoutTime(readFileSync(path, "utf8")) === withoutTime(text)) continue;
