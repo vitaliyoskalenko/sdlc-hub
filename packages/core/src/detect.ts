@@ -151,6 +151,8 @@ export interface FeatureState {
   route: Route;
   routeDefaulted: boolean;
   steps: StepState[];
+  /** The teams whose latest CI run failed after everything was built: their leads look at it. */
+  redCi: { team: string; url?: string; lead?: string }[];
   /** The current step id, or `released`. */
   current: string;
   cycle: number;
@@ -829,7 +831,21 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
   ].sort((a, b) => Number(b.open) - Number(a.open));
 
   const active = ["running", "signoff", "returned", "blocked", "missed"];
-  const lastActive = [...states].reverse().find((s) => active.includes(s.status));
+  // A gate that only reads CI is not where the feature is while a step before it is still open.
+  const openBefore = (i: number) => states.slice(0, i).some((s) => !["done", "skipped"].includes(s.status));
+  const lastActive = states.findLast((s, i) => active.includes(s.status) && (impliesProgress(i) || !openBefore(i)));
+  // The teams whose latest CI run failed, once everything is built: a red run in the middle of the work is normal.
+  const builtAt = flow.steps.findIndex((s) => (engine.steps[s.id]?.done_when ?? []).some((q) => q.anyOf.some((a) => a.kind === "tracker-all-done")));
+  const redCi =
+    builtAt >= 0 && states[builtAt]!.status === "done" && states.at(-1)?.status !== "done"
+      ? teamIds.flatMap((id) => {
+          const run = testRuns.filter((x) => x.team === id && x.source === "ci").sort(byTime).at(-1);
+          return run?.result === "failed" ? [{ team: id, ...(run.url ? { url: run.url } : {}), ...(leadOf(id) ? { lead: leadOf(id)! } : {}) }] : [];
+        })
+      : [];
+  states.forEach((s, i) => {
+    if (s.status === "blocked" && !impliesProgress(i) && redCi.length) s.waitingOn = redCi.flatMap((x) => (x.lead ? [x.lead] : []));
+  });
   const released = states.at(-1)?.status === "done";
   const current = released ? "released" : lastActive?.id ?? states.find((s) => s.status === "ready")?.id ?? states.find((s) => s.status === "todo")?.id ?? "released";
 
@@ -892,6 +908,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     routeDefaulted: routeRead === undefined,
     steps: states,
     current,
+    redCi,
     cycle,
     contractTeam: contractId,
     ...(watch ? { watch } : {}),

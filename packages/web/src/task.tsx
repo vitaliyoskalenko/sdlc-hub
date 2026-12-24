@@ -24,6 +24,7 @@ const SITE_HINT: Record<Action["kind"], string> = {
   tasks: "Your tasks, their owners and the lead's checks are on the feature's Tasks screen.",
   push: "The step's panel on the Flow screen says where its result comes from.",
   questions: "Every open question of the feature is on its Questions tab.",
+  red: "The feature's Now strip links to the failed run until it is green.",
   check: "Every task, its owner and its check are on the feature's Tasks screen.",
 };
 
@@ -51,7 +52,7 @@ export function TaskPage({ action, close, open = true }: { action: Action; close
   const step = steps.find((s) => s.id === action.step);
   const state = d?.state.steps.find((s) => s.id === action.step);
   // A recheck's card carries its own command.
-  const cmd = !d || !step || !state || action.kind === "recheck" || action.kind === "check" || action.kind === "push" || action.kind === "questions" ? null : action.kind === "waits" || action.kind === "tasks" ? (me.roles.includes("pm") ? hubCmd(assistant, "status", action.slug) : hubCmd(assistant, "next", action.slug)) : stepCommand(assistant, step, state, d.state.current, action.slug);
+  const cmd = !d || !step || !state || action.kind === "recheck" || action.kind === "check" || action.kind === "push" || action.kind === "questions" || action.kind === "red" ? null : action.kind === "waits" || action.kind === "tasks" ? (me.roles.includes("pm") ? hubCmd(assistant, "status", action.slug) : hubCmd(assistant, "next", action.slug)) : stepCommand(assistant, step, state, d.state.current, action.slug);
   const target =
     action.kind === "waits" || action.kind === "tasks" || action.kind === "check"
       ? { path: `/features/${action.slug}/tasks`, label: "Open tasks", params: {} }
@@ -59,6 +60,8 @@ export function TaskPage({ action, close, open = true }: { action: Action; close
         ? { path: `/features/${action.slug}/qa`, label: "Open QA", params: {} }
         : action.kind === "questions"
           ? { path: `/features/${action.slug}/questions`, label: "Open questions", params: {} }
+        : action.kind === "red"
+          ? { path: `/features/${action.slug}`, label: "Open the feature", params: {} }
         : { path: `/features/${action.slug}`, label: "Open the step", params: { step: action.step } };
   const leave = (path: string, params: Record<string, string | undefined> = {}) => {
     close();
@@ -211,6 +214,25 @@ function Detail({ action, detail, leave }: { action: Action; detail: FeatureDeta
       </>
     );
 
+  if (action.kind === "red")
+    return (
+      <div class="card" id="red-ci">
+        <span class="k">The pipeline</span>
+        {(detail.state.redCi ?? [])
+          .filter((x) => x.lead === me.user)
+          .map((x) => (
+            <p key={x.team}>
+              The latest run of {teamName(project, x.team)} on <code>feat/{detail.state.slug}</code> failed.{" "}
+              {x.url && (
+                <a href={x.url} target="_blank" rel="noopener noreferrer">
+                  Read the log ↗
+                </a>
+              )}
+            </p>
+          ))}
+        <p class="muted">If the tests pass on your machine, compare the versions first: the pipeline can run another Node or another database. Push the fix, and this goes away by itself.</p>
+      </div>
+    );
   if (action.kind === "push") return <PushCard slug={detail.state.slug} />;
   if (action.kind === "questions") return <QuestionsCard detail={detail} only={(q) => q.user === me.user || (q.from === "spec" && !q.user && me.roles.includes("po"))} title="Your open questions" />;
 

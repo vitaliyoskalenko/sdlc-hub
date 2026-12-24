@@ -467,7 +467,7 @@ When the evidence of several steps is present, the latest step wins. The hub che
 1. `release.yaml`: the rollout reached 100% and the watch period is over (release), or a rollout stage is recorded (release running).
 2. `signoffs.yaml` and `release.yaml`: the PO acceptance and the go or no-go (accept).
 3. The QA decision in `signoffs.yaml`: passed to release, or returned (qa-final).
-4. Test runs on `hub-state` and bugs on main (autotests, verify). A failed run counts here only once every team has finished building; before that it is shown with the tasks.
+4. Test runs on `hub-state` and bugs on main (autotests, verify). A failed run counts here only once every team has finished building; before that it is shown with the tasks. After that the lead of the team is asked to fix it, wherever the feature is.
 5. The staging section of `release.yaml` (staging).
 6. Team snapshots: an open merge request (ship), the latest review verdict (review), the tracker (implement).
 7. The test plan (plan-tests), the sprint sign-off (sprint) and the teams' `tasks.json` (tasks).

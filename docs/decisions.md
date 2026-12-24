@@ -74,6 +74,11 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **Why:** QA changed three rows of a 140-line plan, and the review only said "changed since its last sign-off".
 - **By:** Proposed, found while running the cycle.
 
+### A red pipeline is the team lead's to fix, and is shown before a sign-off
+- **Decision:** Once the code is built, a failed latest CI run of a team is on its lead's Home, on the feature's Now strip with a link to the log, and in the sign-off review of Engineering's steps. It does not block those sign-offs. A gate that only reads CI is not the current step while a step before it is open.
+- **Why:** Backend's pipeline was red while both leads signed review and ship: the tests passed on a laptop with Node 24 and ended early on CI's Node 22. The lead's Home said "Nothing is waiting for you", and the feature jumped to step 17.
+- **By:** Proposed, found while running the cycle.
+
 ## 2026-10-26: Revision 97, a person is asked to connect a server where they work
 
 ### Connect your tools on Home, on the steps that use the server, and on Your guide

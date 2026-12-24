@@ -273,6 +273,19 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
           {f.reason && !sent ? ` · ${f.reason}` : ""}
           {next && sent?.meta?.["decision"] !== "return" ? ` · then step ${steps.indexOf(next) + 1}, ${next.id}` : ""}
         </span>
+        {f.redCi.map((x) => (
+          <span key={x.team} class="waitline" data-red-ci={x.team}>
+            {teamName(project, x.team)}'s latest pipeline is red{x.lead ? `: ${personName(project, x.lead)} fixes it` : ""}
+            {x.url && (
+              <>
+                {" · "}
+                <a href={x.url} target="_blank" rel="noopener noreferrer">
+                  read the log ↗
+                </a>
+              </>
+            )}
+          </span>
+        ))}
         {f.crossWaits.map((w) => (
           <span key={w.on} class="waitline">
             {waitText(project, w)}

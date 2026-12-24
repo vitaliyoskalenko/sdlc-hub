@@ -725,6 +725,7 @@ function summary(slug: string, s: FeatureState, opened: OpenedProject) {
     // The current step's result is only in this machine's clone: done, waiting for a sign-off, or a contract waiting
     // for its merge request to product-specs.
     pushed: !!cur?.pushed,
+    redCi: s.redCi,
     changesAsked: (cur?.changesAsked ?? []).map((c) => c.team),
     localOnly: !!cur && cur.source === "local-clone" && (["signoff", "done"].includes(cur.status) || !!cur.awaitsContract),
   };

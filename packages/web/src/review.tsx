@@ -144,6 +144,13 @@ export function SignoffReview({ detail, step, busy, onConfirm, onClose }: { deta
         )}
         {/* At screens, the design itself: what the sign-off approves is screens.md with these snapshots. */}
         {text?.files.includes("screens.md") && detail.design && <DesignCard detail={detail} compact />}
+        {s.role === "dev" && !!detail.state.redCi?.length && (
+          <div class="caution" id="review-red">
+            <p>
+              <b>The latest pipeline of {detail.state.redCi.map((x) => project.teams.find((t) => t.id === x.team)?.name ?? x.team).join(" and ")} is red.</b> The tests that pass on a laptop fail there. Read the log before you sign.
+            </p>
+          </div>
+        )}
         {next && due.length > 0 && (
           <div class="caution" id="review-due">
             <p>

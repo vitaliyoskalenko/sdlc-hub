@@ -5,7 +5,7 @@ import { actionsFor } from "../src/home.tsx";
 const project = { flow: { steps: [{ id: "screens" }, { id: "implement" }] }, teams: [], people: [], project: { provider: "gitlab" } } as unknown as ProjectInfo;
 const olena = { user: "olena.k", name: "Olena K.", roles: ["po"], team: null, lead: false } as unknown as Person;
 const feature = (earlier: Summary["earlier"]) =>
-  ({ slug: "low-stock", current: "implement", status: "running", role: "dev", waitingOn: ["taras.m"], released: false, crossWaits: [], delegated: [], stepOwners: [], questions: [], rechecks: [], changesAsked: [], earlier }) as unknown as Summary;
+  ({ slug: "low-stock", current: "implement", status: "running", role: "dev", waitingOn: ["taras.m"], released: false, crossWaits: [], delegated: [], stepOwners: [], questions: [], rechecks: [], changesAsked: [], redCi: [], earlier }) as unknown as Summary;
 
 describe("Home, when an earlier step came back while the feature went on", () => {
   it("asks for the sign-off again, on that step, though the current step is someone else's", () => {
@@ -29,5 +29,15 @@ describe("Home, when a review asked for changes", () => {
   it("tells the lead of that team to fix and review again, and the other teams nothing", () => {
     expect(actionsFor(petro, project, [f])).toMatchObject([{ step: "review", tag: "Changes asked", bad: true, title: "The review of low-stock asked your team for changes" }]);
     expect(actionsFor({ ...petro, user: "taras.m", team: "backend" }, project, [f])).toEqual([]);
+  });
+});
+
+describe("Home, when a team's pipeline is red after the code is built", () => {
+  const taras = { user: "taras.m", name: "Taras M.", roles: ["dev"], team: "backend", lead: true } as unknown as Person;
+  const iryna = { user: "iryna.s", name: "Iryna S.", roles: ["qa"], team: null, lead: false } as unknown as Person;
+  const f = { ...feature([]), current: "autotests", status: "blocked", role: "qa", waitingOn: ["taras.m"], redCi: [{ team: "backend", lead: "taras.m" }] } as unknown as Summary;
+  it("is the lead's to fix, not QA's", () => {
+    expect(actionsFor(taras, project, [f])).toMatchObject([{ kind: "red", tag: "Red pipeline", bad: true }]);
+    expect(actionsFor(iryna, project, [f])).toEqual([]);
   });
 });

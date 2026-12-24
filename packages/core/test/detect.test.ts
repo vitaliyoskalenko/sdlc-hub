@@ -128,6 +128,23 @@ describe("a gate that only reads CI", () => {
     expect(s.steps.find((x) => x.id === "autotests")!.status).toBe("todo");
     expect(s.current).toBe("implement");
   });
+  it("names the lead of the red team once the code is built, and leaves the feature at the step before it", () => {
+    const f = fixtures["demo"]!;
+    const slug = "bulk-order-export";
+    const teams = Object.fromEntries(
+      ["backend", "web", "ios", "android"].map((team) => {
+        const x = JSON.parse(f.hubState![`features/${slug}/teams/backend.json`]!);
+        return [`features/${slug}/teams/${team}.json`, JSON.stringify({ ...x, team, mr: null, review: null, tracker: [{ id: "T1", status: "done", blocked_by: [], owner: "x" }] })];
+      }),
+    );
+    const run = JSON.stringify({ source: "ci", team: "backend", result: "failed", at: "2026-10-08T09:00:00Z", url: "https://ci/9" });
+    const main = Object.fromEntries(Object.entries(f.main).filter(([p]) => p !== `docs/features/${slug}/hub/task-checks.yaml`));
+    const view = viewOf({ ...f, main, hubState: { ...f.hubState, ...teams, [`features/${slug}/tests/ci-backend-9.json`]: run } });
+    const s = detectFeature(loadProject(view.specs).value!, view, slug);
+    expect(s.steps.find((x) => x.id === "implement")!.status).toBe("done");
+    expect(s.redCi).toEqual([{ team: "backend", url: "https://ci/9", lead: "taras.m" }]);
+    expect(s.current).toBe("review");
+  });
   it("is not reached by a green pipeline while the steps before it are open", () => {
     const f = fixtures["demo"]!;
     const run = JSON.stringify({ source: "ci", team: "backend", result: "passed", at: "2026-10-08T09:00:00Z" });

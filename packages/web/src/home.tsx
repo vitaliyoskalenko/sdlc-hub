@@ -11,7 +11,7 @@ export interface Action {
   slug: string;
   step: string;
   /** What the task page shows: the step, the tasks that wait, or the bugs and test runs. */
-  kind: "step" | "waits" | "qa" | "recheck" | "tasks" | "check" | "push" | "questions";
+  kind: "step" | "waits" | "qa" | "recheck" | "tasks" | "check" | "push" | "questions" | "red";
   tag: string;
   bad?: boolean;
   title: string;
@@ -56,7 +56,7 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
       out.push({ slug: f.slug, step: f.current, kind, tag: "Your step", title: `${f.current} is ready for you`, text: `${step?.title ?? f.current}. The steps before it are done.` });
     else if (mine && f.status === "returned")
       out.push({ slug: f.slug, step: f.current, kind, tag: "Returned", bad: true, title: `${f.current} came back to you`, text: `${f.by ? `${personName(project, f.by)} sent it back: ` : ""}${f.reason ?? "see the step"}. Rework it; once the result is published, the gate waits for the sign-off again.` });
-    else if (roleHasIt && (f.status === "blocked" || f.status === "missed"))
+    else if (roleHasIt && (f.status === "blocked" || f.status === "missed") && !f.redCi.length)
       out.push({ slug: f.slug, step: f.current, kind, tag: f.status === "blocked" ? "Blocked" : "Missed", bad: true, title: `${f.current} is ${f.status} in ${f.slug}`, text: f.reason ?? "" });
     else if (f.changesAsked.length && me.team && f.changesAsked.includes(me.team) && f.waitingOn.includes(me.user))
       out.push({ slug: f.slug, step: f.current, kind, tag: "Changes asked", bad: true, title: `The review of ${f.slug} asked your team for changes`, text: "Read its findings, fix them, then run the review again." });
@@ -100,6 +100,9 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
     const toCheck = f.delegated.filter((d) => d.lead === me.user && d.check === "awaits");
     if (toCheck.length)
       out.push({ slug: f.slug, step: "implement", kind: "check", tag: "Your check", title: toCheck.length === 1 ? `${toCheck[0]!.task} by ${personName(project, toCheck[0]!.owner)} waits for your check` : `${toCheck.length} tasks in ${f.slug} wait for your check`, text: "Accept each one, or return it with what has to change." });
+    // The team's pipeline failed after everything was built: nothing it ships can be trusted until it is green.
+    if (!f.released && f.redCi.some((x) => x.lead === me.user))
+      out.push({ slug: f.slug, step: f.current, kind: "red", tag: "Red pipeline", bad: true, title: `Your team's pipeline is red in ${f.slug}`, text: "The latest run on the feature's branch failed. Read its log, fix it and push: the feature cannot pass autotests before that." });
     // A document built on an older spec, flows or contract: its owner reruns the step or confirms it.
     out.push(...recheckActions(me, project, f));
   }

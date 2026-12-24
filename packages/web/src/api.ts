@@ -147,6 +147,8 @@ export interface Summary {
   /** The current step finished in someone's clone of a team repository, not published yet. */
   /** The teams whose latest review asked for changes. */
   changesAsked: string[];
+  /** The teams whose latest CI run failed after everything was built. */
+  redCi: { team: string; url?: string; lead?: string }[];
   unpublished: boolean;
   /** The current step's evidence is only in this machine's clone of a team repository, not published yet. */
   /** Steps before the current one that came back: changed since their sign-off, or returned (absent in an older sample). */
@@ -246,6 +248,7 @@ export interface TestRun {
 }
 
 export interface FeatureState {
+  redCi?: { team: string; url?: string; lead?: string }[];
   slug: string;
   title?: string;
   size?: string;
