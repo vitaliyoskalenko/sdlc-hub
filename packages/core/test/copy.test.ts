@@ -81,7 +81,7 @@ describe("what the one-way copy holds", () => {
     expect(items.map((i) => [i.key, i.done])).toEqual([["order-notes/backend/T1", true], ["order-notes/backend/T2", false], ["order-notes/bugs/BUG-0012", false], ["order-notes/bugs/BUG-0013", true]]);
     // No owner: the lead has it.
     expect(items.map((i) => i.owner)).toEqual(["Petro V.", "Ivan B.", undefined, undefined]);
-    expect(items[1]).toMatchObject({ title: "T2 Notes API", url: expect.stringMatching(/^https:\/\/.+\/docs\/features\/order-notes$/) });
+    expect(items[1]).toMatchObject({ title: "Backend · T2 Notes API", url: expect.stringMatching(/^https:\/\/.+\/docs\/features\/order-notes$/) });
     expect(items[1]!.details).toContain("Status in the hub: in progress");
     expect(items[1]!.details).toContain("Done when: The contract tests pass");
     expect(items[2]).toMatchObject({ title: "BUG-0012 Shown without access", priority: "high", url: expect.stringMatching(/hub\/bugs\/BUG-0012\.md$/) });

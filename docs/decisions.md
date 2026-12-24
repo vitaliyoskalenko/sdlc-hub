@@ -9,6 +9,11 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **Why:** The owner wants to use TaskMe with the hub for teams and personal work. Jira had a setting for the one-way copy but no command, so both get the same one.
 - **By:** Owner (TaskMe as a tracker choice); proposed (one tracker per project, the reference's form, one shared copy command and its rules).
 
+### A copied task's title starts with its team
+- **Decision:** `Web · T1 ui: task block and form`, with the team's name from `config.yaml`. Bugs keep `BUG-0012 …`: their numbers are unique, and a bug can change teams. The key does not change, so copying again renames the copies already made.
+- **Why:** The first copy to the real TaskMe put tasks of three teams with the same number and title in one list, told apart only in their details.
+- **By:** Owner.
+
 ## 2026-10-26: Revision 97, a person is asked to connect a server where they work
 
 ### Connect your tools on Home, on the steps that use the server, and on Your guide

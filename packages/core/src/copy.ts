@@ -32,6 +32,8 @@ export function copyItems(project: Pick<Project, "config" | "roles">, s: Feature
   const out: CopyItem[] = [];
   if (tracker.mirror_tasks)
     for (const t of s.teams) {
+      // Teams often have tasks with the same number and title, and a tracker shows them in one list.
+      const team = project.config.teams.find((x) => x.id === t.id)?.name ?? t.id;
       const lead = project.roles.people.find((p) => p.team === t.id && p.lead)?.user;
       for (const task of t.snapshot?.tasks ?? []) {
         const status = t.snapshot?.tracker?.find((r) => r.id === task.id)?.status ?? "todo";
@@ -40,7 +42,7 @@ export function copyItems(project: Pick<Project, "config" | "roles">, s: Feature
         out.push({
           kind: "task",
           key: `${s.slug}/${t.id}/${task.id}`,
-          title: `${task.id} ${task.title}`,
+          title: `${team} · ${task.id} ${task.title}`,
           details: [feature, `Team: ${t.id}`, `Status in the hub: ${status.replace("_", " ")}`, ...(task.acs.length ? [`Criteria: ${task.acs.join(", ")}`] : []), ...(task.deps.length ? [`After: ${task.deps.join(", ")}`] : []), ...(task.dod ? [`Done when: ${task.dod}`] : []), "", foot].join("\n"),
           done: status === "done",
           ...(owner ? { owner } : {}),

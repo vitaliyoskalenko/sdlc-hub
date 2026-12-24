@@ -390,7 +390,7 @@ Each item is done when main has what it proposes, never by a field typed in. A f
 
 - **The key** never changes, so copying again updates the same copy: `<slug>/<team>/<task>` for a task, `<slug>/bugs/<bug>` for a bug, which may change teams. In TaskMe it is the task's outside reference, with the source `sdlc-hub`; in Jira a label, `sdlc-hub:<key>`.
 - **Where:** in TaskMe the feature's list, `links.taskme`; the first person to copy chooses or makes it. In Jira the project's key.
-- **What a copy has:** the title, the feature, the team, the status in the hub, the criteria, a link back, and who has the task when exactly one member of the list has their name. A copy of something that is over is completed.
+- **What a copy has:** the title (a task's starts with its team, `Web · T1 …`, because teams often have tasks with the same number and name; a bug's number is its own), the feature, the team, the status in the hub, the criteria, a link back, and who has the task when exactly one member of the list has their name. A copy of something that is over is completed.
 - **What never happens:** nothing is read back, nothing is deleted, and a copy that someone completed early is left as it is and named.
 
 ## Feature lifecycle
