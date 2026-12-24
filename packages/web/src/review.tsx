@@ -7,7 +7,7 @@ import { docsFor, teamFileLinks } from "./feature.tsx";
 import { dueBy } from "./questions.tsx";
 import { DesignCard } from "./design.tsx";
 import { STEP } from "./text.ts";
-import { hostCompareUrl, personName, Pill, useApp } from "./ui.tsx";
+import { InlineText, hostCompareUrl, personName, Pill, useApp } from "./ui.tsx";
 
 const SIGNED: Record<string, [string, string]> = { current: ["ok", "signed as it is"], stale: ["warn", "changed since its last sign-off"], none: ["mute", "not signed yet"] };
 
@@ -153,7 +153,7 @@ export function SignoffReview({ detail, step, busy, onConfirm, onClose }: { deta
             <ul class="findings">
               {due.map((q, k) => (
                 <li key={k}>
-                  {q.text}
+                  <InlineText text={q.text} />
                   {q.owner ? <span class="muted"> · owner: {q.owner}</span> : null}
                   {q.overdue ? <> <Pill kind="bad">overdue</Pill></> : null}
                 </li>

@@ -353,3 +353,14 @@ export function ruleText(rule: string): string {
   if (part.startsWith("keys:")) return `${file}: only the ${part.slice(5).replace(/_/g, " ")}`;
   return `${file}: the "${part}" section`;
 }
+
+/** One line of a document's Markdown, shown as text: bold and code only, everything else as written. */
+export function InlineText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((x, i) => (/^\*\*[^*]+\*\*$/.test(x) ? <b key={i}>{x.slice(2, -2)}</b> : /^`[^`]+`$/.test(x) ? <code key={i}>{x.slice(1, -1)}</code> : x))}
+    </>
+  );
+}
+/** The same line without its marks, for places that hold plain text only. */
+export const plainText = (text: string) => text.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1");

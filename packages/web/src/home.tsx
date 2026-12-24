@@ -5,7 +5,7 @@ import { sentDecision, YourSaves } from "./saves.tsx";
 import { ConnectCard } from "./connect.tsx";
 import { roleOf, STEP } from "./text.ts";
 import { recheckActions } from "./recheck.tsx";
-import { Kpi, Link, listOf, names, personName, Pill, sentence, Progress, RoleChip, roleLabel, StatusPill, taskLabel, teamName, useApp, waitingTeams, waitText, WatchText } from "./ui.tsx";
+import { plainText, Kpi, Link, listOf, names, personName, Pill, sentence, Progress, RoleChip, roleLabel, StatusPill, taskLabel, teamName, useApp, waitingTeams, waitText, WatchText } from "./ui.tsx";
 
 export interface Action {
   slug: string;
@@ -87,7 +87,7 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
         tag: late.length ? "Overdue" : "Open questions",
         ...(late.length ? { bad: true } : {}),
         title: `${asked.length} open question${asked.length === 1 ? "" : "s"} in ${f.slug} ${asked.length === 1 ? "is" : "are"} yours`,
-        text: late.length ? `${late.length} should have been settled before ${[...new Set(late.map((q) => q.before))].join(" and ")}, which has started.` : `The first: ${asked[0]!.text.length > 110 ? `${asked[0]!.text.slice(0, 109)}…` : asked[0]!.text}`,
+        text: late.length ? `${late.length} should have been settled before ${[...new Set(late.map((q) => q.before))].join(" and ")}, which has started.` : `The first: ${short(plainText(asked[0]!.text))}`,
       });
     }
     // Tasks a lead gave to a developer: the developer's to do (or to fix), then the lead's to check.
@@ -105,6 +105,8 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
   }
   return [...out.filter((a) => a.bad), ...out.filter((a) => !a.bad)];
 }
+
+const short = (t: string) => (t.length > 110 ? `${t.slice(0, 109)}…` : t);
 
 function reposOf(me: Person, project: ProjectInfo): string[] {
   const specs = project.project.repo;

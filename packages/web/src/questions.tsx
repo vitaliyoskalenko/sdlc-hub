@@ -8,7 +8,7 @@ import { api, type FeatureDetail, type OpenQuestion } from "./api.ts";
 import { answersFor } from "./answer-match.ts";
 import { hubCmd } from "./text.ts";
 import { PendingList, useAction, usePending } from "./saves.tsx";
-import { hostFileUrl, personName, Pill, useApp } from "./ui.tsx";
+import { InlineText, hostFileUrl, personName, Pill, useApp } from "./ui.tsx";
 
 /** Where a group of questions comes from, with a link to read it, and who settles them. */
 function Source({ detail, from, file = "sad.md" }: { detail: FeatureDetail; from: string; file?: string }) {
@@ -231,7 +231,7 @@ export function QuestionsCard({ detail, only, title = "Open questions", fold = f
     const state = q.overdue ? "bad" : q.before ? "warn" : "mute";
     return (
       <li key={`${q.from}-${q.n ?? i}`} class={`qitem ${state}`} data-question={q.from === "spec" ? `spec:${q.n}` : `${q.from}:${i}`}>
-        <span class="qtext">{q.text}</span>
+        <span class="qtext"><InlineText text={q.text} /></span>
         <span class="row">
           {q.overdue ? <Pill kind="bad">overdue: {q.before} has started</Pill> : q.before ? <Pill kind="warn">before {stepName(q.before)}</Pill> : q.due ? <Pill kind="mute">{q.due}</Pill> : null}
           {q.owner && <span class="muted">owner: {q.owner}</span>}
@@ -270,7 +270,7 @@ export function QuestionsCard({ detail, only, title = "Open questions", fold = f
           <ul class="qlist">
             {answered.map((q) => (
               <li key={`a-${q.n}`} class="qitem done">
-                <span class="qtext">{q.text}</span>
+                <span class="qtext"><InlineText text={q.text} /></span>
                 {q.answer && <span class="muted">Answer: {q.answer}</span>}
               </li>
             ))}
