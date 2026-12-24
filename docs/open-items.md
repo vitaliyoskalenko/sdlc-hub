@@ -7,7 +7,7 @@ State on 16 October 2026, revision 73 of the specification, after the full featu
 - "Setup" means three things: the first-install site, the per-person `hub setup` command and the setup script. ("Step" now means one of the twenty, named by its step id; "engine stage" means an SDD stage.)
 - The two diagrams (architecture; QA and release) still say GitLab only, were not redrawn, and do not show team snapshots as the source of steps 5 to 14.
 - The JSON schema of a team snapshot (`hub-state/features/<slug>/teams/<team>.json`) is described by its fields only. It is defined in `packages/core` during phase 1a and then copied into the specification.
-- `/hub:copy` to TaskMe needs `upsert_task`, which TaskMe's own server does not have until its next release. Until then the command stops and says so. It was not run against a real TaskMe or a real Jira yet; the Jira half also rests on searching by label through the Atlassian server, not checked.
+- `/hub:copy` to Jira was not run against a real Jira yet; it also rests on searching by label through the Atlassian server, not checked. To TaskMe it was run on 2026-12-24 against the real service (15 items, then again after a change: one updated, no duplicates). Not tried there: setting assignees, and a feature with no list yet.
 
 ## Found in the full feature cycle, still open
 
