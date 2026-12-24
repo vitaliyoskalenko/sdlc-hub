@@ -56,7 +56,7 @@ export function copyItems(project: Pick<Project, "config" | "roles">, s: Feature
         kind: "bug",
         key: `${s.slug}/bugs/${b.id}`,
         title: `${b.id} ${b.title}`,
-        details: [feature, `Team: ${b.team}`, `Severity: ${b.severity}`, `Status in the hub: ${b.status}`, ...(b.ac ? [`Criterion: ${b.ac}`] : []), "", foot].join("\n"),
+        details: [feature, `Team: ${b.team}`, `Severity: ${b.severity}`, `Status in the hub: ${b.status}`, ...(b.reason ? [`Why: ${b.reason}`] : []), ...(b.ac ? [`Criterion: ${b.ac}`] : []), "", foot].join("\n"),
         done: b.status === "closed" || b.status === "rejected",
         priority: b.severity === "critical" ? "high" : b.severity,
         url: page("blob", `${folder}/hub/bugs/${b.id}.md`),

@@ -276,6 +276,7 @@ function Bugs({ detail }: { detail: FeatureDetail }) {
   const [adding, setAdding] = useState(false);
   const { run, busy, problem } = useAction();
   const pending = usePending(slug, "bug");
+  const [rejecting, setRejecting] = useState<{ id: string; reason: string } | null>(null);
   const mayStatus = (team: string) => qa || (me.roles.includes("dev") && me.team === team);
   return (
     <section>
@@ -312,6 +313,7 @@ function Bugs({ detail }: { detail: FeatureDetail }) {
                   </td>
                   <td class="wide">
                     <BugTitle b={b} />
+                    {b.status === "rejected" && b.reason && <p class="muted">Rejected: {b.reason}</p>}
                   </td>
                   <td class="nw">{b.ac ?? "—"}</td>
                   <td class="nw">{teamName(project, b.team)}</td>
@@ -320,7 +322,7 @@ function Bugs({ detail }: { detail: FeatureDetail }) {
                   </td>
                   <td class="nw">
                     {mayStatus(b.team) ? (
-                      <select aria-label={`Status of ${b.id}`} data-bug-status={b.id} value={b.status} disabled={busy} onChange={(e) => void run("bug-edit", { slug, id: b.id, edit: { status: e.currentTarget.value } })}>
+                      <select aria-label={`Status of ${b.id}`} data-bug-status={b.id} value={b.status} disabled={busy} onChange={(e) => (e.currentTarget.value === "rejected" ? setRejecting({ id: b.id, reason: "" }) : void run("bug-edit", { slug, id: b.id, edit: { status: e.currentTarget.value } }))}>
                         {STATUSES.map((s) => (
                           <option key={s} value={s}>
                             {s}
@@ -338,6 +340,23 @@ function Bugs({ detail }: { detail: FeatureDetail }) {
         </div>
       ) : (
         <p class="muted">No bugs.</p>
+      )}
+      {rejecting && (
+        <div class="card" id="bug-reject">
+          <label class="field">
+            <span class="k">Why is {rejecting.id} not a bug?</span>
+            <textarea id="bug-reject-reason" value={rejecting.reason} placeholder="Name the line of the spec, the design or the contract it does not agree with" onInput={(e) => setRejecting({ ...rejecting, reason: e.currentTarget.value })} />
+          </label>
+          <div class="row">
+            <button type="button" class="btn pri" id="bug-reject-save" disabled={!rejecting.reason.trim() || busy} onClick={() => void run("bug-edit", { slug, id: rejecting.id, edit: { status: "rejected", reason: rejecting.reason } }).then((ok) => ok && setRejecting(null))}>
+              Reject {rejecting.id}
+            </button>
+            <button type="button" class="btn" onClick={() => setRejecting(null)}>
+              Cancel
+            </button>
+            {!rejecting.reason.trim() && <span class="reason">QA reads the reason and can open the bug again.</span>}
+          </div>
+        </div>
       )}
       {problem}
       <PendingList saves={pending} />

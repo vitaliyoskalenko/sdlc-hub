@@ -113,6 +113,8 @@ export const bugFrontSchema = z.strictObject({
   status: z.enum(BUG_STATUSES),
   found_by: z.string().optional(),
   found_in: kebab.optional(),
+  /** Why it was rejected, from whoever rejected it. */
+  reason: z.string().min(1).optional(),
 });
 export type BugFront = z.output<typeof bugFrontSchema>;
 

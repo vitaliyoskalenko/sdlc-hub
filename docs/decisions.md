@@ -9,6 +9,11 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **Why:** In the cycle the fix of a bug was merged, then the shared files. The second run of main dropped the merge request, and the feature fell from step 16 back to step 14, `ship`, with QA's sign-off no longer possible.
 - **By:** Proposed.
 
+### A rejected bug says why
+- **Decision:** Rejecting a bug asks for a reason. It is kept in the bug's front matter (`reason`), beside the status, by the team that owns the bug or by QA; it is shown on the QA tab and in the tracker's copy, and goes when the bug is taken up again. While verify waits for the leads who fix, a feature returned from the final check names them, not QA.
+- **Why:** In the cycle two bugs asked for more than the signed screens and contract say. Both teams found the exact line, and the site had no place for it.
+- **By:** Proposed.
+
 ### A bug is somebody's next action
 - **Decision:** Home, the Now strip and "what is next" in the assistant tell the lead of the team that owns a bug to fix it, and tell QA to retest it once its status is retest. While every criterion has a verdict and only failures with open bugs are left, verify waits for the lead who fixes, not for QA. A bug's steps can be read on the site.
 - **Why:** In the cycle QA filed a bug and the web lead's Home said "nothing is waiting for you"; their assistant said verify was not theirs. QA was still asked to act.

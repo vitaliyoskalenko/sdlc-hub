@@ -250,6 +250,7 @@ export interface TestRun {
 }
 
 export interface FeatureState {
+  bugWork?: { id: string; title: string; team: string; lead?: string; fixed: boolean }[];
   redCi?: { team: string; url?: string; lead?: string }[];
   slug: string;
   title?: string;
@@ -263,7 +264,7 @@ export interface FeatureState {
   teams: TeamState[];
   waits: { team: string; task: string; on: string; known: boolean; done: boolean }[];
   testRuns: TestRun[];
-  bugs: { id: string; title: string; ac?: string; platforms?: string[]; team: string; severity: string; status: string; body?: string }[];
+  bugs: { id: string; title: string; ac?: string; platforms?: string[]; team: string; severity: string; status: string; body?: string; reason?: string }[];
   blockingBugs: string[];
   warnings: string[];
   issues: { level: string; file: string; line?: number; message: string }[];

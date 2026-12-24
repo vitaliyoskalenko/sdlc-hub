@@ -188,12 +188,17 @@ function checkPath(person: Person, ctx: AccessContext, path: string, base: strin
       refusal ??= { ok: false, reason: "A developer may change the status of a bug on their own team only" };
       continue;
     }
-    const r = checkRegionEdit(base, next, rule.region);
+    // The team that rejects a bug says why, beside the status.
+    const bug = rule.region.kind === "front" && rule.region.key === "status" && BUG(path);
+    const r = checkRegionEdit(bug ? withoutReason(base) : base, bug ? withoutReason(next)! : next, rule.region);
     if (r.ok) return { ok: true, rule: rule.source };
     refusal ??= { ok: false, reason: r.reason, ...(r.line !== undefined ? { line: r.line } : {}) };
   }
   return refusal ?? { ok: false, reason: `No role of ${person.user} (${person.roles.join(", ")}) may change ${path}` };
 }
+
+/** A bug file without the reason line of its front matter, to compare the rest. */
+const withoutReason = (text: string | undefined) => text?.replace(/^---\n[\s\S]*?\n---$/m, (front) => front.replace(/^reason: .*\n/m, ""));
 
 /** Compares two YAML data files key by key: only the allowed top-level keys may differ. */
 function checkKeys(base: string | undefined, next: string | undefined, keys: NonNullable<Rule["keys"]>): true | string {

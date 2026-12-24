@@ -110,6 +110,14 @@ describe("a bug changed on the site", () => {
     expect(guard({ author: "taras.m", pushers: [], changes: [severity] }, ctx()).ok).toBe(false);
     expect(guard({ author: "iryna.s", pushers: [], changes: [severity] }, ctx()).ok).toBe(true);
   });
+  it("keeps why a bug was rejected, until it is taken up again", () => {
+    expect(() => bugEditChange(withBug, slug, "BUG-0012", { status: "rejected" })).toThrow(/Say why/);
+    const c = bugEditChange(withBug, slug, "BUG-0012", { status: "rejected", reason: 'screens.md: "the row is dropped"\nand no AC needs it, $1' });
+    expect(parseBugFile(c.next!, "b").value!.front).toMatchObject({ status: "rejected", reason: 'screens.md: "the row is dropped" and no AC needs it, $1' });
+    expect(guard({ author: "taras.m", pushers: [], changes: [c] }, ctx()).ok).toBe(true);
+    const again = bugEditChange(memorySource({ ...files, [c.path]: c.next! }), slug, "BUG-0012", { status: "open" });
+    expect(again.next).toBe(bug);
+  });
   it("refuses an unknown bug or value", () => {
     expect(() => bugEditChange(withBug, slug, "BUG-0099", { status: "closed" })).toThrow(/no bug BUG-0099/);
     expect(() => bugEditChange(withBug, slug, "BUG-0012", { status: "gone" as never })).toThrow();

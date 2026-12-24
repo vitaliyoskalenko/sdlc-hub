@@ -104,6 +104,12 @@ describe("rules below the file level", () => {
     expect(checkChange("andrii.p", { path, base: bug, next: bug.replace("fixing", "retest") }, ctx()).ok).toBe(true);
     expect(checkChange("andrii.p", { path, base: bug, next: bug.replace("title: t", "title: u") }, ctx()).ok).toBe(false);
     expect(checkChange("taras.m", { path, base: bug, next: bug.replace("fixing", "retest") }, ctx()).ok).toBe(false);
+    // Rejecting it, the team says why beside the status; the steps QA wrote stay QA's.
+    const rejected = bug.replace("status: fixing", "status: rejected\nreason: \"The contract has no such field\"");
+    expect(checkChange("andrii.p", { path, base: bug, next: rejected }, ctx()).ok).toBe(true);
+    expect(checkChange("andrii.p", { path, base: rejected, next: bug }, ctx()).ok).toBe(true);
+    expect(checkChange("andrii.p", { path, base: bug, next: rejected.replace("Steps.", "Other.") }, ctx()).ok).toBe(false);
+    expect(checkChange("taras.m", { path, base: bug, next: rejected }, ctx()).ok).toBe(false);
   });
 });
 

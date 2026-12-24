@@ -195,6 +195,8 @@ export interface BugEdit {
   severity?: (typeof SEVERITIES)[number];
   team?: string;
   title?: string;
+  /** Why, for status rejected. */
+  reason?: string;
 }
 
 /** A bug with some of its fields changed: only those lines of the front matter differ, the description stays. */
@@ -208,13 +210,16 @@ export function bugEditChange(specs: FileSource, slug: string, id: string, edit:
   if (edit.severity !== undefined && !(SEVERITIES as readonly string[]).includes(edit.severity)) throw new Error(`A severity is one of ${SEVERITIES.join(", ")}`);
   if (edit.team !== undefined && teams && !teams.includes(edit.team)) throw new Error(`There is no team ${edit.team}`);
   if (edit.title !== undefined && !edit.title.trim()) throw new Error("A bug needs a title");
+  if (edit.status === "rejected" && !edit.reason?.trim()) throw new Error("Say why the bug is rejected: QA decides with that reason");
   // Line by line, so every other line stays byte for byte: a developer may change the status line only.
   let front = split.front;
+  // The reason belongs to a rejection: it goes when the bug is taken up again.
+  if (edit.status !== undefined && edit.status !== "rejected") front = front.replace(/^reason: .*\n/m, "").replace(/\nreason: .*$/, "");
   for (const [k, v] of Object.entries(edit)) {
-    if (v === undefined) continue;
-    const line = `${k}: ${k === "title" ? q(String(v).trim()) : v}`;
+    if (v === undefined || (k === "reason" && edit.status !== "rejected")) continue;
+    const line = `${k}: ${k === "title" || k === "reason" ? q(String(v).trim().replace(/\s+/g, " ")) : v}`;
     const re = new RegExp(`^${k}:.*$`, "m");
-    front = re.test(front) ? front.replace(re, line) : `${front}${front.endsWith("\n") || !front ? "" : "\n"}${line}`;
+    front = re.test(front) ? front.replace(re, () => line) : front.endsWith("\n") || !front ? `${front}${line}\n` : `${front}\n${line}`;
   }
   const at = base.indexOf(split.front);
   const next = base.slice(0, at) + front + base.slice(at + split.front.length);

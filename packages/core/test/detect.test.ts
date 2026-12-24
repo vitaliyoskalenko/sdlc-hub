@@ -170,7 +170,7 @@ describe("verify while QA's bugs are being fixed", () => {
     main[`${dir}/hub/verification.yaml`] = `verdicts:\n${verdicts.join("\n")}\n`;
     const signed = `${dir}/hub/signoffs.yaml`;
     // The sample feature was returned once: without it unless the test asks.
-    main[signed] = (main[signed] ?? "").split(/^(?=- )/m).filter((e) => !e.includes("qa-final")).join("");
+    main[signed] = (main[signed] ?? "").split(/^(?=- )/m).filter((e) => !/qa-final|step: verify/.test(e)).join("");
     if (returned) main[signed] = `${main[signed] ?? ""}- { step: qa-final, decision: return, user: iryna.s, at: "2026-10-09T09:00:00Z", reason: "Breaks on a phone", bugs: [BUG-0001], cycle: 1 }\n`;
     const view = viewOf({ ...f, main });
     const s = detectFeature(loadProject(view.specs).value!, view, slug);

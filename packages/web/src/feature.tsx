@@ -245,7 +245,9 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   const role = f.role ?? steps[i]?.role ?? "";
   // The person's sign-off or return of this step is on its way to main: the step waits for the merge, not for them.
   const sent = sentDecision(saves, f.slug, f.current);
-  const mine = !sent && (f.waitingOn.includes(me.user) || (me.roles.includes(role) && !(f.status === "running" && f.waitingOn.length)));
+  // QA is done for now and a team fixes: the step is still QA's, the wait is not.
+  const fixing = f.current === "verify" && f.waitingOn.length > 0 && f.waitingOn.every((u) => (f.bugWork ?? []).some((b) => !b.fixed && b.lead === u));
+  const mine = !sent && (f.waitingOn.includes(me.user) || (!fixing && me.roles.includes(role) && !(f.status === "running" && f.waitingOn.length)));
   // A document of theirs built on an older spec: the person's move even when the current step is someone else's.
   const myRed = f.redCi.some((x) => x.lead === me.user);
   const myBugs = (f.bugWork ?? []).some((b) => (b.fixed ? me.roles.includes("qa") : b.lead === me.user));
@@ -255,12 +257,10 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   const myEarlier = cameBack.find((e) => e.waitingOn.includes(me.user));
   // Questions that name them wait for them too, whoever has the step.
   const myQuestions = detail.state.questions.filter(asksMe(me)).length;
-  // QA is done for now and a team fixes: the step is still QA's, the wait is not.
-  const fixing = f.current === "verify" && f.waitingOn.length > 0 && f.waitingOn.every((u) => (f.bugWork ?? []).some((b) => !b.fixed && b.lead === u));
   const lead = sent ? "" : fixing ? "Waits for " : f.status === "signoff" ? "Waiting for the sign-off of " : f.status === "returned" ? "Returned to " : "With ";
   // A gate that waits says whether one of the people is enough or each must sign.
   const gateBy = detail.awaiting.includes(f.current) ? (steps[i]?.gate?.by ?? "role") : undefined;
-  const who = f.waitingOn.length ? (gateBy ? signersText(project, f.waitingOn, gateBy) : names(project, f.waitingOn)) : f.by ? names(project, [f.by]) : "";
+  const who = f.waitingOn.length ? (gateBy && !fixing ? signersText(project, f.waitingOn, gateBy) : names(project, f.waitingOn)) : f.by ? names(project, [f.by]) : "";
   return (
     <div class={`now${mine || myEarlier || myRed || myBugs || myRecheck || myQuestions ? " mine" : ""}`}>
       <div class="now-m">
@@ -748,7 +748,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
         {st.waitingOn && st.waitingOn.length > 0 && (
           <>
             <span class="k">Waiting on</span>
-            <span id="waiting-on">{detail.awaiting.includes(id) ? signersText(project, st.waitingOn, s.gate?.by ?? "role", true) : names(project, st.waitingOn)}</span>
+            <span id="waiting-on">{detail.awaiting.includes(id) && !(id === "verify" && detail.state.bugWork?.some((b) => b.lead && st.waitingOn!.includes(b.lead))) ? signersText(project, st.waitingOn, s.gate?.by ?? "role", true) : names(project, st.waitingOn)}</span>
           </>
         )}
         {st.reason && (
