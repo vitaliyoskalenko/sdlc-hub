@@ -289,7 +289,7 @@ export async function saveBugEdit(i: FeatureSaveInput & { id: unknown; edit: unk
   if (isOutcome(f)) return f;
   if (typeof i.id !== "string" || !/^BUG-\d{4,}$/.test(i.id)) return { ok: false, code: "bad-input", error: "Name the bug as BUG-NNNN" };
   const raw = (i.edit ?? {}) as Record<string, unknown>;
-  const edit: BugEdit = Object.fromEntries(["status", "severity", "team", "title"].filter((k) => typeof raw[k] === "string").map((k) => [k, raw[k]]));
+  const edit: BugEdit = Object.fromEntries(["status", "severity", "team", "title", "reason"].filter((k) => typeof raw[k] === "string").map((k) => [k, raw[k]]));
   if (!Object.keys(edit).length) return { ok: false, code: "bad-input", error: "Change the status, severity, team or title" };
   const id = i.id;
   const teams = i.project.config.teams.map((t) => t.id);

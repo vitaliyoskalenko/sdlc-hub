@@ -268,6 +268,8 @@ describe("QA and release from the site", () => {
     saved(await post("/bug-edit", "taras.m", { slug: "tasks-issues", id: "BUG-0012", edit: { status: "fixing" } }));
     expect((await post("/bug-edit", "taras.m", { slug: "tasks-issues", id: "BUG-0012", edit: { status: "retest" } })).status).toBe(409); // already so
     expect((await post("/bug-edit", "petro.v", { slug: "tasks-issues", id: "BUG-0012", edit: { status: "closed" } })).status).toBe(403);
+    // A rejection carries its reason to main.
+    saved(await post("/bug-edit", "petro.v", { slug: "tasks-issues", id: "BUG-0014", edit: { status: "rejected", reason: "No criterion asks for it" } }));
   });
   it("files QA's bug from the site", async () => {
     saved(await post("/bug", "iryna.s", { slug: "tasks-issues", bug: { title: "Counter stays", team: "web", severity: "medium", ac: "AC-05", platforms: ["web"] } }));
