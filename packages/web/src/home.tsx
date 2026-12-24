@@ -297,6 +297,7 @@ export function Home() {
   const sign = open.filter((f) => f.status === "signoff" || f.earlier?.some((e) => e.status === "signoff")).length;
   const stuck = open.filter((f) => f.status === "blocked" || f.status === "missed").length;
   const bugs = open.reduce((n, f) => n + f.blockingBugs.length, 0);
+  const toFix = open.reduce((n, f) => n + (f.bugWork ?? []).length, 0) - bugs;
   // Teams that wait for another team, counted once per feature: the step stays running, the wait is still a cost.
   const waiting = open.reduce((n, f) => n + waitingTeams(f).length, 0);
   const urgent = acts.filter((a) => a.bad).length;
@@ -329,16 +330,17 @@ export function Home() {
           </div>
           <div class="card statgroup" id="stats-attention">
             <h3>What needs attention</h3>
-            {sign + stuck + waiting + bugs + rechecks === 0 ? (
+            {sign + stuck + waiting + bugs + toFix + rechecks === 0 ? (
               <p class="calm" id="nothing-needs-attention">
-                <Pill kind="ok">All clear</Pill> No sign-off waits, nothing is blocked or missed, no team waits for another, no document to recheck, and no bug blocks a release.
+                <Pill kind="ok">All clear</Pill> No sign-off waits, nothing is blocked or missed, no team waits for another, no document to recheck, and no bug is open.
               </p>
             ) : (
             <div class="kpis two">
-              <Kpi value={String(sign)} label="Waiting for a sign-off" tone={sign ? "warn" : "ok"} />
-              <Kpi value={String(stuck)} label="Blocked or missed" tone={stuck ? "bad" : "ok"} />
-              <Kpi value={String(waiting)} label="Blocked by another team" tone={waiting ? "bad" : "ok"} onClick={() => go("/features", { filter: "waiting" })} />
-              <Kpi value={String(bugs)} label="Blocking bugs" tone={bugs ? "bad" : "ok"} />
+              {sign > 0 && <Kpi value={String(sign)} label="Waiting for a sign-off" tone={sign ? "warn" : "ok"} />}
+              {stuck > 0 && <Kpi value={String(stuck)} label="Blocked or missed" tone={stuck ? "bad" : "ok"} />}
+              {waiting > 0 && <Kpi value={String(waiting)} label="Blocked by another team" tone={waiting ? "bad" : "ok"} onClick={() => go("/features", { filter: "waiting" })} />}
+              {bugs > 0 && <Kpi value={String(bugs)} label="Blocking bugs" tone={bugs ? "bad" : "ok"} />}
+              {toFix > 0 && <Kpi value={String(toFix)} label="Other open bugs" tone="warn" />}
               {rechecks > 0 && <Kpi value={String(rechecks)} label="Documents to recheck after a change" tone="warn" onClick={() => go("/features", { filter: "recheck" })} />}
             </div>
             )}

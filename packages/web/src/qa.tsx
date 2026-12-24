@@ -4,6 +4,7 @@
 import { useState } from "preact/hooks";
 import type { FeatureDetail, VerdictRecord } from "./api.ts";
 import { SignoffBox, PendingList, useAction, usePending } from "./saves.tsx";
+import { passWhyOf } from "./feature.tsx";
 import { RunResult } from "./task.tsx";
 import { Pill, StatusPill, teamName, useApp } from "./ui.tsx";
 
@@ -70,7 +71,7 @@ export function QA({ detail }: { detail: FeatureDetail }) {
         <Criteria detail={detail} qa={qa} />
         <p class="muted">{matrix.complete ? "Every criterion passes or does not apply on every platform: QA can sign off verify." : `Still open: ${matrix.open.length} of ${matrix.criteria.length * matrix.platforms.length} cells.`} The newest verdict of a cell counts; earlier ones stay in hub/verification.yaml.</p>
         {!qa && <p class="reason">QA records the verdicts, with /hub:verify in the assistant or here.</p>}
-        {owner("verify") && <SignoffBox slug={slug} step="verify" detail={detail} passWhy={matrix.complete ? undefined : `To sign off, every cell must be pass or n/a: ${matrix.open.length} ${matrix.open.length === 1 ? "is" : "are"} not yet.`} />}
+        {owner("verify") && <SignoffBox slug={slug} step="verify" detail={detail} passWhy={passWhyOf("verify", detail)} />}
       </section>
 
       <Bugs detail={detail} />

@@ -62,24 +62,30 @@ function Server({ check, id, steps }: { check: ReadyCheck; id: string; steps: st
   return (
     <li class="connect-item" data-connect={id}>
       <div class="row sp">
-        <b>Connect {check.label}</b>
-        <Pill kind={kind}>{label}</Pill>
+        <span class="row">
+          <b>{check.label}</b>
+          <Pill kind={kind}>{label}</Pill>
+          {steps.length > 0 && <span class="muted">used at {listOf(steps)}</span>}
+        </span>
+        {canRun ? (
+          <button type="button" class="btn sm" data-connect-run={id} disabled={busy} onClick={() => void connect()}>
+            {busy ? "Adding…" : `Connect ${check.label}`}
+          </button>
+        ) : command ? (
+          <span>
+            In {name}, run <Cmd text={command} run={false} />
+          </span>
+        ) : null}
       </div>
+      <details class="more">
+        <summary>What it is for and what happens</summary>
       <span class="muted">
-        Your role uses it{steps.length ? ` at ${listOf(steps)}` : ""}
+        Your role uses it
         {check.purpose ? `: ${check.purpose.replace(/^./, (x) => x.toLowerCase())}` : ""}. You connect it once on this machine, with your own {check.label} account; the hub keeps no password or token.
       </span>
       <ol class="connect-steps">
         <li>
-          {canRun ? (
-            <button type="button" class="btn pri" data-connect-run={id} disabled={busy} onClick={() => void connect()}>
-              {busy ? "Adding…" : `Connect ${check.label}`}
-            </button>
-          ) : command ? (
-            <span>
-              In {name}, run <Cmd text={command} run={false} />
-            </span>
-          ) : null}
+          <span>{canRun ? `Press Connect ${check.label}.` : `Run the command in ${name}.`}</span>
           <span class="muted"> {check.fix ? `Adds ${check.label} to ${name} and opens the console.` : `Opens the console with ${name}.`}</span>
         </li>
         <li>In the console, {(SIGN_IN[assistant] ?? SIGN_IN["claude"]!)(id, check.label)}, with your {check.label} account. Then tell {name} you did.</li>
@@ -90,6 +96,7 @@ function Server({ check, id, steps }: { check: ReadyCheck; id: string; steps: st
           To sign in by hand: <Cmd text={check.copy} run={false} />
         </span>
       )}
+      </details>
     </li>
   );
 }
@@ -124,7 +131,6 @@ export function ConnectCard({ step, compact = false }: { step?: string; compact?
           {checking ? "Checking…" : "Check again"}
         </button>
       </div>
-      {!compact && <p class="muted">The admin turned on {list.length === 1 ? "a server" : "servers"} for your role. The stages read the design and the tickets through {list.length === 1 ? "it" : "them"}, so nobody pastes links into a prompt.</p>}
       <ul class="connect-list">
         {list.map((x) => (
           <Server key={x.id} {...x} />

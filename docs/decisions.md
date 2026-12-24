@@ -9,6 +9,11 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **Why:** In the cycle QA filed a bug and the web lead's Home said "nothing is waiting for you"; their assistant said verify was not theirs. QA was still asked to act.
 - **By:** Proposed.
 
+### Home says less, so the next action is on the first screen
+- **Decision:** A server to connect is one line with its button; why and what happens unfold. "What needs attention" shows only what is not zero, and counts every open bug, not only those that block a release. Sign off of verify waits for the criteria on the step's panel too, not only on the QA tab.
+- **Why:** In the cycle two servers to connect took most of the first screen and pushed "Your next actions" below it, "All clear" showed beside an open bug, and the panel offered a sign-off that the server would refuse.
+- **By:** Proposed.
+
 ### QA marks many verdicts and saves them once
 - **Decision:** The QA tab has pass, fail and n/a on every row of the criteria table. The marks are kept on the page and one Save records them all, in one merge request. A failed criterion asks for its bug. A click on a criterion shows its whole text.
 - **Why:** In the cycle a feature had 25 criteria. The old form saved one at a time and waited for each merge, so a clean pass meant 25 merge requests.

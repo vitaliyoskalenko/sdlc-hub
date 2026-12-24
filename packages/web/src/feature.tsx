@@ -255,7 +255,9 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   const myEarlier = cameBack.find((e) => e.waitingOn.includes(me.user));
   // Questions that name them wait for them too, whoever has the step.
   const myQuestions = detail.state.questions.filter(asksMe(me)).length;
-  const lead = sent ? "" : f.status === "signoff" ? "Waiting for the sign-off of " : f.status === "returned" ? "Returned to " : "With ";
+  // QA is done for now and a team fixes: the step is still QA's, the wait is not.
+  const fixing = f.current === "verify" && f.status === "running" && (f.bugWork ?? []).length > 0;
+  const lead = sent ? "" : fixing ? "Waits for " : f.status === "signoff" ? "Waiting for the sign-off of " : f.status === "returned" ? "Returned to " : "With ";
   // A gate that waits says whether one of the people is enough or each must sign.
   const gateBy = detail.awaiting.includes(f.current) ? (steps[i]?.gate?.by ?? "role") : undefined;
   const who = f.waitingOn.length ? (gateBy ? signersText(project, f.waitingOn, gateBy) : names(project, f.waitingOn)) : f.by ? names(project, [f.by]) : "";
@@ -271,7 +273,7 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
           {f.changesAsked.length ? <Pill kind="bad">Changes asked</Pill> : <StatusPill status={f.status} />}
         </span>
         <span class="muted" id={sent ? "now-sent" : undefined}>
-          {sent ? `Your ${sent.meta?.["decision"] === "return" ? "return" : "sign-off"} is waiting to merge` : `${lead}${roleOf(role).n}${who ? ` (${who})` : ""}`}
+          {sent ? `Your ${sent.meta?.["decision"] === "return" ? "return" : "sign-off"} is waiting to merge` : `${lead}${roleOf(fixing ? "dev" : role).n}${who ? ` (${who})` : ""}`}
           {f.reason && !sent ? ` · ${f.reason}` : ""}
           {next && sent?.meta?.["decision"] !== "return" ? ` · then step ${steps.indexOf(next) + 1}, ${next.id}` : ""}
         </span>
@@ -648,6 +650,8 @@ export function passWhyOf(step: string, detail: FeatureDetail): string | undefin
   const st = detail.state.steps.find((s) => s.id === step);
   if (st?.source === "local-clone" && st.pushed) return "Pushed: Sign off opens when the team's pipeline has published it, usually in a minute or two.";
   if (st?.source === "local-clone") return `Push feat/${detail.state.slug} first: what you sign off is only in your clone, and the others must see it.`;
+  const cells = detail.qa.matrix.open.length;
+  if (step === "verify" && !detail.qa.matrix.complete) return `To sign off, every cell must be pass or n/a: ${cells} ${cells === 1 ? "is" : "are"} not yet.`;
   return step === "epic" && !Object.keys(detail.feature?.teams ?? {}).length ? "Name the teams and their leads first, with Edit details: the sign-off approves them." : undefined;
 }
 

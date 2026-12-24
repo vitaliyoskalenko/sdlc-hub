@@ -715,7 +715,9 @@ test("a designer is asked to connect Figma where she works, and one button adds 
   const card = page.locator("#connect-tools");
   await expect(card).toContainText("Connect Figma");
   // Her own steps only, not QA's or a developer's.
-  await expect(card).toContainText("at ux-flows and screens");
+  await expect(card).toContainText("used at ux-flows and screens");
+  // What it is for and what happens unfold; the button is always in sight.
+  await card.locator("summary").click();
   await expect(card).not.toContainText("verify");
   await expect(card).toContainText("type /mcp, choose Figma, and sign in");
   // The same card on the panel of her step that uses it, and none on a step that does not.
