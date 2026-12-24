@@ -96,7 +96,7 @@ steps:
     kind: hub
     llm: false
     evidence: ["signoff:accept", "release:go"]
-    gate: { role: po, text: "The PO accepts, then the PM gives the go or the no-go" }
+    gate: { role: po, text: "The PO accepts, then the PM gives the go or the no-go", returns_to: verify }
   - id: release
     role: ops
     kind: hub

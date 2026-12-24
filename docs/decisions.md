@@ -9,6 +9,11 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **Why:** In the cycle the fix of a bug was merged, then the shared files. The second run of main dropped the merge request, and the feature fell from step 16 back to step 14, `ship`, with QA's sign-off no longer possible.
 - **By:** Proposed.
 
+### The PO's return at acceptance goes to QA
+- **Decision:** In the default flow the gate of `accept` has `returns_to: verify`. QA files what the PO found as bugs and the owning teams fix them; verify and the final check are signed again. A project installed before keeps its `flow.yaml`: the admin adds the field there.
+- **Why:** Without it the return went back to `accept`, which is the PO's own step, so nobody was asked to fix anything.
+- **By:** Proposed.
+
 ### A returned step can be signed again, and Go waits for the PO
 - **Decision:** A sign-off on main counts as made only until a later gate returns the feature to that step or before it; then the person signs again. The PM's Go is offered once the PO accepted; a no-go can be given at any time. A refused sign-off closes the review dialog, so its reason is visible.
 - **Why:** In the cycle QA returned the feature from the final check and could not sign verify again: "main has your sign-off already", under the dialog. Every returned feature would have stopped there. The Go button was active while the feature was still at verify.

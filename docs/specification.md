@@ -452,7 +452,7 @@ Every gate owner can send a step back instead of signing it off, with `/hub:retu
 - **qa-final.** `/hub:decide <slug>` records pass, or return with a reason and the bugs; a return goes back to verify (`returns_to: verify`). The team that owns each bug runs the fix stage, and QA then retests.
 - **epic.** If the PM disagrees with the size or the route, the PM does not edit `.size` or `.route`. The PM runs `/hub:return epic <slug> "<reason>"`; `flow.yaml` sends it back to the PO at clarify (`returns_to: clarify`), the PO runs `classify-size` again and signs off clarify again, and the PM signs off or returns again. A return can only go to a step with a human gate, because that sign-off is what answers it. Epic therefore uses no LLM: the PM names the teams and their leads in `feature.yaml` (Edit details on the feature) and signs off with `/hub:signoff epic <slug>` or Sign off on the site. The sign-off is refused, on the site and through the plugin, until `feature.yaml` names at least one team with its lead, because the teams are what it approves; the task page lists naming the teams first and does not list the sign-off twice.
 
-The go or no-go lives in `release.yaml` only. `signoffs.yaml` keeps the PO acceptance and every other gate.
+The PO's return at `accept` goes to `verify` (`returns_to: verify`): QA files what the PO found as bugs, the owning teams fix them, and the final check runs again before the PO accepts. The go or no-go lives in `release.yaml` only. `signoffs.yaml` keeps the PO acceptance and every other gate.
 
 ### How the current step is detected
 
