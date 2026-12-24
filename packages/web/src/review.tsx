@@ -103,6 +103,7 @@ export function SignoffReview({ detail, step, busy, onConfirm, onClose }: { deta
                         <button type="button" class="linkbtn" onClick={() => open(p)}>
                           Read it
                         </button>
+                        {d.changes && <DocChanges changes={d.changes} />}
                       </li>
                     );
                   });
@@ -117,6 +118,7 @@ export function SignoffReview({ detail, step, busy, onConfirm, onClose }: { deta
                         <button type="button" class="linkbtn" onClick={() => open(f)}>
                           Read it
                         </button>
+                        {d.changes && <DocChanges changes={d.changes} />}
                       </>
                     ) : links.length ? (
                       links.map(([team, url]) => (
@@ -125,7 +127,7 @@ export function SignoffReview({ detail, step, busy, onConfirm, onClose }: { deta
                         </a>
                       ))
                     ) : (
-                      <span class="muted">not published yet</span>
+                      <span class="muted">{f.includes(" ## ") ? "not used in this feature" : "not published yet"}</span>
                     )}
                   </li>
                 );
@@ -163,7 +165,7 @@ export function SignoffReview({ detail, step, busy, onConfirm, onClose }: { deta
         )}
         <p class="muted">
           Your sign-off is saved in signoffs.yaml through a merge request in your name, and merges by itself when hub-guard passes.
-          {next ? ` Then ${next.id} can start.` : ""} If something has to change, close this and use Return instead.
+          {next && step === detail.state.current ? ` Then ${next.id} can start.` : ""} If something has to change, close this and use Return instead.
         </p>
         <div class="row">
           <button type="button" class="btn pri" id="signoff-confirm" ref={ref} disabled={busy} onClick={onConfirm}>
@@ -174,6 +176,37 @@ export function SignoffReview({ detail, step, busy, onConfirm, onClose }: { deta
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** What a person signs again: each changed place as it was and as it is now, so they do not reread the document. */
+function DocChanges({ changes }: { changes: NonNullable<FeatureDetail["documents"][number]["changes"]> }) {
+  const { project } = useApp();
+  return (
+    <div class="specdiff" id="doc-changes">
+      <p>
+        <b>
+          {changes.total} change{changes.total === 1 ? "" : "s"}
+        </b>{" "}
+        since {personName(project, changes.user)} signed it on {changes.at.slice(0, 10)}
+      </p>
+      {changes.lines.map((c, i) => (
+        <div class="sd-change" key={i}>
+          {!c.was ? <Pill kind="ok">added</Pill> : !c.now ? <Pill kind="bad">removed</Pill> : null}
+          {c.was && (
+            <p class="sd-was">
+              <span class="k">Was</span> <InlineText text={c.was} />
+            </p>
+          )}
+          {c.now && (
+            <p class="sd-now">
+              <span class="k">Now</span> <InlineText text={c.now} />
+            </p>
+          )}
+        </div>
+      ))}
+      {changes.total > changes.lines.length && <p class="muted">And {changes.total - changes.lines.length} more: read the document.</p>}
     </div>
   );
 }

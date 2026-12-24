@@ -45,12 +45,18 @@ export interface ProjectView {
    */
   savedText?(path: string): string | undefined;
   /** The version of a document a sign-off approved, by its hash: what changed in a folder since, and its files then. */
-  signedVersion?(path: string, hash: string, folder: string): { changed: string[]; bytes(path: string): Uint8Array | undefined } | undefined;
+  signedVersion?(path: string, hash: string, folder: string): { changed: string[]; bytes(path: string): Uint8Array | undefined; /** The lines of a text file that changed since, in order. */ lines(path: string): LineChange[] } | undefined;
   /** The current time, ISO 8601. */
   now: string;
 }
 
 export type StepStatus = "done" | "running" | "signoff" | "returned" | "blocked" | "ready" | "todo" | "skipped" | "missed";
+
+/** One changed place of a text: the lines as they were and as they are now; one side is empty when added or removed. */
+export interface LineChange {
+  was: string;
+  now: string;
+}
 
 export interface StepState {
   id: string;

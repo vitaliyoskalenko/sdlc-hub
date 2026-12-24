@@ -428,7 +428,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
           state: st,
           summary: summary(slug, st, opened),
           // Each document with what the viewer may edit of it on the site, or why not.
-          documents: listDocuments(opened.view.specs, slug).map((d) => ({ ...d, edit: editScope(project, opened.view.specs, slug, d.path, actor(url), d.owner) })),
+          documents: listDocuments(opened.view.specs, slug).map((d) => ({ ...d, ...changesSince(opened, slug, signoffs, d), edit: editScope(project, opened.view.specs, slug, d.path, actor(url), d.owner) })),
           awaiting,
           // The approved design: screens.md's manifest, its snapshots and whether the stamp matches them.
           design: withChanges(opened, slug, signoffs, designOf(opened.view.specs, slug)),
@@ -658,6 +658,15 @@ function signedDesign(opened: OpenedProject, slug: string, signoffs: Signoff[]) 
   if (!last?.hash || now === undefined || contentHash(now) === last.hash) return undefined;
   const version = opened.view.signedVersion?.(`${dir}/screens.md`, last.hash, `${dir}/design`);
   return version ? { last, version } : undefined;
+}
+
+/** What changed in a document since the sign-off that approved it, for whoever signs it again. */
+function changesSince(opened: OpenedProject, slug: string, signoffs: Signoff[], d: { path: string; signoff: string }) {
+  if (d.signoff !== "stale") return {};
+  const file = `docs/features/${slug}/${d.path}`;
+  const last = signoffs.filter((e) => e.file === file && e.decision === "pass" && e.hash).sort((a, b) => a.at.localeCompare(b.at)).at(-1);
+  const lines = last?.hash ? opened.view.signedVersion?.(file, last.hash, file)?.lines(file) : undefined;
+  return lines?.length ? { changes: { at: last!.at, user: last!.user, total: lines.length, lines: lines.slice(0, 40) } } : {};
 }
 
 /** The design with the snapshots that changed since the last sign-off, so whoever signs again sees those first. */

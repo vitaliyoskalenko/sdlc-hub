@@ -323,7 +323,7 @@ export interface FeatureDetail {
   state: FeatureState;
   summary: Summary;
   /** edit: what the viewer may edit of the document on the site, or why not (absent in an older sample). */
-  documents: { path: string; owner: string; signoff: "current" | "stale" | "none"; edit?: EditScope }[];
+  documents: { path: string; owner: string; signoff: "current" | "stale" | "none"; edit?: EditScope; /** What changed since its last sign-off, when it is stale. */ changes?: { at: string; user: string; total: number; lines: { was: string; now: string }[] } }[];
   /** Steps whose gate waits for a sign-off now. */
   awaiting: string[];
   /** The approved design: screens.md's manifest and its snapshots (absent in an older sample). */

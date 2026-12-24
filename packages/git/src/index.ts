@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
-import { contentHash, loadProject, type FileHistory, type FileSource, type Issue, type Project, type ProjectView, type Roles } from "@sdlc-hub/core";
+import { type LineChange, contentHash, loadProject, type FileHistory, type FileSource, type Issue, type Project, type ProjectView, type Roles } from "@sdlc-hub/core";
 
 const calls: Record<string, number> = {};
 /** How many times each git subcommand ran since the last reset; for tests that keep the number of calls bounded. */
@@ -220,7 +220,7 @@ export function refSource(root: string, ref: string, who: Resolve = (n) => n): F
  * The version of a document a sign-off approved: the commit on HEAD where the file had that content hash, the files of
  * a folder that changed since, and any file as it was then. Undefined when no commit has that content.
  */
-export function signedVersion(root: string, path: string, hash: string, folder: string): { changed: string[]; bytes(path: string): Buffer | undefined } | undefined {
+export function signedVersion(root: string, path: string, hash: string, folder: string): { changed: string[]; bytes(path: string): Buffer | undefined; lines(path: string): LineChange[] } | undefined {
   const commits = (git(root, ["log", "--format=%H", "HEAD", "--", path]) ?? "").split("\n").filter(Boolean);
   const commit = commits.find((c) => {
     const text = git(root, ["show", `${c}:${path}`]);
@@ -230,7 +230,19 @@ export function signedVersion(root: string, path: string, hash: string, folder: 
   return {
     changed: (git(root, ["diff", "--name-only", "-z", commit, "HEAD", "--", folder]) ?? "").split("\0").filter(Boolean).sort(),
     bytes: (p) => gitBytes(root, ["show", `${commit}:${p}`]),
+    lines: (p) => changedLines(git(root, ["diff", "-U0", "--no-color", "--no-ext-diff", commit, "HEAD", "--", p]) ?? ""),
   };
+}
+
+/** The changed places of a one-file diff made without context lines. */
+function changedLines(diff: string): LineChange[] {
+  const out: { was: string[]; now: string[] }[] = [];
+  for (const l of diff.split("\n")) {
+    if (l.startsWith("@@")) out.push({ was: [], now: [] });
+    else if (out.length && l.startsWith("-")) out.at(-1)!.was.push(l.slice(1));
+    else if (out.length && l.startsWith("+")) out.at(-1)!.now.push(l.slice(1));
+  }
+  return out.map((h) => ({ was: h.was.join("\n").trim(), now: h.now.join("\n").trim() })).filter((h) => h.was || h.now);
 }
 
 function hubStateRef(root: string): string | undefined {

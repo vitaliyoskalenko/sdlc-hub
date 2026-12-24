@@ -69,6 +69,11 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **Why:** The loading picture changed after the plan was signed, and the plan still expected the old one: only the leads were asked to recheck. Six questions that stop shipping sat in a second table, and nobody was told.
 - **By:** Proposed, found while running the cycle.
 
+### A changed document shows its changed lines before it is signed again
+- **Decision:** The sign-off review lists each changed place of a document as it was and as it is now, since the sign-off it replaces, up to 40 places. A finished step that needs a recheck can be run again with `/hub:run`; before, the hub answered "done".
+- **Why:** QA changed three rows of a 140-line plan, and the review only said "changed since its last sign-off".
+- **By:** Proposed, found while running the cycle.
+
 ## 2026-10-26: Revision 97, a person is asked to connect a server where they work
 
 ### Connect your tools on Home, on the steps that use the server, and on Your guide

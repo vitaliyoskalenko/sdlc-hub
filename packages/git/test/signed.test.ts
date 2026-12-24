@@ -30,6 +30,8 @@ describe("the version of a document a sign-off approved", () => {
     expect(v.changed).toEqual([`${F}/design/A.png`, `${F}/design/C.png`]);
     expect(v.bytes(`${F}/design/A.png`)!.toString()).toBe("a1");
     expect(v.bytes(`${F}/design/C.png`)).toBeUndefined(); // new since
+    expect(v.lines(`${F}/screens.md`)).toEqual([{ was: "# v1", now: "# v2" }]);
+    expect(v.lines(`${F}/other.md`)).toEqual([{ was: "", now: "later" }]);
     expect(signedVersion(dir, `${F}/screens.md`, contentHash("never"), `${F}/design`)).toBeUndefined();
   });
 });
