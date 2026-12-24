@@ -110,7 +110,7 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
       out.push({ slug: f.slug, step: f.current, kind: "bugs", tag: fix.length === 1 ? "Bug" : "Bugs", bad: true, title: `Fix ${listOf(fix.map((b) => b.id))} in ${f.slug}`, text: fix.length === 1 ? short(fix[0]!.title) : "QA found them in your team's part." });
     const retest = me.roles.includes("qa") ? (f.bugWork ?? []).filter((b) => b.fixed) : [];
     if (retest.length)
-      out.push({ slug: f.slug, step: f.current, kind: "qa", tag: "Retest", title: `Retest ${listOf(retest.map((b) => b.id))} in ${f.slug}`, text: `${retest.length === 1 ? "It is" : "They are"} fixed. Check ${retest.length === 1 ? "it" : "them"} on staging, then close ${retest.length === 1 ? "it" : "them"} and record the verdict.` });
+      out.push({ slug: f.slug, step: f.current, kind: "qa", tag: "Retest", ...(f.status === "returned" ? { bad: true } : {}), title: `Retest ${listOf(retest.map((b) => b.id))} in ${f.slug}`, text: `${retest.length === 1 ? "It is" : "They are"} fixed. Check ${retest.length === 1 ? "it" : "them"} on staging, then close ${retest.length === 1 ? "it" : "them"} and record the verdict.` });
     // A document built on an older spec, flows or contract: its owner reruns the step or confirms it.
     out.push(...recheckActions(me, project, f));
   }

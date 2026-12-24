@@ -20,11 +20,9 @@ async function open(page: Page, url: string) {
 const actions = (page: Page) => page.locator(".arow").allInnerTexts();
 
 test.describe("Home tells each role what is expected", () => {
-  test("QA sees the feature returned to verify, with the reason", async ({ page }) => {
+  test("QA sees first that the bug of the returned feature is fixed and waits for the retest", async ({ page }) => {
     await open(page, `${DEMO}/?as=iryna.s`);
-    const a = (await actions(page)).join("\n");
-    expect(a).toMatch(/verify came back to you/);
-    expect(a).toMatch(/BUG-0012/);
+    expect((await actions(page))[0]).toMatch(/Retest BUG-0012 in tasks-issues/);
   });
 
   test("the PM sees that client teams wait for backend", async ({ page }) => {
@@ -188,6 +186,23 @@ test.describe("the task page opens over Home", () => {
     await expect(sheet).not.toContainText("Waiting on");
     await sheet.locator('[data-go="/features/returns-portal"]').click();
     await expect(page.locator("#steppanel h3")).toHaveText("Closing ambiguities");
+  });
+
+  test("a hint does not open by itself when the task page appears under the resting pointer", async ({ page }) => {
+    await open(page, `${DEMO}/?as=iryna.s`);
+    const row = page.locator("[data-task]").filter({ hasText: "Recheck" }).first();
+    await row.click();
+    const hint = page.locator("#sheet .recheck .infobtn").first();
+    const box = (await hint.boundingBox())!;
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#sheet")).toHaveCount(0);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await row.press("Enter");
+    await expect(hint).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(page.locator(".infotip")).toHaveCount(0);
+    await page.mouse.move(box.x + box.width / 2 + 2, box.y + box.height / 2 + 1);
+    await expect(page.locator(".infotip")).toBeVisible();
   });
 
   test("Escape gives the focus back to the action", async ({ page }) => {

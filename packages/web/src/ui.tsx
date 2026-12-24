@@ -78,6 +78,7 @@ export function Link(props: { to: string; params?: Record<string, string | undef
 
 /**
  * An "i" that opens a longer explanation beside a short text: on hover or focus, and on a tap on a touch screen.
+ * It opens when the pointer moves, not when a page opens under a pointer at rest: it would cover what is below.
  * The popup is placed on the screen, not in its box, so a table or a scrolled map does not cut it; scrolling closes it.
  */
 export function Info({ label, id, children }: { label: string; id?: string; children: ComponentChildren }) {
@@ -100,7 +101,7 @@ export function Info({ label, id, children }: { label: string; id?: string; chil
   }, [!!at]);
   return (
     // Inside a row that opens a feature, the "i" and its popup open nothing else.
-    <span class="info" onMouseEnter={open} onMouseLeave={() => !pinned.current && setAt(null)} onClick={(e) => e.stopPropagation()}>
+    <span class="info" onMouseMove={() => !at && open()} onMouseLeave={() => !pinned.current && setAt(null)} onClick={(e) => e.stopPropagation()}>
       <button
         type="button"
         ref={btn}

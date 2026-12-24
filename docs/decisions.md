@@ -4,6 +4,16 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 
 ## 2026-12-24: Revision 98, TaskMe can be the issue tracker
 
+### The retest of a returned feature comes first, and hints wait for the pointer
+- **Decision:** When a feature was returned, QA's "Retest" is listed among the urgent actions on Home. A hint ("i") opens when the pointer moves over it, on focus or on a tap, not when a page opens under a pointer at rest.
+- **Why:** The browser tests found both: the retest stood below a plain recheck, and on a phone-sized screen a hint that opened by itself covered the button of the command below it.
+- **By:** Proposed.
+
+### The rollout is offered after the go
+- **Decision:** Until the PM's go, the site disables a higher rollout stage and says why. A lower stage stays possible, so a rollout can always be taken back. The check is in the site only.
+- **Why:** In the cycle Ops could start the rollout of a release that the PM had just refused.
+- **By:** Proposed.
+
 ### What was shipped stays shipped
 - **Decision:** `hub report` keeps a team's merged merge request in every later snapshot: from main, and from the feature's branch while a fix has no merge request yet. When no earlier record has it, main reads it from the host's merge commit.
 - **Why:** In the cycle the fix of a bug was merged, then the shared files. The second run of main dropped the merge request, and the feature fell from step 16 back to step 14, `ship`, with QA's sign-off no longer possible.
