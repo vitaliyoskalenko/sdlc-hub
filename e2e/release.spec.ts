@@ -34,11 +34,12 @@ test("a feature goes from staging to released on the site", async ({ page }) => 
   await expect(page.locator("#qa")).toContainText("verify");
   await expect(page.locator("#signoff")).toBeDisabled();
   await expect(page.locator(".savebox")).toContainText("every cell must be pass or n/a");
-  await page.selectOption("#vf-platform", "all");
-  await page.click('[data-verdict="pass"]');
+  // Every row is marked first and saved once, in one merge request.
+  await expect(page.locator("#vf-save")).toBeDisabled();
+  for (const b of await page.locator('#matrix [data-verdict="pass"]').all()) await b.click();
   await page.click("#vf-save");
   await merged(page);
-  await expect(page.locator('[data-cell="AC-01|web"]')).toContainText("pass");
+  await expect(page.locator('[data-cell="AC-01|web"] .pill')).toContainText("pass");
   await page.click("#signoff");
   await page.click("#signoff-confirm");
   await merged(page);

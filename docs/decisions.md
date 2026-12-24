@@ -4,6 +4,11 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 
 ## 2026-12-24: Revision 98, TaskMe can be the issue tracker
 
+### QA marks many verdicts and saves them once
+- **Decision:** The QA tab has pass, fail and n/a on every row of the criteria table. The marks are kept on the page and one Save records them all, in one merge request. A failed criterion asks for its bug. A click on a criterion shows its whole text.
+- **Why:** In the cycle a feature had 25 criteria. The old form saved one at a time and waited for each merge, so a clean pass meant 25 merge requests.
+- **By:** Proposed.
+
 ### The tracker is none, Jira or TaskMe; TaskMe gets a copy, never a say
 - **Decision:** The issue tracker of a project is none, Jira or TaskMe, one per project. TaskMe follows Jira's rules: links on features, reading through its MCP server under each person's own sign-in, `/hub:adopt taskme`, and an optional one-way copy. Files in the repository stay the source of truth: nothing completed or edited in TaskMe changes a step, a task's status or a gate. A copied task is found again by an outside reference (`<slug>/<team>/<task>`, or `<slug>/bugs/<bug>` because a bug can change teams), so copying twice makes no duplicate. One copy command, `/hub:copy <slug>`, serves Jira and TaskMe; Settings turns on copying tasks and bugs apart (`mirror_tasks`, `mirror_bugs`), and now also changes the tracker. It writes only after the person said yes to the list, and never deletes. The hub stores no TaskMe token.
 - **Why:** The owner wants to use TaskMe with the hub for teams and personal work. Jira had a setting for the one-way copy but no command, so both get the same one.

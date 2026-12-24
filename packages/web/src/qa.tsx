@@ -67,37 +67,9 @@ export function QA({ detail }: { detail: FeatureDetail }) {
 
       <section>
         <h2>Criteria by platform</h2>
-        <div class="scroll">
-          <table id="matrix">
-            <thead>
-              <tr>
-                <th>Criterion</th>
-                {matrix.platforms.map((p) => (
-                  <th key={p}>{p}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {matrix.criteria.map((c) => (
-                <tr key={c.id} data-ac={c.id}>
-                  <td class="wide">
-                    <span class="crit" title={c.text}>
-                      <code>{c.id}</code> {c.kind && <span class="kind">{c.kind}</span>} {c.text}
-                    </span>
-                  </td>
-                  {matrix.platforms.map((p) => (
-                    <td class="nw" key={p} data-cell={`${c.id}|${p}`}>
-                      <Cell v={c.cells[p] ?? null} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!matrix.criteria.length && <p class="muted">The spec has no acceptance criteria yet.</p>}
+        <Criteria detail={detail} qa={qa} />
         <p class="muted">{matrix.complete ? "Every criterion passes or does not apply on every platform: QA can sign off verify." : `Still open: ${matrix.open.length} of ${matrix.criteria.length * matrix.platforms.length} cells.`} The newest verdict of a cell counts; earlier ones stay in hub/verification.yaml.</p>
-        {qa ? <VerdictForm detail={detail} /> : <p class="reason">QA records the verdicts, with /hub:verify in the assistant or here.</p>}
+        {!qa && <p class="reason">QA records the verdicts, with /hub:verify in the assistant or here.</p>}
         {owner("verify") && <SignoffBox slug={slug} step="verify" detail={detail} passWhy={matrix.complete ? undefined : `To sign off, every cell must be pass or n/a: ${matrix.open.length} ${matrix.open.length === 1 ? "is" : "are"} not yet.`} />}
       </section>
 
@@ -171,62 +143,116 @@ export function QA({ detail }: { detail: FeatureDetail }) {
   );
 }
 
-function VerdictForm({ detail }: { detail: FeatureDetail }) {
+type Draft = Record<string, { verdict: Mark; bug?: string }>;
+type Mark = "pass" | "fail" | "na";
+type Matrix = FeatureDetail["qa"]["matrix"];
+type Bug = FeatureDetail["state"]["bugs"][number];
+
+/** What the marks of a draft say, and why they cannot be saved yet. A failed criterion always names its bug. */
+export function verdictsOf(matrix: Matrix, draft: Draft): { verdicts: { ac: string; platform: string; verdict: Mark; bugs?: string[] }[]; reason: string } {
+  const verdicts = matrix.criteria.flatMap((c) =>
+    matrix.platforms.flatMap((platform) => {
+      const d = draft[`${c.id}|${platform}`];
+      return d ? [{ ac: c.id, platform, verdict: d.verdict, ...(d.verdict === "fail" && d.bug ? { bugs: [d.bug] } : {}) }] : [];
+    }),
+  );
+  const noBug = [...new Set(verdicts.filter((v) => v.verdict === "fail" && !v.bugs).map((v) => v.ac))];
+  return { verdicts, reason: noBug.length ? `Choose the bug of ${noBug.join(", ")}. If it is not filed yet, file it below first.` : "" };
+}
+
+/** The criteria with a verdict per platform. QA marks as many cells as they checked and saves them together, in one merge request. */
+function Criteria({ detail, qa }: { detail: FeatureDetail; qa: boolean }) {
   const slug = detail.state.slug;
   const { matrix } = detail.qa;
   const openBugs = detail.state.bugs.filter((b) => b.status !== "closed" && b.status !== "rejected");
-  const [ac, setAc] = useState(matrix.criteria[0]?.id ?? "");
-  const [platform, setPlatform] = useState("all");
-  const [verdict, setVerdict] = useState<"pass" | "fail" | "na">("pass");
-  const [bug, setBug] = useState(openBugs[0]?.id ?? "");
+  const [draft, setDraft] = useState<Draft>({});
+  const [full, setFull] = useState<string[]>([]);
   const { run, busy, problem } = useAction();
   const pending = usePending(slug, "verdicts");
-  const platforms = platform === "all" ? matrix.platforms : [platform];
   const waiting = pending.some((p) => p.state === "pending");
-  const reason = !ac ? "The spec has no criteria" : verdict === "fail" && !bug ? "A failed criterion needs its bug: file it below first" : waiting ? "Waiting for your last verdicts to merge" : "";
+  const { verdicts, reason } = verdictsOf(matrix, draft);
+  const mark = (ac: string, key: string, verdict: Mark) => {
+    const { [key]: was, ...rest } = draft;
+    const own = openBugs.filter((b: Bug) => b.ac === ac);
+    setDraft(was?.verdict === verdict ? rest : { ...rest, [key]: { verdict, ...(verdict === "fail" && own.length === 1 ? { bug: own[0]!.id } : {}) } });
+  };
+  const save = async () => {
+    if (await run("verdicts", { slug, verdicts })) setDraft({});
+  };
   return (
-    <div class="card" id="verdict-form">
-      <span class="k">Record a verdict</span>
-      <div class="row">
-        <select id="vf-ac" value={ac} onChange={(e) => setAc(e.currentTarget.value)} aria-label="Criterion">
-          {matrix.criteria.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.id}
-            </option>
-          ))}
-        </select>
-        <select id="vf-platform" value={platform} onChange={(e) => setPlatform(e.currentTarget.value)} aria-label="Platform">
-          <option value="all">every platform</option>
-          {matrix.platforms.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-        <span class="fpick">
-          {(["pass", "fail", "na"] as const).map((v) => (
-            <button type="button" key={v} class="chipbtn" data-verdict={v} aria-pressed={verdict === v} onClick={() => setVerdict(v)}>
-              {VERDICT[v]![1]}
-            </button>
-          ))}
-        </span>
-        {verdict === "fail" && (
-          <select id="vf-bug" value={bug} onChange={(e) => setBug(e.currentTarget.value)} aria-label="Bug">
-            {openBugs.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.id} {b.title}
-              </option>
+    <>
+      <div class="scroll">
+        <table id="matrix">
+          <thead>
+            <tr>
+              <th>Criterion</th>
+              {matrix.platforms.map((p) => (
+                <th key={p}>{p}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {matrix.criteria.map((c) => (
+              <tr key={c.id} data-ac={c.id}>
+                <td class="wide">
+                  <button type="button" class={`crit${full.includes(c.id) ? " full" : ""}`} aria-expanded={full.includes(c.id)} title={full.includes(c.id) ? "Show less" : "Show the whole criterion"} onClick={() => setFull(full.includes(c.id) ? full.filter((x) => x !== c.id) : [...full, c.id])}>
+                    <code>{c.id}</code> {c.kind && <span class="kind">{c.kind}</span>} {c.text}
+                  </button>
+                </td>
+                {matrix.platforms.map((p) => {
+                  const key = `${c.id}|${p}`;
+                  const d = draft[key];
+                  return (
+                    <td class="nw" key={p} data-cell={key}>
+                      <div class="row">
+                        {(!qa || c.cells[p]) && <Cell v={c.cells[p] ?? null} />}
+                        {qa && (
+                          <span class="fpick" role="group" aria-label={`Verdict of ${c.id} on ${p}`}>
+                            {(["pass", "fail", "na"] as const).map((v) => (
+                              <button type="button" key={v} class="chipbtn" data-verdict={v} aria-pressed={d?.verdict === v} disabled={busy || waiting} onClick={() => mark(c.id, key, v)}>
+                                {VERDICT[v]![1]}
+                              </button>
+                            ))}
+                          </span>
+                        )}
+                        {d?.verdict === "fail" && openBugs.length > 0 && (
+                          <select data-verdict-bug value={d.bug ?? ""} onChange={(e) => setDraft({ ...draft, [key]: { verdict: "fail", bug: e.currentTarget.value || undefined } })} aria-label={`Bug of ${c.id} on ${p}`}>
+                            <option value="">choose its bug</option>
+                            {openBugs.map((b) => (
+                              <option key={b.id} value={b.id}>
+                                {b.id} {b.title.length > 40 ? `${b.title.slice(0, 40)}…` : b.title}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                    </td>
+                  );
+                })}
+              </tr>
             ))}
-          </select>
-        )}
-        <button type="button" class="btn pri" id="vf-save" disabled={!!reason || busy} onClick={() => void run("verdicts", { slug, verdicts: platforms.map((p) => ({ ac, platform: p, verdict, ...(verdict === "fail" ? { bugs: [bug] } : {}) })) })}>
-          Save
-        </button>
-        {reason && <span class="reason">{reason}</span>}
+          </tbody>
+        </table>
       </div>
-      {problem}
-      <PendingList saves={pending} />
-    </div>
+      {!matrix.criteria.length && <p class="muted">The spec has no acceptance criteria yet.</p>}
+      {qa && matrix.criteria.length > 0 && (
+        <div class="card verdict-bar" id="verdict-bar">
+          <div class="row">
+            <button type="button" class="btn pri" id="vf-save" disabled={!verdicts.length || !!reason || busy || waiting} onClick={() => void save()}>
+              {verdicts.length ? `Save ${verdicts.length} ${verdicts.length === 1 ? "verdict" : "verdicts"}` : "Save verdicts"}
+            </button>
+            {verdicts.length > 0 && (
+              <button type="button" class="btn" disabled={busy} onClick={() => setDraft({})}>
+                Clear
+              </button>
+            )}
+            <span class="reason">{waiting ? "Waiting for your last verdicts to merge" : reason || (verdicts.length ? "Saved together, in one merge request." : "Mark what you checked, on as many rows as you like, and save once.")}</span>
+          </div>
+          {problem}
+          <PendingList saves={pending} />
+        </div>
+      )}
+    </>
   );
 }
 
