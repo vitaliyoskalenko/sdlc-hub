@@ -280,27 +280,37 @@ export interface SadOpenItem {
 /**
  * The open items of sad.md's "Risks and technical debt" table. @assumed-sdd-format: SDD 2.3's design writes a table
  * "| Risk / debt | Severity | Mitigation | Owner |", with "Open question" as a severity and "before `api`" in the
- * mitigation of what must be settled first (the cycle's low-stock-alerts, 19 October 2026).
+ * mitigation of what must be settled first (the cycle's low-stock-alerts, 19 October 2026). A fix of a review can add a
+ * second table there, "| # | Open question | … | Owner | Settle before |" (the same feature, 24 December 2026).
  */
 /** Each row of sad.md's risks table, with its line and whether it is still open. */
 function sadRiskRows(lines: string[]): { line: number; cells: string[]; cols: { risk: number; severity: number; mitigation: number; owner: number }; item?: SadOpenItem }[] {
   const at = lines.findIndex((l) => /^##\s+(?:\d+\.\s+)?Risks and technical debt\s*$/i.test(l));
   if (at < 0) return [];
-  const header = lines.slice(at + 1).findIndex((l) => /^\s*\|/.test(l));
-  if (header < 0) return [];
-  const h = at + 1 + header;
-  const names = cells(lines[h]!).map((c) => c.toLowerCase());
-  const col = (re: RegExp) => names.findIndex((c) => re.test(c));
-  const cols = { risk: col(/risk/), severity: col(/severity/), mitigation: col(/mitigation/), owner: col(/owner/) };
+  const next = lines.slice(at + 1).findIndex((l) => /^##\s/.test(l));
+  const end = next < 0 ? lines.length : at + 1 + next;
   const out: ReturnType<typeof sadRiskRows> = [];
-  for (let n = h + 2; n < lines.length && /^\s*\|/.test(lines[n]!); n++) {
-    const c = cells(lines[n]!);
-    const severity = (c[cols.severity] ?? "").trim();
-    const mitigation = (c[cols.mitigation] ?? "").trim();
-    const before = /before\s+`([a-z][a-z0-9-]*)`/i.exec(mitigation)?.[1];
-    const open = /open question/i.test(severity) || !!before;
-    const owner = (c[cols.owner] ?? "").trim();
-    out.push({ line: n, cells: c, cols, ...(open ? { item: { text: (c[cols.risk] ?? "").trim(), severity, mitigation, ...(owner ? { owner } : {}), ...(before ? { before } : {}) } } : {}) });
+  for (let h = at + 1; h < end; h++) {
+    if (!/^\s*\|/.test(lines[h]!)) continue;
+    const names = cells(lines[h]!).map((c) => c.toLowerCase());
+    const col = (re: RegExp) => names.findIndex((c) => re.test(c));
+    // A table of open questions beside the risks: every row is a question, due before the step in its last column.
+    const due = col(/^(settle|due|needed|answer)?\s*(before|due)/);
+    const asks = col(/^open question/);
+    const questions = asks >= 0 && due >= 0;
+    const cols = { risk: questions ? asks : col(/risk/), severity: questions ? -1 : col(/severity/), mitigation: questions ? due : col(/mitigation/), owner: col(/owner/) };
+    let n = h + 2;
+    for (; n < end && /^\s*\|/.test(lines[n]!); n++) {
+      if (cols.risk < 0) continue;
+      const c = cells(lines[n]!);
+      const mitigation = (c[cols.mitigation] ?? "").trim();
+      const severity = questions ? "Open question" : (c[cols.severity] ?? "").trim();
+      const before = (questions ? /^(?:before\s+)?`?(?:sdd:)?([a-z][a-z0-9-]*)`?$/i : /before\s+`([a-z][a-z0-9-]*)`/i).exec(mitigation)?.[1];
+      const open = questions ? !/^settled\b/i.test(mitigation) : /open question/i.test(severity) || !!before;
+      const owner = (c[cols.owner] ?? "").trim();
+      out.push({ line: n, cells: c, cols, ...(open ? { item: { text: (c[cols.risk] ?? "").trim(), severity, mitigation, ...(owner ? { owner } : {}), ...(before ? { before } : {}) } } : {}) });
+    }
+    h = n - 1;
   }
   return out;
 }

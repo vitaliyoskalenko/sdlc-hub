@@ -301,3 +301,36 @@ describe("open questions", () => {
   });
 });
 
+
+describe("a table of open questions beside the risks", () => {
+  const text = `## 11. Risks and technical debt
+
+| Risk / debt | Severity | Mitigation | Owner |
+|---|---|---|---|
+| The file grows | Low | Size alert | oleh.b |
+
+**Open questions**
+
+| # | Open question (what the code assumes) | Where in the code | Owner | Settle before |
+|---|---|---|---|---|
+| OQ-1 | The email service's path | email.js | Email service owner (asked by taras.m) | ship |
+| OQ-2 | The product page's path | delivery.js | Web lead (petro.v) | ship |
+
+## 12. Glossary
+
+| Term | Meaning |
+|---|---|
+| Open question | A word |
+`;
+  it("is read like the risks: each row a question with its owner and step", () => {
+    expect(parseSadOpenItems(text)).toEqual([
+      { text: "The email service's path", severity: "Open question", mitigation: "ship", owner: "Email service owner (asked by taras.m)", before: "ship" },
+      { text: "The product page's path", severity: "Open question", mitigation: "ship", owner: "Web lead (petro.v)", before: "ship" },
+    ]);
+  });
+  it("keeps the outcome of a settled one in its row", () => {
+    const next = settleSadItem(text, "The product page's path", { by: "petro.v", date: "2026-12-24", outcome: "The web team owns /products/<id>" });
+    expect(parseSadOpenItems(next).map((x) => x.text)).toEqual(["The email service's path"]);
+    expect(next).toContain("| OQ-2 | The product page's path | delivery.js | Web lead (petro.v) | Settled on 2026-12-24 by petro.v: The web team owns /products/<id> |");
+  });
+});
