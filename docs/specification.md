@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Oct 26, 2026 · @Vitaliy · revision 97
+Dec 24, 2026 · @Vitaliy · revision 98
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -30,7 +30,7 @@ The hub makes the flow from the AI-SDLC map visible and operable for every role,
 **Non-goals**
 
 - No central server, database or separate sign-in.
-- No replacement for Jira, Confluence or Figma. The hub links to them and can mirror data one way.
+- No replacement for Jira, TaskMe, Confluence or Figma. The hub links to them and can mirror data one way.
 - No LLM calls from the browser and no API keys in the site.
 - No change to how the SDD stages work inside.
 
@@ -43,7 +43,7 @@ Eight answers from the kickoff fix the shape of the system.
 | How state reaches everyone | Through git | State is files. People see changes after a pull. Human edits go to `main`, machine data to a `hub-state` branch. |
 | Git host | GitLab, self-managed, Free tier. Asked at init, with GitHub as the other choice | No Code Owners, required approvals or push rules. Enforcement is a CI path guard plus "Pipelines must succeed", with an optional server hook. |
 | LLM runs from the site | Both ways | Copying a prompt is the default. Starting the assistant from the site is a setting only the admin turns on. |
-| Tasks and bugs | Repository first, Jira optional | Bugs, sign-offs and release state are files. Jira gets links or a one-way mirror. |
+| Tasks and bugs | Repository first, Jira or TaskMe optional | Bugs, sign-offs and release state are files. The tracker gets links or a one-way mirror. |
 | Stack | Node.js and TypeScript | One codebase for the CLI, server, web app and MCP server. Node 22 or newer on every machine: the oldest Node.js LTS line still supported (Node 20 reached end of life on 30 April 2026; Node 22 is supported until 30 April 2027). |
 | Autotests | GitLab CI and local runs | CI is the gate. Local runs are recorded and labelled as local. |
 | Per-person spend | Admin and PM only | Totals by feature, step and role are open. Per-person records are encrypted to the admin and PM keys. |
@@ -703,7 +703,7 @@ Setup is a web page with five screens, and every field except the sign-in has a 
 | 2 Repositories | Team repositories: any number of rows with team name, repository and kind. Each team gets an `id` made from its name, used in references such as `backend:T2` | Backend `backend`, Web `web-admin`, Android `android-app`, iOS `ios-app` | `teams[]`: `id`, `name`, `repo`, `kind` |
 | 2 Repositories | Team that publishes the API contract, or none | Backend | `teams[].api_contract` |
 | 3 Project and tracker | Project name | Marketplace | `project.name` |
-| 3 Project and tracker | Issue tracker: none or Jira. Jira adds an address, a project key and an optional one-way copy of bugs | None | `tracker.*` |
+| 3 Project and tracker | Issue tracker: none, Jira or TaskMe. Jira adds an address, a project key and an optional one-way copy of bugs; TaskMe adds an optional one-way copy | None | `tracker.*` |
 | 3 Project and tracker | Optional links to Confluence and Figma | Empty | `links.*` |
 | 4 Assistants and engine | Assistants allowed. Claude Code is always on | Claude Code, Codex | `assistants` |
 | 4 Assistants and engine | Engine: `genkovich/sdd` or a custom adapter | `genkovich/sdd` | `engine` |
@@ -716,7 +716,7 @@ The person who runs setup becomes the admin, and no second admin is asked for at
 
 The list of team repositories is free: one row for a single-repository product, two for backend and web, or more. The flow, the task graph and the `hub-report` jobs follow this list. The examples in this document use four teams.
 
-With no tracker chosen, tasks and bugs live only in the repository and the site shows no tracker links. Jira can be added later in Settings.
+With no tracker chosen, tasks and bugs live only in the repository and the site shows no tracker links. Jira or TaskMe can be added later in Settings.
 
 Before the review screen, setup checks what the install needs: Owner rights, a CI runner that is online (without one no change could ever merge), the host version, and that forking of the specifications repository is off. On GitHub it checks that the person is an owner of the organization, the plan (Free with private repositories cannot install), that the organization allows deploy keys (a new one may not), the team repositories, and `ssh-keygen` for the deploy key. Setup on GitHub takes a fine-grained token of an owner, with the resource owner set to the organization and all repositories. Its repository permissions are Administration, Contents, Pull requests, Workflows and Secrets, read and write, and Actions, read. Its organization permissions are Members read, and Administration read and write.
 
@@ -828,17 +828,18 @@ Prices are the API list prices, by model, from Anthropic's pricing page on a kno
 
 ## Integrations
 
-Only the git host is required; Jira, Confluence and Figma are links that the hub opens and the assistant can write to.
+Only the git host is required; Jira, TaskMe, Confluence and Figma are links that the hub opens and the assistant can write to.
 
 | System | Used for | How | Required |
 | --- | --- | --- | --- |
 | GitLab | Clone, merge requests that merge themselves, pipeline and merge request state, files from the team repositories | REST API with the person's own token: `read_api` to view, `api` to open merge requests. The GitLab MCP server serves the assistant | Yes |
 | Jira | A link from each feature and bug, and an optional one-way mirror of bugs and stories | Link in `feature.yaml`; the mirror runs from the assistant through the Atlassian MCP server | No |
+| TaskMe | Instead of Jira: a link from each feature, and an optional one-way mirror of tasks and bugs into a shared list. A mirrored task carries the hub's reference (`<slug>/<team>/<task>`), so mirroring again updates it. Completing it in TaskMe changes nothing in the hub | `links.taskme` in `feature.yaml`; the mirror runs from the assistant through TaskMe's MCP server (`https://mcp.taskme.pro/mcp`) | No |
 | Confluence | Links to the spec page and the release notes | Link; the assistant publishes copies | No |
 | Figma | The product's file, a page per feature (`<slug> — <title>`) and the frame of each screen | `links.figma` in `config.yaml` and `feature.yaml`, frames read from `screens.md`; Figma's MCP server in the assistant (see "Tools of each role") | No |
 | Claude admin console | Seat spend per person, to cross-check the hub's numbers | Manual export | No |
 
-The hub stores no Jira, Confluence or Figma credential. Those connections belong to the assistant, under each person's own sign-in.
+The hub stores no Jira, TaskMe, Confluence or Figma credential. Those connections belong to the assistant, under each person's own sign-in.
 
 ## Security
 

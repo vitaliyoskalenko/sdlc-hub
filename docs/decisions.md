@@ -2,6 +2,13 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-12-24: Revision 98, TaskMe can be the issue tracker
+
+### The tracker is none, Jira or TaskMe; TaskMe gets a copy, never a say
+- **Decision:** The issue tracker of a project is none, Jira or TaskMe, one per project. TaskMe follows Jira's rules: links on features, reading through its MCP server under each person's own sign-in, `/hub:adopt taskme`, and an optional one-way copy. Files in the repository stay the source of truth: nothing completed or edited in TaskMe changes a step, a task's status or a gate. A copied task is found again by an outside reference (`<slug>/<team>/<task>`), so copying twice makes no duplicate. One copy command serves Jira and TaskMe. The hub stores no TaskMe token.
+- **Why:** The owner wants to use TaskMe with the hub for teams and personal work. Jira had a setting for the one-way copy but no command, so both get the same one.
+- **By:** Owner (TaskMe as a tracker choice); proposed (one tracker per project, the reference's form, one shared copy command).
+
 ## 2026-10-26: Revision 97, a person is asked to connect a server where they work
 
 ### Connect your tools on Home, on the steps that use the server, and on Your guide

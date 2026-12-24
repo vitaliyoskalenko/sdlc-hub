@@ -6,7 +6,7 @@ Write everything (code, comments, docs, UI text) in English. Talk to the owner i
 
 ## Read first
 
-1. `docs/specification.md` — the specification, revision 97. The copy in this repository is the source of truth; the published copy is a snapshot. The two diagrams are missing from the export (placeholders in the text).
+1. `docs/specification.md` — the specification, revision 98. The copy in this repository is the source of truth; the published copy is a snapshot. The two diagrams are missing from the export (placeholders in the text).
 2. `docs/decisions.md` — a dated log of what was decided and why. Add an entry whenever a decision changes the specification.
 3. `docs/open-items.md` — what is still not done or not verified, with the phase each unverified claim blocks.
 4. `docs/guides/` — how to install on GitLab and GitHub (tokens, permissions), add people, Settings, rechecks, and usage keys and `hub-state`. Built into the site too: keep them in step with the code.
@@ -32,7 +32,7 @@ Write everything (code, comments, docs, UI text) in English. Talk to the owner i
 | State | Shared through git, no server |
 | Git host | GitLab self-managed Free for this team; GitHub supported |
 | LLM from the site | Copy-prompt, or run the hub's command in the person's own assistant from the site's console (interactive, their permissions); headless only when the admin enables it; version 1 headless = validation only |
-| Tasks and bugs | Files in the repository; Jira optional (none or Jira) |
+| Tasks and bugs | Files in the repository; a tracker is optional (none, Jira or TaskMe) |
 | Stack | Node.js and TypeScript |
 | Autotests | CI is the gate; local runs are recorded and labelled local |
 | Spend | Per person: admin and PM only |

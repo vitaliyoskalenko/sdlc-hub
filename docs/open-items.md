@@ -7,7 +7,8 @@ State on 16 October 2026, revision 73 of the specification, after the full featu
 - "Setup" means three things: the first-install site, the per-person `hub setup` command and the setup script. ("Step" now means one of the twenty, named by its step id; "engine stage" means an SDD stage.)
 - The two diagrams (architecture; QA and release) still say GitLab only, were not redrawn, and do not show team snapshots as the source of steps 5 to 14.
 - The JSON schema of a team snapshot (`hub-state/features/<slug>/teams/<team>.json`) is described by its fields only. It is defined in `packages/core` during phase 1a and then copied into the specification.
-- Jira mirror of bugs: no command or trigger is specified, only the setting.
+- One-way copy to the tracker (Jira or TaskMe): decided as one command for both in revision 98, not designed or built; Jira has only the setting.
+- TaskMe as the tracker (revision 98) is decided, not built: the choice in setup and Settings, `links.taskme`, the server among those the hub knows, `/hub:adopt taskme`. It waits for TaskMe's outside reference on tasks.
 
 ## Found in the full feature cycle, still open
 
