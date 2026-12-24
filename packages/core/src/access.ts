@@ -64,9 +64,10 @@ export const DEFAULT_ROLE_RULES: Record<BuiltinRole, string[]> = {
     `${F}/sad.md#front:feature_size`,
     `${F}/hub/signoffs.yaml`,
     "docs/adopt/jira.*",
+    "docs/adopt/taskme.*",
     "docs/adopt/confluence.*",
   ],
-  pm: ["docs/roadmap.md", `${F}/hub/feature.yaml`, `${F}/hub/release.yaml#keys:go`, `${F}/hub/signoffs.yaml`, "docs/adopt/jira.*", "docs/adopt/confluence.*"],
+  pm: ["docs/roadmap.md", `${F}/hub/feature.yaml`, `${F}/hub/release.yaml#keys:go`, `${F}/hub/signoffs.yaml`, "docs/adopt/jira.*", "docs/adopt/taskme.*", "docs/adopt/confluence.*"],
   // The designer keeps the feature's Figma page in feature.yaml, and nothing else in it.
   designer: ["docs/design-system.md", `${F}/ux-flows.md`, `${F}/screens.md`, `${F}/design/**`, `${F}/screens.pen`, `${F}/hub/feature.yaml#keys:links.figma`, `${F}/hub/signoffs.yaml`, "docs/adopt/figma.*"],
   // task-checks.yaml: the lead's check of a task a developer did, and the developer's "check it again".

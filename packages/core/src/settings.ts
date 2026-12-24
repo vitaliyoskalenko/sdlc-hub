@@ -13,6 +13,8 @@ export interface SettingsEdit {
   headless?: boolean;
   assistants?: { codex?: boolean; cursor?: boolean };
   links?: { confluence?: string; figma?: string };
+  /** The whole tracker, as config.yaml has it: what the edit leaves out goes. */
+  tracker?: { type: "none" | "jira" | "taskme"; url?: string; project_key?: string; mirror_bugs?: boolean; mirror_tasks?: boolean };
   guard?: { mode?: "enforce" | "advisory"; checks?: Partial<Record<GuardCheck, boolean>> };
   /** USD per million tokens by model id prefix, over the hub's table; null removes an override. */
   prices?: Record<string, { input: number; cache_write_5m: number; cache_write_1h: number; cache_read: number; output: number } | null>;
@@ -54,7 +56,7 @@ const bools = (x: unknown, keys: readonly string[], what: string): string | unde
 /** Checks an edit that came from the site; the error says what is wrong. */
 export function settingsEdit(x: unknown): SettingsEdit | string {
   if (!isObj(x)) return "Send the settings to change";
-  for (const k of Object.keys(x)) if (!["headless", "assistants", "links", "guard", "addTeam", "editTeam", "removeTeam", "prices", "mcp"].includes(k)) return `${k} is not changed in Settings`;
+  for (const k of Object.keys(x)) if (!["headless", "assistants", "links", "tracker", "guard", "addTeam", "editTeam", "removeTeam", "prices", "mcp"].includes(k)) return `${k} is not changed in Settings`;
   if (x["mcp"] !== undefined) {
     if (!isObj(x["mcp"])) return "mcp must name servers";
     for (const [id, m] of Object.entries(x["mcp"])) {
@@ -108,6 +110,17 @@ export function settingsEdit(x: unknown): SettingsEdit | string {
       if (typeof v !== "string" || (v.trim() && !/^https:\/\/\S+$/.test(v.trim()))) return `The ${k} link must start with https://, or be empty`;
     }
   }
+  if (x["tracker"] !== undefined) {
+    const t = x["tracker"];
+    if (!isObj(t) || !["none", "jira", "taskme"].includes(t["type"] as string)) return "The tracker is none, Jira or TaskMe";
+    const allowed = { none: [], jira: ["url", "project_key", "mirror_bugs", "mirror_tasks"], taskme: ["mirror_bugs", "mirror_tasks"] }[t["type"] as "none"] as string[];
+    for (const [k, v] of Object.entries(t)) {
+      if (k === "type") continue;
+      if (!allowed.includes(k)) return `The tracker ${t["type"]} has no ${k}`;
+      if (k.startsWith("mirror") ? typeof v !== "boolean" : typeof v !== "string") return `The tracker's ${k} must be ${k.startsWith("mirror") ? "on or off" : "text"}`;
+    }
+    if (typeof t["url"] === "string" && t["url"].trim() && !/^https:\/\/\S+$/.test(t["url"].trim())) return "The Jira address must start with https://";
+  }
   if (x["guard"] !== undefined) {
     const g = x["guard"];
     if (!isObj(g)) return "guard must have a mode or checks";
@@ -140,6 +153,13 @@ export function settingsChange(base: string, edit: SettingsEdit): Change | strin
     else if (doc.hasIn(["links", k])) doc.deleteIn(["links", k]);
   }
   if (doc.hasIn(["links"]) && !Object.keys((doc.toJS() as { links?: object }).links ?? {}).length) doc.delete("links");
+  if (edit.tracker) {
+    const { type, url, project_key, mirror_bugs, mirror_tasks } = edit.tracker;
+    const node = doc.createNode({ type, ...(url?.trim() ? { url: url.trim() } : {}), ...(project_key?.trim() ? { project_key: project_key.trim() } : {}), ...(mirror_bugs ? { mirror_bugs } : {}), ...(mirror_tasks ? { mirror_tasks } : {}) });
+    const old = doc.get("tracker");
+    if (isMap(node) && isMap(old)) node.flow = old.flow ?? false;
+    doc.set("tracker", node);
+  }
   if (edit.guard?.mode) doc.setIn(["guard", "mode"], edit.guard.mode);
   for (const [k, v] of Object.entries(edit.guard?.checks ?? {})) doc.setIn(["guard", "checks", k], v);
   // No folding: a long flow map such as git: { ... } stays on its line.

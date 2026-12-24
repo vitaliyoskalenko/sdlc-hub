@@ -77,10 +77,12 @@ export const configSchema = z
     project: z.strictObject({ name: z.string().min(1) }),
     teams: z.array(team).min(1, "List at least one team repository"),
     tracker: z.strictObject({
-      type: z.enum(["none", "jira"]),
+      type: z.enum(["none", "jira", "taskme"]),
       url: z.string().optional(),
       project_key: z.string().optional(),
+      /** What /hub:copy copies to the tracker, one way. */
       mirror_bugs: z.boolean().optional(),
+      mirror_tasks: z.boolean().optional(),
     }),
     links: z.strictObject({ confluence: z.string().optional(), figma: z.string().optional() }).optional(),
     assistants: z.array(z.enum(["claude", "codex", "cursor"])).min(1),

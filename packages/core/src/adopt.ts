@@ -1,5 +1,5 @@
 // Adopting the hub in a project that is already under way. /hub:adopt <source> has the assistant read one source
-// through its MCP server (the Figma file, Jira, Confluence, or the team repositories), read only, and propose how what
+// through its MCP server (the Figma file, Jira, TaskMe, Confluence, or the team repositories), read only, and propose how what
 // is there maps onto the hub's features: docs/adopt/<source>.yaml for the site, docs/adopt/<source>.md for people.
 // Nothing in the source is renamed or moved. Each item is done or not by what main has, never by a field typed in:
 // a link is done when feature.yaml has it, a feature when its folder exists, the design system when its file does.
@@ -11,7 +11,7 @@ import type { FileSource } from "./source.ts";
 import { isoTime, kebab, schemaVersion } from "./schema/common.ts";
 import { LINK_KINDS } from "./release.ts";
 
-export const ADOPT_SOURCES = ["figma", "jira", "confluence", "repos"] as const;
+export const ADOPT_SOURCES = ["figma", "jira", "taskme", "confluence", "repos"] as const;
 export type AdoptSource = (typeof ADOPT_SOURCES)[number];
 
 export const adoptPath = (source: AdoptSource) => `docs/adopt/${source}.yaml`;
@@ -50,7 +50,7 @@ export function adoptRoles(source: AdoptSource, i: AdoptItem): string[] {
 }
 
 /** Which roles run /hub:adopt for a source, and so may write its proposal. */
-export const ADOPT_RUNNERS: Record<AdoptSource, string[]> = { figma: ["designer"], jira: ["po", "pm"], confluence: ["po", "pm"], repos: ["dev"] };
+export const ADOPT_RUNNERS: Record<AdoptSource, string[]> = { figma: ["designer"], jira: ["po", "pm"], taskme: ["po", "pm"], confluence: ["po", "pm"], repos: ["dev"] };
 
 export type AdoptState = "todo" | "done" | "differs" | "no-feature" | "exists" | "info";
 

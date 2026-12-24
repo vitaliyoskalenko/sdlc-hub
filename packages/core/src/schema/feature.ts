@@ -13,6 +13,7 @@ export const featureSchema = z.strictObject({
   links: z
     .strictObject({
       jira: z.string().optional(),
+      taskme: z.string().optional(),
       confluence: z.string().optional(),
       figma: z.string().optional(),
       staging: z.string().optional(),

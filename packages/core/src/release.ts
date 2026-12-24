@@ -111,7 +111,7 @@ export function estimateChange(specs: FileSource, slug: string, tokensM: [number
   return { path, base, next };
 }
 
-export const LINK_KINDS = ["jira", "confluence", "figma", "staging"] as const;
+export const LINK_KINDS = ["jira", "taskme", "confluence", "figma", "staging"] as const;
 export interface FeatureDetailsEdit {
   title?: string;
   /** An empty link is removed. */
@@ -158,6 +158,7 @@ export function featureDetailsChange(specs: FileSource, slug: string, edit: Feat
     if (!(LINK_KINDS as readonly string[]).includes(k)) throw new Error(`There is no ${k} link`);
     const url = k === "jira" && (v ?? "").trim() ? jiraLink(v!, jira) : (v ?? "").trim();
     if (url && !/^https:\/\/\S+$/.test(url)) throw new Error(`The ${k} link must start with https://, or be empty`);
+    if (url && k === "taskme" && !/\/(list|task)\?id=\S+$/.test(url)) throw new Error("The TaskMe link is the address of a list or a task: https://app.taskme.pro/list?id=…");
     if (url) {
       if (!doc.has("links")) {
         const node = doc.createNode({});

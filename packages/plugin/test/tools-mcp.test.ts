@@ -7,7 +7,7 @@ import { adoptChanges, memorySource, parseFeature } from "@sdlc-hub/core";
 import { fixtures, materialize } from "@sdlc-hub/fixtures";
 import { openProject } from "@sdlc-hub/git";
 import { createSaver } from "@sdlc-hub/save";
-import { hubAdoptPlan, hubAdoptSave, hubConnected, hubLink, hubNew, hubNext, readSeen, type ToolContext } from "../src/index.ts";
+import { hubAdoptPlan, hubAdoptSave, hubConnected, hubCopyPlan, hubLink, hubNew, hubNext, readSeen, type ToolContext } from "../src/index.ts";
 
 const temp: string[] = [];
 afterAll(() => temp.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -117,5 +117,57 @@ describe("/hub:adopt", () => {
     expect(r.text).toContain("It was already under way: its links come from what /hub:adopt read (figma)");
     const feature = parseFeature(readFileSync(join(root, "docs/features/gift-cards/hub/feature.yaml"), "utf8"), "f").value!;
     expect(feature).toMatchObject({ title: "Gift cards", owner: "olena.k", links: { figma: "https://www.figma.com/design/AbC/Shop?node-id=9-0" } });
+  });
+});
+
+describe("/hub:copy", () => {
+  /** The demo with this tracker, and TaskMe's server for the PM and engineers. */
+  const tracked = (user: string, tracker: string, server = true) => {
+    const d = demo(user);
+    const config = join(d.root, ".hub/config.yaml");
+    const taskme = '  taskme: { url: "https://mcp.taskme.pro/mcp", roles: [pm, dev] }\n';
+    writeFileSync(config, readFileSync(config, "utf8").replace(/^tracker:.*$/m, `tracker: ${tracker}`).replace(/^mcp:\n/m, server ? `mcp:\n${taskme}` : "mcp:\n"));
+    return d;
+  };
+  const both = "{ type: taskme, mirror_tasks: true, mirror_bugs: true }";
+  const list = (root: string, url: string) => {
+    const path = join(root, "docs/features/tasks-issues/hub/feature.yaml");
+    writeFileSync(path, readFileSync(path, "utf8").replace(/^links:\n/m, `links:\n  taskme: ${url}\n`));
+  };
+
+  it("gives the feature's tasks and bugs with the keys TaskMe finds them by", () => {
+    const { ctx, root } = tracked("nazar.t", both);
+    list(root, "https://app.taskme.pro/list?id=l-7");
+    const r = hubCopyPlan(ctx, "tasks-issues");
+    expect(r.isError).toBeUndefined();
+    expect(r.text).toContain("list_id l-7");
+    expect(r.text).toContain('"key":"tasks-issues/backend/T1"');
+    expect(r.text).toContain('"key":"tasks-issues/bugs/BUG-0012"');
+    expect(r.text).toContain("upsert_task");
+    expect(r.text).toMatch(/never use create_task/);
+  });
+
+  it("asks which list when the feature has none, and says who can save it", () => {
+    expect(hubCopyPlan(tracked("nazar.t", both).ctx, "tasks-issues").text).toMatch(/has no TaskMe list yet.*hub_link \(kind taskme\)/s);
+    const dev = hubCopyPlan(tracked("petro.v", both).ctx, "tasks-issues").text;
+    expect(dev).toMatch(/the PO or the PM saves/);
+    expect(dev).not.toContain("hub_link");
+  });
+
+  it("finds a Jira copy by its label", () => {
+    const r = hubCopyPlan(tracked("olena.k", "{ type: jira, url: https://jira.example.com, project_key: SHOP, mirror_bugs: true }").ctx, "tasks-issues");
+    expect(r.text).toContain('project = "SHOP" AND labels = "sdlc-hub:<key>"');
+    expect(r.text).not.toContain("tasks-issues/backend/T1");
+  });
+
+  it("refuses with the reason: no tracker, copying off, no server, another role", () => {
+    expect(hubCopyPlan(tracked("nazar.t", "{ type: none }").ctx, "tasks-issues")).toMatchObject({ isError: true, text: expect.stringMatching(/has no issue tracker/) });
+    expect(hubCopyPlan(tracked("nazar.t", "{ type: taskme }").ctx, "tasks-issues").text).toMatch(/Copying is off/);
+    expect(hubCopyPlan(tracked("nazar.t", both, false).ctx, "tasks-issues").text).toMatch(/no taskme MCP server/);
+    expect(hubCopyPlan(tracked("daria.l", both).ctx, "tasks-issues").text).toMatch(/is for/);
+  });
+
+  it("reads TaskMe for /hub:adopt through its own server", () => {
+    expect(hubAdoptPlan(tracked("nazar.t", both).ctx, "taskme").text).toContain("TaskMe MCP server, read only");
   });
 });

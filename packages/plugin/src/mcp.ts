@@ -3,7 +3,7 @@
 
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { hubAdoptPlan, hubAdoptSave, hubBug, hubConnected, hubContract, hubLink, hubNew, hubPush, hubDecide, hubTools, hubToolsFix, hubValidation, hubNext, hubRecord, hubQa, hubRelease, hubReleaseEdit, hubSignoff, hubStatus, hubTest, hubVerdicts, type ToolContext, type ToolResult } from "./tools.ts";
+import { hubAdoptPlan, hubAdoptSave, hubBug, hubConnected, hubCopyPlan, hubContract, hubLink, hubNew, hubPush, hubDecide, hubTools, hubToolsFix, hubValidation, hubNext, hubRecord, hubQa, hubRelease, hubReleaseEdit, hubSignoff, hubStatus, hubTest, hubVerdicts, type ToolContext, type ToolResult } from "./tools.ts";
 
 const text = (r: ToolResult) => ({ content: [{ type: "text" as const, text: r.text }], ...(r.isError ? { isError: true } : {}) });
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]*$/).describe("The feature's folder name under docs/features, for example tasks-issues");
@@ -210,8 +210,8 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
     {
       title: "Save a link of a feature",
       description:
-        "Saves one link of a feature in its feature.yaml (jira, confluence, figma or staging), through a merge request in the person's name. The designer saves the feature's Figma page this way, which is all of feature.yaml their role may change. Call it once the person has the link.",
-      inputSchema: z.object({ slug, kind: z.enum(["jira", "confluence", "figma", "staging"]), url: z.string().regex(/^https:\/\/\S+$/).describe("The link, https") }),
+        "Saves one link of a feature in its feature.yaml (jira, taskme, confluence, figma or staging), through a merge request in the person's name. The designer saves the feature's Figma page this way, which is all of feature.yaml their role may change. Call it once the person has the link.",
+      inputSchema: z.object({ slug, kind: z.enum(["jira", "taskme", "confluence", "figma", "staging"]), url: z.string().regex(/^https:\/\/\S+$/).describe("The link, https") }),
       annotations: { destructiveHint: false },
     },
     async ({ slug: s, kind, url }) => text(await hubLink(ctx, s, kind, url)),
@@ -258,7 +258,7 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
     {
       title: "Your assistant's tools",
       description:
-        "What this person's assistant has for the hub: the CLI and its sign-in, the hub's plugin, the engine, and the MCP servers of their role (Figma, Jira and Confluence, the git host, a browser) with whether each is added and signed in to. Reads and changes nothing.",
+        "What this person's assistant has for the hub: the CLI and its sign-in, the hub's plugin, the engine, and the MCP servers of their role (Figma, Jira and Confluence, TaskMe, the git host, a browser) with whether each is added and signed in to. Reads and changes nothing.",
       inputSchema: z.object({ server: z.string().optional().describe("One MCP server, by its name in config.yaml") }),
       annotations: { readOnlyHint: true },
     },
@@ -289,14 +289,14 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
   );
 
   const link = z.string().regex(/^https:\/\/\S+$/);
-  const links = z.object({ jira: link.optional(), confluence: link.optional(), figma: link.optional(), staging: link.optional() });
+  const links = z.object({ jira: link.optional(), taskme: link.optional(), confluence: link.optional(), figma: link.optional(), staging: link.optional() });
   server.registerTool(
     "hub_adopt_plan",
     {
       title: "How to adopt a source",
       description:
-        "For a project the hub joins mid-way: what to read in one source (figma, jira, confluence or repos) through its MCP server, read only, the hub's features and conventions, and the items to propose. Reads and changes nothing.",
-      inputSchema: z.object({ source: z.enum(["figma", "jira", "confluence", "repos"]) }),
+        "For a project the hub joins mid-way: what to read in one source (figma, jira, taskme, confluence or repos) through its MCP server, read only, the hub's features and conventions, and the items to propose. Reads and changes nothing.",
+      inputSchema: z.object({ source: z.enum(["figma", "jira", "taskme", "confluence", "repos"]) }),
       annotations: { readOnlyHint: true },
     },
     async ({ source }) => text(hubAdoptPlan(ctx, source)),
@@ -309,7 +309,7 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       description:
         "Saves what /hub:adopt read from a source as docs/adopt/<source>.yaml (the items, for the site) and .md (the report, for people), through a merge request in the person's name. Nothing in the source changes. Call it only after the person confirmed the items.",
       inputSchema: z.object({
-        source: z.enum(["figma", "jira", "confluence", "repos"]),
+        source: z.enum(["figma", "jira", "taskme", "confluence", "repos"]),
         items: z.array(
           z.discriminatedUnion("kind", [
             z.object({ kind: z.literal("link"), feature: slug, links, name: z.string(), why: z.string().optional() }),
@@ -323,6 +323,18 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       annotations: { destructiveHint: false },
     },
     async ({ source, items, report }) => text(await hubAdoptSave(ctx, source, items, report)),
+  );
+
+  server.registerTool(
+    "hub_copy_plan",
+    {
+      title: "What to copy to the tracker",
+      description:
+        "For the one-way copy of a feature's tasks and bugs to the project's tracker (Jira or TaskMe): each item with the key its copy is found by, where it goes and how to write it through the tracker's MCP server. Reads and changes nothing.",
+      inputSchema: z.object({ slug }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ slug: s }) => text(hubCopyPlan(ctx, s)),
   );
 
   return server;
