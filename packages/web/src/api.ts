@@ -149,6 +149,8 @@ export interface Summary {
   changesAsked: string[];
   /** The teams whose latest CI run failed after everything was built. */
   redCi: { team: string; url?: string; lead?: string }[];
+  /** The bugs still to fix or to retest, each with the lead of the team that owns it (absent in an older sample). */
+  bugWork?: { id: string; title: string; team: string; lead?: string; fixed: boolean }[];
   unpublished: boolean;
   /** The current step's evidence is only in this machine's clone of a team repository, not published yet. */
   /** Steps before the current one that came back: changed since their sign-off, or returned (absent in an older sample). */
@@ -261,7 +263,7 @@ export interface FeatureState {
   teams: TeamState[];
   waits: { team: string; task: string; on: string; known: boolean; done: boolean }[];
   testRuns: TestRun[];
-  bugs: { id: string; title: string; ac?: string; platforms?: string[]; team: string; severity: string; status: string }[];
+  bugs: { id: string; title: string; ac?: string; platforms?: string[]; team: string; severity: string; status: string; body?: string }[];
   blockingBugs: string[];
   warnings: string[];
   issues: { level: string; file: string; line?: number; message: string }[];

@@ -726,6 +726,7 @@ function summary(slug: string, s: FeatureState, opened: OpenedProject) {
     // for its merge request to product-specs.
     pushed: !!cur?.pushed,
     redCi: s.redCi,
+    bugWork: s.bugWork,
     changesAsked: (cur?.changesAsked ?? []).map((c) => c.team),
     localOnly: !!cur && cur.source === "local-clone" && (["signoff", "done"].includes(cur.status) || !!cur.awaitsContract),
   };

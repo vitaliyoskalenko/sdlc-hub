@@ -32,6 +32,18 @@ describe("Home, when a review asked for changes", () => {
   });
 });
 
+describe("Home, when QA found a bug", () => {
+  const petro = { user: "petro.v", name: "Petro V.", roles: ["dev"], team: "web", lead: true } as unknown as Person;
+  const iryna = { user: "iryna.s", name: "Iryna S.", roles: ["qa"], team: null, lead: false } as unknown as Person;
+  const at = (fixed: boolean) => ({ ...feature([]), current: "verify", role: "qa", waitingOn: fixed ? ["iryna.s"] : ["petro.v"], bugWork: [{ id: "BUG-0002", title: "Printed twice", team: "web", lead: "petro.v", fixed }] }) as unknown as Summary;
+  it("is the lead's of the team that owns it, then QA's to retest", () => {
+    expect(actionsFor(petro, project, [at(false)])).toMatchObject([{ kind: "bugs", bad: true, title: "Fix BUG-0002 in low-stock", text: "Printed twice" }]);
+    expect(actionsFor(iryna, project, [at(false)]).filter((a) => a.tag === "Retest")).toEqual([]);
+    expect(actionsFor(iryna, project, [at(true)])).toContainEqual(expect.objectContaining({ tag: "Retest", title: "Retest BUG-0002 in low-stock" }));
+    expect(actionsFor(petro, project, [at(true)])).toEqual([]);
+  });
+});
+
 describe("Home, when a team's pipeline is red after the code is built", () => {
   const taras = { user: "taras.m", name: "Taras M.", roles: ["dev"], team: "backend", lead: true } as unknown as Person;
   const iryna = { user: "iryna.s", name: "Iryna S.", roles: ["qa"], team: null, lead: false } as unknown as Person;

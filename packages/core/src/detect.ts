@@ -13,6 +13,7 @@ import { hasErrors, type Issue, type Result } from "./issues.ts";
 import { checkEngineAgainstFlow } from "./project-check.ts";
 import { buildTeamSnapshot, parseSpecQuestions, readRoute, readSize, readTargetSurfaces, UI_SURFACES } from "./sdd.ts";
 import type { Route, Size } from "./schema/common.ts";
+import { platformsOf, verificationMatrix } from "./verification.ts";
 import type { BugFile, HubEventLine } from "./files.ts";
 import type { Assignment, BugFront, Feature, Release, Signoff, TaskCheck, TeamSnapshot, TestRun } from "./schema/feature.ts";
 import { contractTeam, type Config, type Engine, type Flow, type FlowStep, type Roles } from "./schema/project.ts";
@@ -153,6 +154,8 @@ export interface FeatureState {
   steps: StepState[];
   /** The teams whose latest CI run failed after everything was built: their leads look at it. */
   redCi: { team: string; url?: string; lead?: string }[];
+  /** The bugs still to fix or to retest, each with the lead of the team that owns it. */
+  bugWork: { id: string; title: string; team: string; lead?: string; fixed: boolean }[];
   /** The current step id, or `released`. */
   current: string;
   cycle: number;
@@ -161,7 +164,7 @@ export interface FeatureState {
   waits: CrossTeamWait[];
   testRuns: TestRun[];
   /** Every bug of the feature, by id. */
-  bugs: BugFront[];
+  bugs: (BugFront & { /** Steps, expected and actual, as QA wrote them. */ body?: string })[];
   blockingBugs: string[];
   /** While the rollout is watched: the day it started and the day it ends (YYYY-MM-DD), its length and the days left. */
   watch?: { from: string; until: string; days: number; left: number };
@@ -849,6 +852,25 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
   const released = states.at(-1)?.status === "done";
   const current = released ? "released" : lastActive?.id ?? states.find((s) => s.status === "ready")?.id ?? states.find((s) => s.status === "todo")?.id ?? "released";
 
+  const bugWork = released
+    ? []
+    : bugs.map((b) => b.front).filter((b) => b.status === "open" || b.status === "fixing" || b.status === "retest").sort((a, b) => a.id.localeCompare(b.id)).map((b) => ({ id: b.id, title: b.title, team: b.team, ...(leadOf(b.team) ? { lead: leadOf(b.team)! } : {}), fixed: b.status === "retest" }));
+  // QA checked everything and only failures are left, none of them fixed yet: verify waits for the teams that fix.
+  const verify = states.find((s) => s.id === "verify");
+  const toFix = bugWork.filter((b) => !b.fixed);
+  if (current === "verify" && verify && toFix.length === bugWork.length && toFix.length) {
+    const kinds = platformsOf(config, { teams } as unknown as FeatureState);
+    const { criteria } = verificationMatrix(view.specs, slug, kinds);
+    const cells = criteria.flatMap((c) => kinds.map((p) => c.cells[p]));
+    const failed = cells.filter((c) => c?.verdict === "fail");
+    const known = failed.every((c) => c!.bugs?.every((id) => toFix.some((b) => b.id === id)));
+    if (failed.length && known && cells.every((c) => c)) {
+      verify.waitingOn = [...new Set(toFix.flatMap((b) => (b.lead ? [b.lead] : [])))];
+      verify.status = "running";
+      verify.reason = `${toFix.map((b) => b.id).join(", ")} to fix, then QA retests`;
+    }
+  }
+
   if (routeText === undefined && feature) warnings.push("No .route: the route counts as standard");
 
   // SDD's own no-UI signal for screens is target_surfaces in sad.md; check it against feature.yaml.
@@ -909,13 +931,14 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     steps: states,
     current,
     redCi,
+    bugWork,
     cycle,
     contractTeam: contractId,
     ...(watch ? { watch } : {}),
     teams,
     waits,
     testRuns,
-    bugs: bugs.map((b) => b.front).sort((a, b) => a.id.localeCompare(b.id)),
+    bugs: bugs.map((b) => ({ ...b.front, ...(b.body.trim() ? { body: b.body.trim() } : {}) })).sort((a, b) => a.id.localeCompare(b.id)),
     blockingBugs,
     warnings,
     issues,

@@ -1,6 +1,7 @@
 // The task page: an action from Home, opened over the current screen. It shows the feature and its step, the
 // detail the action needs, the command to copy and the button to the place on the site (prototype: taskHTML).
 
+import { BugTitle } from "./qa.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, type FeatureDetail, type TestRun } from "./api.ts";
 import { RecheckCard } from "./recheck.tsx";
@@ -24,6 +25,7 @@ const SITE_HINT: Record<Action["kind"], string> = {
   tasks: "Your tasks, their owners and the lead's checks are on the feature's Tasks screen.",
   push: "The step's panel on the Flow screen says where its result comes from.",
   questions: "Every open question of the feature is on its Questions tab.",
+  bugs: "It runs the engine's fix stage in your team's repository. When the fix is merged, set the bug to retest on the QA tab and QA checks it again.",
   red: "The feature's Now strip links to the failed run until it is green.",
   check: "Every task, its owner and its check are on the feature's Tasks screen.",
 };
@@ -52,11 +54,11 @@ export function TaskPage({ action, close, open = true }: { action: Action; close
   const step = steps.find((s) => s.id === action.step);
   const state = d?.state.steps.find((s) => s.id === action.step);
   // A recheck's card carries its own command.
-  const cmd = !d || !step || !state || action.kind === "recheck" || action.kind === "check" || action.kind === "push" || action.kind === "questions" || action.kind === "red" ? null : action.kind === "waits" || action.kind === "tasks" ? (me.roles.includes("pm") ? hubCmd(assistant, "status", action.slug) : hubCmd(assistant, "next", action.slug)) : stepCommand(assistant, step, state, d.state.current, action.slug);
+  const cmd = !d || !step || !state || action.kind === "recheck" || action.kind === "check" || action.kind === "push" || action.kind === "questions" || action.kind === "red" ? null : action.kind === "bugs" ? hubCmd(assistant, "run", `fix ${action.slug}`) : action.kind === "waits" || action.kind === "tasks" ? (me.roles.includes("pm") ? hubCmd(assistant, "status", action.slug) : hubCmd(assistant, "next", action.slug)) : stepCommand(assistant, step, state, d.state.current, action.slug);
   const target =
     action.kind === "waits" || action.kind === "tasks" || action.kind === "check"
       ? { path: `/features/${action.slug}/tasks`, label: "Open tasks", params: {} }
-      : action.kind === "qa"
+      : action.kind === "qa" || action.kind === "bugs"
         ? { path: `/features/${action.slug}/qa`, label: "Open QA", params: {} }
         : action.kind === "questions"
           ? { path: `/features/${action.slug}/questions`, label: "Open questions", params: {} }
@@ -300,7 +302,7 @@ function Detail({ action, detail, leave }: { action: Action; detail: FeatureDeta
     );
   }
 
-  if (action.kind === "qa") {
+  if (action.kind === "qa" || action.kind === "bugs") {
     const open = detail.state.bugs.filter((b) => b.status !== "closed" && b.status !== "rejected" && (!dev || b.team === me.team));
     const runs = [...detail.state.testRuns].filter((r) => !dev || r.team === me.team).sort((a, b) => (a.at < b.at ? 1 : -1));
     return (
@@ -325,7 +327,9 @@ function Detail({ action, detail, leave }: { action: Action; detail: FeatureDeta
                     <td class="nw">
                       <code>{b.id}</code>
                     </td>
-                    <td class="wide">{b.title}</td>
+                    <td class="wide">
+                      <BugTitle b={b} open={open.length < 3} />
+                    </td>
                     <td class="nw">{b.ac ?? "—"}</td>
                     <td class="nw">{teamName(project, b.team)}</td>
                     <td class="nw">

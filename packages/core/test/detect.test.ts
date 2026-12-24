@@ -1,3 +1,4 @@
+import { platformsOf, verificationMatrix } from "../src/verification.ts";
 import { describe, expect, it } from "vitest";
 import { contentHash } from "../src/content/hash.ts";
 import { detectFeature, listFeatures, loadProject, memorySource, type FileSource, type ProjectView } from "../src/index.ts";
@@ -152,6 +153,34 @@ describe("a gate that only reads CI", () => {
     const s = detectFeature(loadProject(view.specs).value!, view, "returns-portal");
     expect(s.steps.find((x) => x.id === "autotests")!.status).toBe("todo");
     expect(s.current).toBe("clarify");
+  });
+});
+
+describe("verify while QA's bugs are being fixed", () => {
+  const f = fixtures["demo"]!;
+  const slug = "tasks-issues";
+  const dir = `docs/features/${slug}`;
+  const at = (bug: string, open: string[] = []) => {
+    const base = detectFeature(loadProject(viewOf(f).specs).value!, viewOf(f), slug);
+    const kinds = platformsOf(loadProject(viewOf(f).specs).value!.config, base);
+    const criteria = verificationMatrix(viewOf(f).specs, slug, kinds).criteria.map((c) => c.id);
+    const verdicts = criteria.flatMap((ac, i) => kinds.filter(() => !open.includes(ac)).map((p) => `  - { ac: ${ac}, platform: ${p}, verdict: ${i ? "pass" : "fail, bugs: [BUG-0001]"}, user: iryna.s, at: "2026-10-08T09:00:00Z" }`));
+    const main = Object.fromEntries(Object.entries(f.main).filter(([p]) => !p.startsWith(`${dir}/hub/bugs/`)));
+    main[`${dir}/hub/bugs/BUG-0001.md`] = `---\nid: BUG-0001\ntitle: Broken\nteam: web\nseverity: medium\nstatus: ${bug}\nfound_by: iryna.s\nfound_in: verify\n---\nSteps: open it.\n`;
+    main[`${dir}/hub/verification.yaml`] = `verdicts:\n${verdicts.join("\n")}\n`;
+    const view = viewOf({ ...f, main });
+    const s = detectFeature(loadProject(view.specs).value!, view, slug);
+    return { s, verify: s.steps.find((x) => x.id === "verify")!, first: criteria[0]! };
+  };
+  it("waits for the lead who fixes, once every cell has a verdict, and for QA again when the bug is fixed", () => {
+    const { s, verify, first } = at("open");
+    expect(s.current).toBe("verify");
+    expect(s.bugWork).toEqual([{ id: "BUG-0001", title: "Broken", team: "web", lead: "petro.v", fixed: false }]);
+    expect(s.bugs[0]!.body).toBe("Steps: open it.");
+    expect(verify).toMatchObject({ status: "running", waitingOn: ["petro.v"], reason: "BUG-0001 to fix, then QA retests" });
+    expect(at("retest").verify.waitingOn).toEqual(["iryna.s"]);
+    // A cell without a verdict: QA still has something to check.
+    expect(at("open", [first]).verify.waitingOn).toEqual(["iryna.s"]);
   });
 });
 

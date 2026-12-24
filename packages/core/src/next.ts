@@ -46,6 +46,12 @@ function returnPlan(project: Project, state: FeatureState, user: string, id: str
 
 export function nextFor(project: Project, state: FeatureState, user: string, stepId?: string): StepPlan {
   if (!stepId && state.current === "released") return { kind: "released" };
+  // A bug of the person's team comes before the step QA has: "what is next" for its developers is the fix.
+  if (!stepId)
+    for (const [fix, r] of Object.entries(project.engine.returns ?? {})) {
+      const plan = r.from.includes(state.current) ? returnPlan(project, state, user, fix, r) : undefined;
+      if (plan?.kind === "run") return plan;
+    }
   const id = stepId ?? state.current;
   const i = project.flow.steps.findIndex((s) => s.id === id);
   const ret = i < 0 ? project.engine.returns?.[id] : undefined;

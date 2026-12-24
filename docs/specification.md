@@ -488,7 +488,7 @@ The site names the person on a running or finished step from git: the author of 
 
 &#91;embedded content: QA and release flow · 6 steps, 1 decision, 1 fix loop\]
 
-Bugs found during verification and a "return" at the final check both go to the team that owns the bug, and the feature comes back for a retest.
+Bugs found during verification and a "return" at the final check both go to the team that owns the bug, and the feature comes back for a retest. The lead of that team sees each open bug on Home, and QA sees each one that is fixed and waits for a retest. When every criterion has a verdict and only failures with open bugs are left, verify waits for the lead who fixes.
 
 | Stage | Who | Recorded in | Moves on when |
 | --- | --- | --- | --- |

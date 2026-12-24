@@ -4,6 +4,11 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 
 ## 2026-12-24: Revision 98, TaskMe can be the issue tracker
 
+### A bug is somebody's next action
+- **Decision:** Home, the Now strip and "what is next" in the assistant tell the lead of the team that owns a bug to fix it, and tell QA to retest it once its status is retest. While every criterion has a verdict and only failures with open bugs are left, verify waits for the lead who fixes, not for QA. A bug's steps can be read on the site.
+- **Why:** In the cycle QA filed a bug and the web lead's Home said "nothing is waiting for you"; their assistant said verify was not theirs. QA was still asked to act.
+- **By:** Proposed.
+
 ### QA marks many verdicts and saves them once
 - **Decision:** The QA tab has pass, fail and n/a on every row of the criteria table. The marks are kept on the page and one Save records them all, in one merge request. A failed criterion asks for its bug. A click on a criterion shows its whole text.
 - **Why:** In the cycle a feature had 25 criteria. The old form saved one at a time and waited for each merge, so a clean pass meant 25 merge requests.

@@ -11,7 +11,7 @@ export interface Action {
   slug: string;
   step: string;
   /** What the task page shows: the step, the tasks that wait, or the bugs and test runs. */
-  kind: "step" | "waits" | "qa" | "recheck" | "tasks" | "check" | "push" | "questions" | "red";
+  kind: "step" | "waits" | "qa" | "recheck" | "tasks" | "check" | "push" | "questions" | "red" | "bugs";
   tag: string;
   bad?: boolean;
   title: string;
@@ -52,7 +52,7 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
     // While the result is only in this person's clone, the push comes first: the sign-off is not possible yet.
     if (mine && f.status === "signoff" && !f.localOnly)
       out.push({ slug: f.slug, step: f.current, kind, tag: "Sign-off", title: `Sign off ${f.current} for ${f.slug}`, text: `${step?.title ?? f.current}: the evidence is there and the gate waits for you.` });
-    else if (mine && f.status === "ready")
+    else if (mine && f.status === "ready" && !(f.current === "verify" && (f.bugWork ?? []).some((b) => b.fixed)))
       out.push({ slug: f.slug, step: f.current, kind, tag: "Your step", title: `${f.current} is ready for you`, text: `${step?.title ?? f.current}. The steps before it are done.` });
     else if (mine && f.status === "returned")
       out.push({ slug: f.slug, step: f.current, kind, tag: "Returned", bad: true, title: `${f.current} came back to you`, text: `${f.by ? `${personName(project, f.by)} sent it back: ` : ""}${f.reason ?? "see the step"}. Rework it; once the result is published, the gate waits for the sign-off again.` });
@@ -103,6 +103,13 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
     // The team's pipeline failed after everything was built: nothing it ships can be trusted until it is green.
     if (!f.released && f.redCi.some((x) => x.lead === me.user))
       out.push({ slug: f.slug, step: f.current, kind: "red", tag: "Red pipeline", bad: true, title: `Your team's pipeline is red in ${f.slug}`, text: "The latest run on the feature's branch failed. Read its log, fix it and push: the feature cannot pass autotests before that." });
+    // Bugs go to the team that owns them, and come back to QA once fixed.
+    const fix = (f.bugWork ?? []).filter((b) => !b.fixed && b.lead === me.user);
+    if (fix.length)
+      out.push({ slug: f.slug, step: f.current, kind: "bugs", tag: fix.length === 1 ? "Bug" : "Bugs", bad: true, title: `Fix ${listOf(fix.map((b) => b.id))} in ${f.slug}`, text: fix.length === 1 ? short(fix[0]!.title) : "QA found them in your team's part." });
+    const retest = me.roles.includes("qa") ? (f.bugWork ?? []).filter((b) => b.fixed) : [];
+    if (retest.length)
+      out.push({ slug: f.slug, step: f.current, kind: "qa", tag: "Retest", title: `Retest ${listOf(retest.map((b) => b.id))} in ${f.slug}`, text: `${retest.length === 1 ? "It is" : "They are"} fixed. Check ${retest.length === 1 ? "it" : "them"} on staging, then close ${retest.length === 1 ? "it" : "them"} and record the verdict.` });
     // A document built on an older spec, flows or contract: its owner reruns the step or confirms it.
     out.push(...recheckActions(me, project, f));
   }

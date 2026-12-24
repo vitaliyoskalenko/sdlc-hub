@@ -248,6 +248,7 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   const mine = !sent && (f.waitingOn.includes(me.user) || (me.roles.includes(role) && !(f.status === "running" && f.waitingOn.length)));
   // A document of theirs built on an older spec: the person's move even when the current step is someone else's.
   const myRed = f.redCi.some((x) => x.lead === me.user);
+  const myBugs = (f.bugWork ?? []).some((b) => (b.fixed ? me.roles.includes("qa") : b.lead === me.user));
   const myRecheck = f.rechecks.find((r) => recheckFor(me, project, r) === "owner");
   // An earlier step of theirs that came back: a changed document to sign again, or a return to rework.
   const cameBack = (f.earlier ?? []).filter((e) => !sentDecision(saves, f.slug, e.step));
@@ -259,7 +260,7 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   const gateBy = detail.awaiting.includes(f.current) ? (steps[i]?.gate?.by ?? "role") : undefined;
   const who = f.waitingOn.length ? (gateBy ? signersText(project, f.waitingOn, gateBy) : names(project, f.waitingOn)) : f.by ? names(project, [f.by]) : "";
   return (
-    <div class={`now${mine || myEarlier || myRed || myRecheck || myQuestions ? " mine" : ""}`}>
+    <div class={`now${mine || myEarlier || myRed || myBugs || myRecheck || myQuestions ? " mine" : ""}`}>
       <div class="now-m">
         <span class="k">Now</span>
         <span class="row">
@@ -285,6 +286,11 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
                 </a>
               </>
             )}
+          </span>
+        ))}
+        {(f.bugWork ?? []).map((b) => (
+          <span key={b.id} class="waitline" data-bug-work={b.id}>
+            {b.id} {b.fixed ? "is fixed: QA retests it" : `is ${teamName(project, b.team)}'s to fix${b.lead ? `: ${personName(project, b.lead)}` : ""}`}
           </span>
         ))}
         {f.crossWaits.map((w) => (
@@ -324,6 +330,13 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
           <>
             <b>Your move</b>
             <span class="muted">Fix the red pipeline</span>
+          </>
+        ) : myBugs ? (
+          <>
+            <b>Your move</b>
+            <button type="button" class="btn pri sm" id="now-bugs" onClick={() => go(`/features/${f.slug}/qa`)}>
+              {me.roles.includes("qa") ? "Retest" : "Fix"} {(f.bugWork ?? []).filter((b) => (b.fixed ? me.roles.includes("qa") : b.lead === me.user)).map((b) => b.id).join(", ")}
+            </button>
           </>
         ) : myRecheck ? (
           <>

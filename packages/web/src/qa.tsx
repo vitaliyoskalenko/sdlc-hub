@@ -256,6 +256,18 @@ function Criteria({ detail, qa }: { detail: FeatureDetail; qa: boolean }) {
   );
 }
 
+/** A bug's title; its steps, expected and actual unfold under it. */
+export function BugTitle({ b, open }: { b: Pick<Bug, "title" | "body">; open?: boolean }) {
+  return b.body ? (
+    <details class="bugsteps" open={open}>
+      <summary>{b.title}</summary>
+      <p>{b.body}</p>
+    </details>
+  ) : (
+    <>{b.title}</>
+  );
+}
+
 function Bugs({ detail }: { detail: FeatureDetail }) {
   const { me, project } = useApp();
   const slug = detail.state.slug;
@@ -297,7 +309,9 @@ function Bugs({ detail }: { detail: FeatureDetail }) {
                   <td class="nw">
                     <code>{b.id}</code>
                   </td>
-                  <td class="wide">{b.title}</td>
+                  <td class="wide">
+                    <BugTitle b={b} />
+                  </td>
                   <td class="nw">{b.ac ?? "—"}</td>
                   <td class="nw">{teamName(project, b.team)}</td>
                   <td class="nw">
