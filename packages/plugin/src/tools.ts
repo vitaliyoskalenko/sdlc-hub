@@ -290,7 +290,7 @@ function designLines(l: Loaded, s: FeatureState, step: string): string[] {
       `  ${tool === "figma" ? "3" : "2"}. Call hub_record: it stamps screens.md with the snapshots' hash and saves them together; it refuses while a state has no snapshot.`,
     ];
   }
-  if (!["tasks", "implement", "review", "verify", "qa-final", "fix"].includes(step)) return [];
+  if (!["tasks", "plan-tests", "implement", "review", "verify", "qa-final", "fix"].includes(step)) return [];
   const d = designOf(specs, s.slug);
   if (!d || !d.snapshots.length) return [];
   const m = parseScreensManifest(specs.read(`${dir}/screens.md`) ?? "");
@@ -298,10 +298,20 @@ function designLines(l: Loaded, s: FeatureState, step: string): string[] {
   return [
     "",
     `The approved design: ${d.snapshots.length} snapshot${d.snapshots.length === 1 ? "" : "s"} of ${m.screens.length} screen${m.screens.length === 1 ? "" : "s"} in ${dir}/design/ (in each team's repository too, by fan-out), one per state of screens.md${d.version ? `; the pinned version: ${d.version}` : ""}.`,
+    ...(step === "plan-tests" ? uiTeams(l, s) : []),
     ...(d.files.length ? [`Build the UI from these files of the design: ${d.files.map((f) => f.path).join(", ")}.`] : []),
     ...(d.map.edges.length ? [`How the screens lead to one another (ux-flows.md, Screen inventory): ${d.map.edges.map((e) => `${e.from} → ${e.to}`).join(", ")}.`] : []),
     `Build and check against these and screens.md. The live ${live} may have moved on since the sign-off: where it differs, ask the designer; a change of the design comes through screens again.`,
   ];
+}
+
+/**
+ * At plan-tests: the plan is written from product-specs, where sad.md is the contract team's. The teams that build the
+ * screens have their own design in their repositories, so the plan covers the UI only when it is told of them.
+ */
+function uiTeams(l: Loaded, s: FeatureState): string[] {
+  const teams = s.teams.filter((t) => t.id !== s.contractTeam).map((t) => `${t.id} (${l.project.config.teams.find((x) => x.id === t.id)?.repo ?? t.id})`);
+  return teams.length ? [`sad.md here is the contract team's. The teams that build the screens are ${teams.join(", ")}: give the criteria they show a UI level, checked against the snapshots.`] : [];
 }
 
 /** The design tool docs/design-system.md names: figma, pencil or claude; none in code mode. */
@@ -486,7 +496,8 @@ function stampDesign(root: string, slug: string, step: string): { refuse?: strin
       refuse: `screens.md is drawn in ${d.tool}, and ${d.missing.length} state${d.missing.length === 1 ? " has" : "s have"} no snapshot in design/: ${d.missing.slice(0, 8).join(", ")}${d.missing.length > 8 ? ", …" : ""}. Export an image of each state's frame with the design tool's MCP server (Figma: get_screenshot; Pencil: export_nodes) as docs/features/${slug}/design/<SCR-NN>-<state>.png, named as the hub names them, then call hub_record again. If the server's limit stops the export, the person exports the frames as PNG from the design tool into one folder, and you copy them in under the hub's names. Nothing was saved.`,
     };
   if (d.hash && d.hash !== d.stamped) writeFileSync(join(root, path), stampScreens(text, d.hash));
-  const unpinned = d.tool === "figma" && !d.version;
+  // The named version is the designer's to make: only their stage asks for it.
+  const unpinned = step === "screens" && d.tool === "figma" && !d.version;
   return d.hash
     ? { note: `\nThe design's version is stamped in screens.md (design_hash) with its ${d.snapshots.length} snapshot${d.snapshots.length === 1 ? "" : "s"}.${unpinned ? " Save a named version in Figma for this design and write its link as design_version: in screens.md's front matter, so everyone opens the approved one." : ""}` }
     : {};

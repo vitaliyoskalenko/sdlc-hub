@@ -427,6 +427,24 @@ describe("hub_record at screens, with the design drawn in Figma", () => {
     expect(text).toContain("where it differs, ask the designer");
   });
 
+  it("at plan-tests, points QA to the screens and to each team's own design, and never asks them for a Figma version", async () => {
+    const { ctx } = demo("iryna.s");
+    const root = ctx.open().root;
+    const F = join(root, "docs/features/bulk-order-export");
+    const signed = join(F, "hub/signoffs.yaml");
+    writeFileSync(signed, readFileSync(signed, "utf8") + '- { step: plan-tests, user: iryna.s, at: 2026-10-08T09:00:00Z, decision: return, reason: "No UI checks" }\n');
+    mkdirSync(join(F, "design"), { recursive: true });
+    writeFileSync(join(F, "screens.md"), SCREENS.replace(/^design_version.*\n/m, ""));
+    writeFileSync(join(F, "design/SCR-01-default.png"), PNG);
+    writeFileSync(join(F, "design/SCR-01-error.png"), PNG);
+    const text = hubNext(ctx, "bulk-order-export", "plan-tests").text;
+    expect(text).toContain("/sdd:plan-tests bulk-order-export");
+    expect(text).toContain("The approved design: 2 snapshots of 1 screen in docs/features/bulk-order-export/design/");
+    expect(text).toMatch(/teams that build the screens.*web.*shop\/web-admin/s);
+    writeFileSync(join(F, "test-plan.md"), "# Test plan\n\nNew.\n");
+    expect((await hubRecord(ctx, "bulk-order-export", "plan-tests")).text).not.toContain("named version");
+  });
+
   it("refuses until every state has its snapshot, then saves the images with screens.md stamped with their hash", async () => {
     const demoed = demo("daria.l");
     const events: { event: string }[] = [];

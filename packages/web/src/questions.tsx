@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { api, type FeatureDetail, type OpenQuestion } from "./api.ts";
 import { answersFor } from "./answer-match.ts";
 import { PendingList, useAction, usePending } from "./saves.tsx";
-import { hostFileUrl, Pill, useApp } from "./ui.tsx";
+import { hostFileUrl, personName, Pill, useApp } from "./ui.tsx";
 
 /** Where a group of questions comes from, with a link to read it, and who settles them. */
 function Source({ detail, from, file = "sad.md" }: { detail: FeatureDetail; from: string; file?: string }) {
@@ -46,6 +46,21 @@ export function dueBy(detail: FeatureDetail, steps: { id: string }[], stepId: st
   const at = (id: string) => steps.findIndex((s) => s.id === id);
   const i = at(stepId);
   return i < 0 ? [] : detail.state.questions.filter((q) => q.open && !!q.before && at(q.before) >= 0 && at(q.before) <= i);
+}
+
+/** The open questions this person is to settle: those that name them, and the spec's for the PO when nobody is named. */
+export const asksMe = (me: { user: string; roles: string[] }) => (q: OpenQuestion) => q.open && (q.user === me.user || (q.from === "spec" && !q.user && me.roles.includes("po")));
+
+/** Many questions in one line: how many are overdue, and how many each person answers. */
+export function whoAnswers(list: OpenQuestion[], name: (user: string) => string): string {
+  const late = list.filter((q) => q.overdue).length;
+  const by = new Map<string, number>();
+  for (const q of list) {
+    const who = q.user ? name(q.user) : "nobody told";
+    by.set(who, (by.get(who) ?? 0) + 1);
+  }
+  const people = [...by].sort(([a], [b]) => Number(a === "nobody told") - Number(b === "nobody told")).map(([who, n]) => `${who} ${n}`);
+  return [...(late ? [`${late} overdue`] : []), people.join(", ")].join(" · ");
 }
 
 /** Before a step starts: how many questions it would build on as they stand, with the way to settle them. */
@@ -189,7 +204,7 @@ function Answer({ slug, q }: { slug: string; q: OpenQuestion }) {
 }
 
 /** The feature's open questions; only: a subset (a step's, or one person's). */
-export function QuestionsCard({ detail, only, title = "Open questions" }: { detail: FeatureDetail; only?: (q: OpenQuestion) => boolean; title?: string }) {
+export function QuestionsCard({ detail, only, title = "Open questions", fold = false }: { detail: FeatureDetail; only?: (q: OpenQuestion) => boolean; title?: string; /** More than two are one line that opens, so what the page is for stays in view. */ fold?: boolean }) {
   const { me, project } = useApp();
   const all = detail.state.questions.filter((q) => (only ? only(q) : true));
   const open = all.filter((q) => q.open);
@@ -221,20 +236,28 @@ export function QuestionsCard({ detail, only, title = "Open questions" }: { deta
       </li>
     );
   };
+  const groups = sources.map((key) => {
+    const [from, file] = key.split("|") as [string, string | undefined];
+    return (
+      <section class="qgroup" key={key} data-qsource={from} {...(file ? { "data-qfile": file } : {})}>
+        <Source detail={detail} from={from} {...(file ? { file } : {})} />
+        <ul class="qlist">{open.filter((q) => where(q) === key).map(item)}</ul>
+      </section>
+    );
+  });
   return (
     <div class="card questions" id="open-questions">
       <span class="k">
         {title} · {open.length} open
       </span>
-      {sources.map((key) => {
-        const [from, file] = key.split("|") as [string, string | undefined];
-        return (
-          <section class="qgroup" key={key} data-qsource={from} {...(file ? { "data-qfile": file } : {})}>
-            <Source detail={detail} from={from} {...(file ? { file } : {})} />
-            <ul class="qlist">{open.filter((q) => where(q) === key).map(item)}</ul>
-          </section>
-        );
-      })}
+      {fold && open.length > 2 ? (
+        <details class="more" id="questions-fold">
+          <summary>{whoAnswers(open, (u) => personName(project, u))}</summary>
+          {groups}
+        </details>
+      ) : (
+        groups
+      )}
       {!only && answered.length > 0 && (
         <details class="more">
           <summary>{answered.length} answered</summary>

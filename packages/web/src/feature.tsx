@@ -13,7 +13,7 @@ import { Documents } from "./documents.tsx";
 import { QA } from "./qa.tsx";
 import { causeText, RecheckCard, recheckDoc, recheckFor, recheckList } from "./recheck.tsx";
 import { Release } from "./release.tsx";
-import { dueBy, DueWarning, QuestionsCard } from "./questions.tsx";
+import { asksMe, dueBy, DueWarning, QuestionsCard } from "./questions.tsx";
 import { PendingList, SaveNote, SaveState, sentDecision, SignoffBox, useAction, usePending } from "./saves.tsx";
 import { Cmd, CopyButton, hostFileUrl, jiraKey, Link, names, Pill, personName, RoleChip, signersText, StatusPill, teamName, useApp, waitText, WatchText } from "./ui.tsx";
 
@@ -248,12 +248,14 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   const mine = !sent && (f.waitingOn.includes(me.user) || (me.roles.includes(role) && !(f.status === "running" && f.waitingOn.length)));
   // A document of theirs built on an older spec: the person's move even when the current step is someone else's.
   const myRecheck = f.rechecks.find((r) => recheckFor(me, project, r) === "owner");
+  // Questions that name them wait for them too, whoever has the step.
+  const myQuestions = detail.state.questions.filter(asksMe(me)).length;
   const lead = sent ? "" : f.status === "signoff" ? "Waiting for the sign-off of " : f.status === "returned" ? "Returned to " : "With ";
   // A gate that waits says whether one of the people is enough or each must sign.
   const gateBy = detail.awaiting.includes(f.current) ? (steps[i]?.gate?.by ?? "role") : undefined;
   const who = f.waitingOn.length ? (gateBy ? signersText(project, f.waitingOn, gateBy) : names(project, f.waitingOn)) : f.by ? names(project, [f.by]) : "";
   return (
-    <div class={`now${mine || myRecheck ? " mine" : ""}`}>
+    <div class={`now${mine || myRecheck || myQuestions ? " mine" : ""}`}>
       <div class="now-m">
         <span class="k">Now</span>
         <span class="row">
@@ -300,6 +302,13 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
           <>
             <SaveState save={sent} />
             {sent.state === "queued" ? <SaveNote save={sent} /> : <span class="muted">Nothing else is needed from you</span>}
+          </>
+        ) : myQuestions ? (
+          <>
+            <b>Your move</b>
+            <button type="button" class="btn pri sm" id="now-questions" onClick={() => go(`/features/${f.slug}/questions`)}>
+              Answer {myQuestions} question{myQuestions === 1 ? "" : "s"}
+            </button>
           </>
         ) : (
           <span class="muted">Nothing for you to do here now</span>
@@ -654,7 +663,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
         )}
       </div>
       <StepRechecks detail={detail} id={id} />
-      <QuestionsCard detail={detail} only={(q) => dueBy(detail, steps, id).includes(q)} title="Open before this step" />
+      <QuestionsCard detail={detail} only={(q) => dueBy(detail, steps, id).includes(q)} title="Open before this step" fold />
       <ContractCard detail={detail} step={id} />
       {me.roles.includes(s.role) && st.status !== "done" && st.status !== "skipped" && <ConnectCard step={id} compact />}
       <div class="kv">
