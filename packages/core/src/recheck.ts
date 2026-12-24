@@ -98,7 +98,7 @@ export const RECHECK_DEPS: { step: string; doc: string; on: Basis[] }[] = [
   { step: "data-model", doc: "data-model.md", on: [["spec.md", "ids"]] },
   { step: "api", doc: "contracts", on: [["spec.md", "ids"], ["data-model.md", "file"]] },
   { step: "screens", doc: "screens.md", on: [["spec.md", "ids"], ["ux-flows.md", "file"]] },
-  { step: "plan-tests", doc: "test-plan.md", on: [["spec.md", "ids"]] },
+  { step: "plan-tests", doc: "test-plan.md", on: [["spec.md", "ids"], ["screens.md", "file"]] },
 ];
 
 export interface RecheckInput {

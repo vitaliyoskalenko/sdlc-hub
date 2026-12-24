@@ -64,6 +64,11 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **Why:** The web lead settled the host page, the styling and the navigation after the split. No task built them, and only the review found that no screen could be opened.
 - **By:** Proposed, found while running the cycle.
 
+### A changed design asks QA to recheck the test plan
+- **Decision:** `test-plan.md` counts as built on `screens.md` too, as a whole file, like the teams' tasks. An open-questions table of its own in a team's `sad.md` is read and settled like the risks table.
+- **Why:** The loading picture changed after the plan was signed, and the plan still expected the old one: only the leads were asked to recheck. Six questions that stop shipping sat in a second table, and nobody was told.
+- **By:** Proposed, found while running the cycle.
+
 ## 2026-10-26: Revision 97, a person is asked to connect a server where they work
 
 ### Connect your tools on Home, on the steps that use the server, and on Your guide

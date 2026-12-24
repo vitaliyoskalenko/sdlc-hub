@@ -120,6 +120,17 @@ describe("what counts as a change for a document", () => {
     expect(rechecksFor(input({ specs: withSad(added), done: new Set(["tech-design"]) })).map((r) => [r.step, r.because[0]!.ids])).toEqual([["tech-design", ["AC-03"]]]);
   });
 
+  it("names QA's test plan when the approved screens changed after it", () => {
+    const f = { screens: `${dir}/screens.md`, plan: `${dir}/test-plan.md` };
+    const history = memoryHistory([
+      { at: T0, files: { [f.screens]: "loading: skeleton rows" } },
+      { at: T1, files: { [f.plan]: "SCR-02 loading: skeleton rows" } },
+      { at: T2, files: { [f.screens]: "loading: a spinner" } },
+    ]);
+    const specs = { ...memorySource({ [f.screens]: "loading: a spinner", [f.plan]: "SCR-02 loading: skeleton rows" }), history };
+    expect(rechecksFor(input({ specs, done: new Set(["plan-tests"]) })).map((r) => [r.step, r.because[0]!.file])).toEqual([["plan-tests", f.screens]]);
+  });
+
   it("names a client team's tasks when the contract changed after them, and not when it did not exist then", () => {
     const api = `${dir}/contracts/openapi.yaml`;
     const contract = (first: string) => {
