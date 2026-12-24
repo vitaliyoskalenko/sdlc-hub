@@ -24,6 +24,36 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **Why:** The sign-off covers all the snapshots. On low-stock-alerts the PO would have approved 44 states after seeing 20, without the later ones, such as the empty and error states.
 - **By:** Proposed, found while running the cycle.
 
+### A key the host refuses is told apart from being offline
+- **Decision:** When the host answers that the key is missing, expired or not allowed, the save says so, keeps the edit, and links to where the person puts a new key. "Queued: offline" is only for a host that cannot be reached.
+- **Why:** The site said "queued: offline, nothing else is needed from you" to a person whose key was wrong, so the edit would have waited forever.
+- **By:** Proposed, found while running the cycle.
+
+### A step every team does names the teams that finished
+- **Decision:** At `tasks`, `implement`, `review` and `ship` the step waits only on the teams that have not finished, and says which have. A lead whose team finished has nothing to do there, even while the step runs. A result that is already on the host is not asked to be pushed, and tasks a colleague finished count for the lead before the lead pulls.
+- **Why:** The web lead had finished and was still told "Your move, run it again".
+- **By:** Proposed, found while running the cycle.
+
+### A step that comes back is announced, wherever the feature is
+- **Decision:** A sign-off made stale by a change, or a step returned while a later step is current, shows on Home and in the header of the feature for the person who must act. The sign-off review of a changed design shows each changed picture before and after.
+- **Why:** Daria changed one state while the teams were building. The PO's Home said "All clear", and the review showed 44 pictures with no hint of which one was new.
+- **By:** Proposed, found while running the cycle.
+
+### A red pipeline blocks only from the step that needs it
+- **Decision:** A failed pipeline on the feature branch blocks from `autotests` on. While the teams still build, it is shown with the tasks and does not move the current step.
+- **Why:** One red run in the middle of the work put the feature at step 17, blocked.
+- **By:** Proposed, found while running the cycle.
+
+### Open questions are in the header, and long lists fold
+- **Decision:** A person who owns open questions sees them as their move in the header of the feature. The step panel shows the questions of that step first and folds the rest, so the sign-off button is near the top. An owner written as "Web lead (petro.v)" is that person.
+- **Why:** Eight questions waited for the web lead and the page said "Nothing for you to do here now". The sign-off button was 2,200 pixels down.
+- **By:** Proposed, found while running the cycle.
+
+### QA's plan reads every team's design, and the shared files come first
+- **Decision:** At `plan-tests` the hub names the repositories with screens, so the plan covers them. Before a stage in a team repository it tells the lead to merge the waiting shared-files request, and how: main's copy wins. Fan-out leaves a note alone when only its source line changed.
+- **Why:** The first plan had no check of the screens, because the test plan read only the contract team's design. The shared files conflicted on every update.
+- **By:** Proposed, found while running the cycle.
+
 ## 2026-10-26: Revision 97, a person is asked to connect a server where they work
 
 ### Connect your tools on Home, on the steps that use the server, and on Your guide

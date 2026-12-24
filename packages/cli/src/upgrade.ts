@@ -61,14 +61,14 @@ export async function upgrade(o: UpgradeOptions): Promise<{ ok: boolean; lines: 
     const s = await saver.save({
       user,
       label: `upgrade-${version}`,
-      title: `Upgrade SDLC Hub ${from ?? "(unversioned)"} to ${version}`,
+      title: from === version ? `Update the files of SDLC Hub ${version}` : `Upgrade SDLC Hub ${from ?? "(unversioned)"} to ${version}`,
       meta: { kind: "upgrade", version },
       build: (m) => Object.entries(files).flatMap(([path, next]) => {
         const base = m.read(path);
         return base === next ? [] : [{ path, next, ...(base !== undefined ? { base } : {}) }];
       }),
     });
-    say(true, `Proposed the upgrade from ${from ?? "an unversioned hub"} to ${version} as ${s.mr?.url || s.branch}; it merges itself when hub-guard passes`);
+    say(true, `${from === version ? `Proposed new files of the same version, ${version},` : `Proposed the upgrade from ${from ?? "an unversioned hub"} to ${version}`} as ${s.mr?.url || s.branch}; it merges itself when hub-guard passes`);
     say(true, "Everyone gets it with hub sync; a site that runs the older hub turns read only until it is restarted");
     if (c.git.provider === "gitlab") lines.push({ ok: true, text: "hub-ci keeps its job configuration: run setup again if a release note says it changed", blocking: false });
   } catch (e) {

@@ -43,6 +43,14 @@ describe("hub upgrade", () => {
     expect(git(remote, "diff", "--name-only", "main", branch).split("\n").filter((p) => p.startsWith(".hub/"))).toEqual([]);
   });
 
+  it("says that a newer build of the same version is new files, not an upgrade to itself", async () => {
+    const { remote, clone } = project("nazar.t");
+    const r = await upgrade({ root: clone, bundle: "// another build\n", version: "0.5.0", saver: { pushOptions: () => [] } });
+    expect(print(r.lines)).toContain("Proposed new files of the same version, 0.5.0");
+    const branch = git(remote, "branch", "--list", "hub/nazar.t/upgrade-*").replace("*", "").trim();
+    expect(git(remote, "log", "-1", "--format=%s", branch)).toBe("Update the files of SDLC Hub 0.5.0");
+  });
+
   it("is the admin's only, and never goes back to an older hub", async () => {
     const po = project("olena.k");
     expect(print((await upgrade({ root: po.clone, bundle: "x", version: "0.6.0", saver: { pushOptions: () => [] } })).lines)).toContain("Only the admin upgrades the hub");
