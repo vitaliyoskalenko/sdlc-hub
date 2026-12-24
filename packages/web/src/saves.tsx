@@ -148,7 +148,11 @@ export function SignoffBox({ slug, step, passWhy, detail }: { slug: string; step
       setReturning(false);
       setReviewing(false);
       setReason("");
-    } else setProblem({ error: r.error, ...(r.findings ? { findings: r.findings } : {}) });
+      return;
+    }
+    // The reason shows on the page: a dialog over it would hide it.
+    setReviewing(false);
+    setProblem({ error: r.error, ...(r.findings ? { findings: r.findings } : {}) });
   };
 
   return (

@@ -31,6 +31,10 @@ export function Release({ detail }: { detail: FeatureDetail }) {
   const waiting = pending.some((p) => p.state === "pending");
   const opsOnly = ops ? (waiting ? "Waiting for your last change to merge." : "") : "Only Ops changes this.";
   const wait = busy || waiting;
+  // The PO's own part of accept: it counts until a later return of the feature.
+  const decisions = detail.qa.decisions;
+  const po = decisions.findLastIndex((d) => d.step === "accept");
+  const accepted = st("accept")?.status === "done" || (po >= 0 && decisions[po]!.decision !== "return" && !decisions.slice(po + 1).some((d) => d.decision === "return"));
   const released = st("release")?.status === "done";
 
   return (
@@ -67,7 +71,7 @@ export function Release({ detail }: { detail: FeatureDetail }) {
         <div class="card" id="go">
           <h3>Acceptance and go</h3>
           <p>
-            PO acceptance: {st("accept") && (st("accept")!.status === "done" || r.go) ? <Pill kind="ok">recorded</Pill> : <Pill kind="mute">not yet</Pill>}
+            PO acceptance: {accepted ? <Pill kind="ok">recorded</Pill> : <Pill kind="mute">not yet</Pill>}
           </p>
           {owner("accept") && <SignoffBox slug={slug} step="accept" detail={detail} />}
           <p>
@@ -81,13 +85,13 @@ export function Release({ detail }: { detail: FeatureDetail }) {
             )}
           </p>
           <div class="row">
-            <button type="button" class="btn pri" data-go="go" disabled={!pm || wait || r.go?.value === "go"} onClick={() => edit({ kind: "go", value: "go" })}>
+            <button type="button" class="btn pri" data-go="go" disabled={!pm || wait || !accepted || r.go?.value === "go"} onClick={() => edit({ kind: "go", value: "go" })}>
               Go
             </button>
             <button type="button" class="btn" data-go="no-go" disabled={!pm || wait || r.go?.value === "no-go"} onClick={() => edit({ kind: "go", value: "no-go" })}>
               No-go
             </button>
-            {!pm ? <span class="reason">Only the PM gives the go or the no-go.</span> : waiting ? <span class="reason">Waiting for your last change to merge.</span> : null}
+            {!pm ? <span class="reason">Only the PM gives the go or the no-go.</span> : waiting ? <span class="reason">Waiting for your last change to merge.</span> : !accepted ? <span class="reason">The PO accepts first; a no-go can be given any time.</span> : null}
           </div>
         </div>
       </div>

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { detectFeature, parseConfig, parseSignoffs } from "@sdlc-hub/core";
+import { detectFeature, parseConfig, parseSignoffs, platformsOf, verificationMatrix } from "@sdlc-hub/core";
 import { fixtures, materialize } from "@sdlc-hub/fixtures";
 import { openProject } from "@sdlc-hub/git";
 import type { ActionContext } from "@sdlc-hub/server";
@@ -263,6 +263,26 @@ describe("QA and release from the site", () => {
     const r = await post("/signoff", "iryna.s", { slug: "tasks-issues", step: "verify", decision: "pass" });
     expect(r.status).toBe(409);
     expect((r.body as { error: string }).error).toMatch(/Not every criterion passes yet: AC-04 on web: fail/);
+  });
+  it("lets QA sign verify again after the final check returned the feature", async () => {
+    const { root, ctx, handler } = project();
+    const dir = "docs/features/tasks-issues";
+    const write = (p: string, t: string) => {
+      mkdirSync(join(root, dir, p, ".."), { recursive: true });
+      writeFileSync(join(root, dir, p), t);
+    };
+    const matrix = verificationMatrix(ctx.specs, "tasks-issues", platformsOf(ctx.project.config, ctx.state("tasks-issues")!));
+    write("hub/verification.yaml", `verdicts:\n${matrix.criteria.flatMap((c) => matrix.platforms.map((p) => `  - { ac: ${c.id}, platform: ${p}, verdict: pass, user: iryna.s, at: "2026-10-08T08:00:00Z" }\n`)).join("")}`);
+    const kept = parseSignoffs(ctx.specs.read(`${dir}/hub/signoffs.yaml`)!, "s").value!.filter((e) => !["verify", "qa-final"].includes(e.step));
+    const again = [...kept, { step: "verify", decision: "pass", user: "iryna.s", at: "2026-10-08T08:30:00Z" }, { step: "qa-final", decision: "return", user: "iryna.s", at: "2026-10-08T09:00:00Z", reason: "Breaks on a phone", cycle: 1 }];
+    write("hub/signoffs.yaml", again.map((e) => `- ${JSON.stringify(e)}\n`).join(""));
+    git(root, "add", "-A");
+    git(root, "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "-m", "returned");
+    git(root, "push", "-q", "origin", "HEAD:main");
+    const opened = openProject(root);
+    const now: ActionContext = { project: opened.project!, specs: opened.view.specs, state: (slug) => detectFeature(opened.project!, opened.view, slug), emit: () => undefined };
+    expect(now.state("tasks-issues")!.steps.find((s) => s.id === "verify")!.status).toBe("returned");
+    saved(await handler.handle("POST", "/signoff", "iryna.s", { slug: "tasks-issues", step: "verify", decision: "pass" }, now));
   });
   it("lets the owning team change a bug's status, and refuses another team", async () => {
     saved(await post("/bug-edit", "taras.m", { slug: "tasks-issues", id: "BUG-0012", edit: { status: "fixing" } }));

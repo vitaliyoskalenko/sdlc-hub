@@ -434,7 +434,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
           design: withChanges(opened, slug, signoffs, designOf(opened.view.specs, slug)),
           // The step the contract merge request completes, for the contract team's card; none without a contract step.
           contractStep: Object.entries(project.engine.steps).find(([, es]) => es.done_when.some((r) => r.anyOf.some((a) => a.kind === "mr-contract")))?.[0] ?? null,
-          qa: { matrix: verificationMatrix(opened.view.specs, slug, platforms), decisions: signoffs.filter((e) => e.step === "qa-final" || e.step === "verify") },
+          qa: { matrix: verificationMatrix(opened.view.specs, slug, platforms), decisions: signoffs.filter((e) => ["verify", "qa-final", "accept"].includes(e.step)) },
           release: { ...rel, watchEnds, now: opened.view.now },
         });
       }

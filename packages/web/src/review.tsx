@@ -127,7 +127,7 @@ export function SignoffReview({ detail, step, busy, onConfirm, onClose }: { deta
                         </a>
                       ))
                     ) : (
-                      <span class="muted">{f.includes(" ## ") ? "not used in this feature" : "not published yet"}</span>
+                      <span class="muted">{f.includes(" ## ") ? "not used in this feature" : f.endsWith("/") || f.includes("<") ? "shown on the QA tab" : "not published yet"}</span>
                     )}
                   </li>
                 );

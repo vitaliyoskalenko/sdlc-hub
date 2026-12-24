@@ -82,8 +82,13 @@ export async function saveSignoff(i: SignoffInput): Promise<SaveOutcome> {
 function signedOnMain(p: Project, main: FileSource, slug: string, step: string, user: string): boolean {
   const path = `docs/features/${slug}/hub/signoffs.yaml`;
   const text = main.read(path);
-  const last = (text ? (parseSignoffs(text, path).value ?? []) : []).filter((e) => e.step === step).at(-1);
+  const entries = text ? (parseSignoffs(text, path).value ?? []) : [];
+  const at = entries.findLastIndex((e) => e.step === step);
+  const last = entries[at];
   if (last?.decision !== "pass" || last.user !== user) return false;
+  // A later gate that returned the feature to this step or before it (qa-final to verify) asks for a new sign-off.
+  const index = (id: string) => p.flow.steps.findIndex((s) => s.id === id);
+  if (entries.slice(at + 1).some((e) => e.decision === "return" && index(e.returns_to ?? p.flow.steps[index(e.step)]?.gate?.returns_to ?? e.step) <= index(step) && index(step) <= index(e.step))) return false;
   const file = approvedFile(p, main, slug, step);
   const content = file ? main.read(file) : undefined;
   return content === undefined ? !last.hash : last.hash === contentHash(content);

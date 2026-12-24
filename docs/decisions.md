@@ -9,6 +9,11 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **Why:** In the cycle the fix of a bug was merged, then the shared files. The second run of main dropped the merge request, and the feature fell from step 16 back to step 14, `ship`, with QA's sign-off no longer possible.
 - **By:** Proposed.
 
+### A returned step can be signed again, and Go waits for the PO
+- **Decision:** A sign-off on main counts as made only until a later gate returns the feature to that step or before it; then the person signs again. The PM's Go is offered once the PO accepted; a no-go can be given at any time. A refused sign-off closes the review dialog, so its reason is visible.
+- **Why:** In the cycle QA returned the feature from the final check and could not sign verify again: "main has your sign-off already", under the dialog. Every returned feature would have stopped there. The Go button was active while the feature was still at verify.
+- **By:** Proposed.
+
 ### A rejected bug says why
 - **Decision:** Rejecting a bug asks for a reason. It is kept in the bug's front matter (`reason`), beside the status, by the team that owns the bug or by QA; it is shown on the QA tab and in the tracker's copy, and goes when the bug is taken up again. While verify waits for the leads who fix, a feature returned from the final check names them, not QA.
 - **Why:** In the cycle two bugs asked for more than the signed screens and contract say. Both teams found the exact line, and the site had no place for it.
