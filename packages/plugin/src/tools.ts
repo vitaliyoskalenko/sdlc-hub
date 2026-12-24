@@ -233,7 +233,7 @@ function planText(ctx: ToolContext, l: Loaded, s: FeatureState, plan: StepPlan):
       const fill: Record<string, string> = { slug, title: s.title ?? slug, step: plan.step, route: s.route, size: s.size ?? "not set", ...tools.fill };
       const prompt = template?.replace(/\{(slug|title|step|route|size|figma\.page|figma\.file|figma\.frames|jira\.epic|taskme\.list|confluence\.page|staging)\}/g, (_, k: string) => fill[k] || "(none)").trim();
       return [
-        `${plan.changes ? `The review asked for changes: docs/features/${slug}/${plan.changes}. Fix its findings first, then review again; a finding that needs a task the split does not have gets one first.` : plan.returned ? "The step came back: run it again." : plan.running ? "The step is already running; continue it." : `Next for you in ${slug}: ${plan.step}.`} ${where}`,
+        `${plan.changes ? `The review asked for changes: docs/features/${slug}/${plan.changes}. Fix its findings first, then review again; a finding that needs a task the split does not have gets one first.` : plan.recheck ? `${plan.step} is finished, but what it is built on changed after it: ${plan.recheck.join(", ")}. Run it again to bring its document up to date: read the change first (git log -p on that file), change only what it needs, and keep the rest as it is.` : plan.returned ? "The step came back: run it again." : plan.running ? "The step is already running; continue it." : `Next for you in ${slug}: ${plan.step}.`} ${where}`,
         ...(plan.skips?.length ? [`This skips ${plan.skips.join(" and ")}, optional on the ${s.route} route: the hub shows ${plan.skips.length === 1 ? "it" : "them"} as skipped once ${plan.step} has its evidence.`] : []),
         ...(plan.questions?.length
           ? [

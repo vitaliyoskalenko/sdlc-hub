@@ -115,3 +115,14 @@ describe("a review that asked for changes", () => {
     expect(step.changesAsked).toBeUndefined();
   });
 });
+
+describe("a finished step to recheck", () => {
+  it("is run again by its owner when they name it, and stays done for the others", () => {
+    const { project, state } = at("backend", "web", "ios", "android");
+    const file = `docs/features/${slug}/screens.md`;
+    const done = { ...state, steps: state.steps.map((s) => (s.id === "tasks" ? { ...s, status: "done" as const } : { ...s, status: s.status === "signoff" ? ("done" as const) : s.status })), rechecks: [{ step: "tasks", file: "web", team: "web", because: [{ file, ids: [], at: "2026-10-08T10:00:00Z" }] }] };
+    expect(nextFor(project, done, "petro.v", "tasks")).toMatchObject({ kind: "run", step: "tasks", recheck: [file], running: false });
+    expect(nextFor(project, done, "taras.m", "tasks")).toEqual({ kind: "done", step: "tasks" });
+    expect(nextFor(project, { ...done, rechecks: [] }, "petro.v", "tasks")).toEqual({ kind: "done", step: "tasks" });
+  });
+});
