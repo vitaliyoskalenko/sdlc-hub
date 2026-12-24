@@ -245,7 +245,7 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   const role = f.role ?? steps[i]?.role ?? "";
   // The person's sign-off or return of this step is on its way to main: the step waits for the merge, not for them.
   const sent = sentDecision(saves, f.slug, f.current);
-  const mine = !sent && (f.waitingOn.includes(me.user) || me.roles.includes(role));
+  const mine = !sent && (f.waitingOn.includes(me.user) || (me.roles.includes(role) && !(f.status === "running" && f.waitingOn.length)));
   // A document of theirs built on an older spec: the person's move even when the current step is someone else's.
   const myRecheck = f.rechecks.find((r) => recheckFor(me, project, r) === "owner");
   const lead = sent ? "" : f.status === "signoff" ? "Waiting for the sign-off of " : f.status === "returned" ? "Returned to " : "With ";
@@ -587,7 +587,9 @@ export function teamFileLinks(project: ReturnType<typeof useApp>["project"], det
 
 /** Why Sign off waits, as the server would refuse it: epic approves the teams and their leads, so they come first. */
 export function passWhyOf(step: string, detail: FeatureDetail): string | undefined {
-  if (detail.state.steps.find((s) => s.id === step)?.source === "local-clone") return `Push feat/${detail.state.slug} first: what you sign off is only in your clone, and the others must see it.`;
+  const st = detail.state.steps.find((s) => s.id === step);
+  if (st?.source === "local-clone" && st.pushed) return "Pushed: Sign off opens when the team's pipeline has published it, usually in a minute or two.";
+  if (st?.source === "local-clone") return `Push feat/${detail.state.slug} first: what you sign off is only in your clone, and the others must see it.`;
   return step === "epic" && !Object.keys(detail.feature?.teams ?? {}).length ? "Name the teams and their leads first, with Edit details: the sign-off approves them." : undefined;
 }
 
@@ -782,6 +784,11 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
           <p>
             You gave {id} to {personName(project, gaveAway)}: they run it{st.unpublished ? ", and finished it in their clone; it shows here once they push it" : ""}. Take it back in Runs it above.
           </p>
+        </div>
+      ) : me.team && st.teamsDone?.includes(me.team) ? (
+        <div class="card" id="step-assistant">
+          <span class="k">Your part</span>
+          <p>Done. {id} still waits for {names(project, st.waitingOn ?? [])}: nothing to run now.</p>
         </div>
       ) : st.status === "signoff" && !gateOwner && me.roles.includes(s.role) && s.gate && s.gate.role !== "auto" ? (
         <div class="card" id="step-assistant">

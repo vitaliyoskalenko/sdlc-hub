@@ -10,7 +10,7 @@ export type StepPlan =
   | { kind: "unknown-step"; step: string }
   | { kind: "done" | "skipped"; step: string }
   /** `teams` when the person has the role but the step belongs to other teams of the feature. */
-  | { kind: "not-yours"; step: string; role: string; waitingOn: string[]; teams?: string[] }
+  | { kind: "not-yours"; step: string; role: string; waitingOn: string[]; teams?: string[]; /** The person's team has finished its part of the step. */ yourPartDone?: boolean }
   | { kind: "waiting"; step: string; on: { step: string; status: StepStatus }[] }
   | { kind: "signoff"; step: string }
   | { kind: "hub-step"; step: string; status: StepStatus }
@@ -63,6 +63,8 @@ export function nextFor(project: Project, state: FeatureState, user: string, ste
   const owns = !!person && person.roles.includes(step.role) && (step.role !== "dev" || !teams.length || (!!person.team && teams.includes(person.team)));
   const otherTeam = !!person && person.roles.includes(step.role) && step.role === "dev" && st.status !== "signoff";
   if (!owns && !gateOwner) return { kind: "not-yours", step: id, role: st.status === "signoff" && step.gate ? step.gate.role : step.role, waitingOn: st.waitingOn ?? [], ...(otherTeam ? { teams } : {}) };
+
+  if (st.status === "running" && person?.team && st.teamsDone?.includes(person.team)) return { kind: "not-yours", step: id, role: step.role, waitingOn: st.waitingOn ?? [], teams: teams.filter((t) => !st.teamsDone!.includes(t)), yourPartDone: true };
 
   // Steps of the same role before this one, optional on the feature's route and not done, may be skipped by going on: a
   // lead who skips data-model asks for api, even after hub_next handed data-model out. Another role's step is theirs.

@@ -148,6 +148,8 @@ export interface Summary {
   unpublished: boolean;
   /** The current step's evidence is only in this machine's clone of a team repository, not published yet. */
   localOnly: boolean;
+  /** That clone is pushed: only the team's pipeline is left to publish it (absent in an older sample). */
+  pushed?: boolean;
   /** The open questions, for their owners' next actions on Home. */
   questions: OpenQuestion[];
 }
@@ -171,10 +173,14 @@ export interface StepState {
   by?: string;
   source?: "specs" | "hub-state" | "local-clone";
   waitingOn?: string[];
+  /** Running in every team's repository: the teams whose part is finished, when not all are. */
+  teamsDone?: string[];
   reason?: string;
   stale?: boolean;
   /** Done, but something its document is built on changed after it landed. */
   recheck?: boolean;
+  /** Read from this machine's clone, which is pushed: only the team's pipeline is left to publish it. */
+  pushed?: boolean;
   /** Finished in someone's clone of a team repository, not published by the team's pipeline yet. */
   unpublished?: boolean;
   /** Who signs the step's gate: after a return, waitingOn is whoever reworks it, not the signers. */

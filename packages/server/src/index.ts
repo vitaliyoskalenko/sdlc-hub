@@ -693,6 +693,7 @@ function summary(slug: string, s: FeatureState, opened: OpenedProject) {
     questions: s.questions.filter((q) => q.open),
     // The current step's result is only in this machine's clone: done, waiting for a sign-off, or a contract waiting
     // for its merge request to product-specs.
+    pushed: !!cur?.pushed,
     localOnly: !!cur && cur.source === "local-clone" && (["signoff", "done"].includes(cur.status) || !!cur.awaitsContract),
   };
 }

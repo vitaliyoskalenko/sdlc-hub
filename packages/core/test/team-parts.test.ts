@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { fixtures } from "@sdlc-hub/fixtures";
+import { detectFeature, loadProject, memorySource, nextFor } from "../src/index.ts";
+
+// tasks runs in every team's repository. Backend has pushed its split; the web and iOS teams have not.
+const slug = "bulk-order-export";
+const f = fixtures["demo"]!;
+const signoffs = f.main[`docs/features/${slug}/hub/signoffs.yaml`]!;
+// Before the test plan too, which comes later in the flow.
+const main = { ...Object.fromEntries(Object.entries(f.main).filter(([p]) => p !== `docs/features/${slug}/test-plan.md`)), [`docs/features/${slug}/hub/signoffs.yaml`]: signoffs.slice(0, signoffs.indexOf("- step: tasks")) };
+const snapshot = (team: string, withTasks: boolean) => {
+  const s = JSON.parse(f.hubState![`features/${slug}/teams/${team}.json`]!);
+  return JSON.stringify({ ...s, files: withTasks ? s.files : [], tasks: withTasks ? s.tasks : [], tracker: withTasks ? s.tracker.map((r: object) => ({ ...r, status: "todo" })) : [] });
+};
+const at = (...finished: string[]) => {
+  const hubState = {
+    [`features/${slug}/teams/backend.json`]: snapshot("backend", finished.includes("backend")),
+    [`features/${slug}/teams/web.json`]: snapshot("web", finished.includes("web")),
+    [`features/${slug}/teams/ios.json`]: snapshot("ios", finished.includes("ios")),
+    [`features/${slug}/teams/android.json`]: snapshot("ios", finished.includes("android")).replace('"team":"ios"', '"team":"android"'),
+    [`features/${slug}/events.jsonl`]: '{"step":"tasks","event":"started","role":"dev","assistant":"claude","at":"2026-10-06T10:00:00Z"}\n',
+  };
+  const specs = memorySource(main);
+  const project = loadProject(specs).value!;
+  const state = detectFeature(project, { specs, hubState: memorySource(hubState, { [`features/${slug}/events.jsonl#L1`]: "taras.m" }), teamClone: () => null, now: f.now }, slug);
+  return { project, state, tasks: state.steps.find((s) => s.id === "tasks")! };
+};
+
+describe("the owner of a team's open item", () => {
+  const owner = (text: string) => {
+    const web = { ...JSON.parse(snapshot("web", true)), open_items: [{ text: "Who owns the host page", severity: "Open question", mitigation: "Due: before sprint", owner: text, before: "sprint", file: "sad.md" }] };
+    const specs = memorySource(main);
+    const project = loadProject(specs).value!;
+    return detectFeature(project, { specs, hubState: memorySource({ [`features/${slug}/teams/web.json`]: JSON.stringify(web) }), teamClone: () => null, now: f.now }, slug).questions.find((q) => q.from === "web")?.user;
+  };
+  it("is the person it names, first or in brackets, and no one when it names two or none", () => {
+    expect(owner("petro.v")).toBe("petro.v");
+    expect(owner("olena.k (PO)")).toBe("olena.k");
+    expect(owner("Web lead (petro.v)")).toBe("petro.v");
+    expect(owner("Security Lead (role source), Web lead (petro.v) (navigation)")).toBe("petro.v");
+    expect(owner("Web lead (petro.v) or Backend lead (taras.m)")).toBeUndefined();
+    expect(owner("Security Lead")).toBeUndefined();
+  });
+});
+
+describe("a step that every team does in its own repository", () => {
+  it("waits on the teams that have not finished, and says who has", () => {
+    const { tasks } = at("backend", "android");
+    expect(tasks).toMatchObject({ status: "running", waitingOn: ["petro.v", "sofiia.h"], teamsDone: ["backend", "android"] });
+    expect(tasks.by).toBeUndefined(); // Taras started it, and his part is done
+    expect(tasks.reason).toBe("Finished in backend and android; not yet in web and ios");
+  });
+
+  it("hands nothing more to a team whose part is finished, and the stage to the others", () => {
+    const { project, state } = at("backend", "android");
+    expect(nextFor(project, state, "taras.m")).toMatchObject({ kind: "not-yours", step: "tasks", yourPartDone: true, waitingOn: ["petro.v", "sofiia.h"] });
+    expect(nextFor(project, state, "petro.v")).toMatchObject({ kind: "run", step: "tasks" });
+  });
+
+  it("knows a result that is pushed and waits for the team's pipeline from one that is only in the clone", () => {
+    const { project, state } = at("backend", "android", "ios");
+    expect(state.steps.find((s) => s.id === "tasks")!.pushed).toBeUndefined();
+    const dir = `docs/features/${slug}`;
+    const clone = memorySource({ [`${dir}/tasks.json`]: "[]", [`${dir}/tasks/tracker.md`]: "# Tracker\n" });
+    const view = (pushed: boolean) => ({ specs: memorySource(main), hubState: null, teamClone: () => clone, teamClonePushed: () => pushed, now: f.now });
+    const tasks = (pushed: boolean) => detectFeature(project, view(pushed), slug).steps.find((s) => s.id === "tasks")!;
+    expect(tasks(true)).toMatchObject({ source: "local-clone", pushed: true });
+    expect(tasks(false).pushed).toBeUndefined();
+  });
+
+  it("asks every lead to sign once all have finished", () => {
+    const { tasks } = at("backend", "android", "web", "ios");
+    expect(tasks).toMatchObject({ status: "signoff" });
+    expect(tasks.teamsDone).toBeUndefined();
+  });
+});

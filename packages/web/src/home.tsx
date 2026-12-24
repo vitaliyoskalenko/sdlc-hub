@@ -52,6 +52,8 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
     // A step the lead gave to another developer of the team is theirs, not the lead's move.
     else if (roleHasIt && f.status === "running" && f.stepOwners.some((o) => o.step === f.current && o.team === me.team && o.owner !== me.user)) {
       /* the developer it was given to has it */
+    } else if (roleHasIt && f.status === "running" && f.waitingOn.length && !mine) {
+      /* the person's part is done: it waits for others */
     } else if (roleHasIt && f.status === "running")
       out.push(
         f.unpublished
@@ -61,7 +63,7 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
     // The current step's result is only in this machine's clone of the team's repository: nobody else sees it yet.
     if (f.localOnly && me.roles.includes("dev") && me.team) {
       const repo = project.teams.find((t) => t.id === me.team)?.repo.split("/").pop() ?? me.team;
-      out.push({ slug: f.slug, step: f.current, kind: "push", tag: "Not shared yet", bad: true, title: `${f.current} of ${f.slug} is only in your clone`, text: `Push feat/${f.slug} of ${repo}: the others see it, and the gate can be signed, once the team's pipeline publishes it.` });
+      out.push({ slug: f.slug, step: f.current, kind: "push", tag: "Not shared yet", bad: true, title: `${f.current} of ${f.slug} is only in your clone`, ...(f.pushed ? { tag: "Publishing", bad: false, title: `${f.current} of ${f.slug} is pushed` } : {}), text: f.pushed ? "The team's pipeline publishes it, usually in a minute or two; the gate can be signed then." : `Push feat/${f.slug} of ${repo}: the others see it, and the gate can be signed, once the team's pipeline publishes it.` });
     }
     // Open questions this person owns: the spec's (the PO's when no one is named) and the teams' designs'.
     const asked = f.questions.filter((q) => q.user === me.user || (q.from === "spec" && !q.user && me.roles.includes("po")));

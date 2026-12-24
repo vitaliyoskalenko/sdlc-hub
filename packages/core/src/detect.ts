@@ -60,12 +60,16 @@ export interface StepState {
   source?: "specs" | "hub-state" | "local-clone";
   /** Users the step waits for. */
   waitingOn?: string[];
+  /** A running step that every team does in its own repository: the teams whose part is finished, when not all are. */
+  teamsDone?: string[];
   /** A return reason, the reason for blocked, or the warning for missed. */
   reason?: string;
   /** A sign-off exists but the file changed since. */
   stale?: boolean;
   /** The step is done, but something its document is built on changed after it landed: see FeatureState.rechecks. */
   recheck?: boolean;
+  /** The evidence is read from this machine's clone, which is pushed: only the team's pipeline is left to publish it. */
+  pushed?: boolean;
   /** The stage finished in someone's clone of a team repository; the team's snapshot does not have it yet. */
   unpublished?: boolean;
   /** The contract is written; the contract merge request to product-specs, which completes the step, is not merged. */
@@ -557,6 +561,30 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     return { level: "none" };
   }
 
+  /** Whether one team's part of an atom is there; undefined when the atom is not about a team. */
+  function teamHas(atom: Atom, t: TeamState): boolean | undefined {
+    switch (atom.kind) {
+      case "file":
+        return !!t.snapshot?.files.some((p) => picomatch(atom.glob, { dot: true })(p));
+      case "tracker-all-done": {
+        const rows = t.snapshot?.tracker ?? [];
+        return rows.length > 0 && rows.every((r) => r.status === "done") && !unchecked(t.id).length;
+      }
+      case "review-pass":
+        return t.snapshot?.review?.verdict === "PASS";
+      case "mr-open":
+        return !!t.snapshot?.mr && t.snapshot.mr.state !== "closed";
+      default:
+        return undefined;
+    }
+  }
+  /** The teams whose part of a step is finished, for a step that every team does in its own repository. */
+  function finishedTeams(reqs: Requirement[], where: string): string[] {
+    if (where !== "teams" || teams.length < 2) return [];
+    const perTeam = reqs.filter((r) => r.anyOf.some((a) => teamHas(a, teams[0]!) !== undefined));
+    return perTeam.length ? teams.filter((t) => perTeam.every((r) => r.anyOf.some((a) => teamHas(a, t)))).map((t) => t.id) : [];
+  }
+
   function requirementEval(req: Requirement, where: string): Eval {
     const evals = req.anyOf.map((a) => atomEval(a, where));
     const order: Level[] = ["full", "partial", "none"];
@@ -624,6 +652,16 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
         const last = lastEvent(step.id);
         const by = running ? view.hubState?.author?.(`${eventsPath}#L${running.line}`) : last?.event === "finished" ? view.hubState?.author?.(`${eventsPath}#L${last.line}`) : evals.find((e) => e.by)?.by;
         if (by) state.by = by;
+        // Every team does its own part: the step waits on the teams that are not done, not on whoever started it first.
+        const doneTeams = finishedTeams(reqs, where);
+        if (doneTeams.length && doneTeams.length < teams.length) {
+          const left = teams.map((t) => t.id).filter((t) => !doneTeams.includes(t));
+          const owners = (ids: string[]) => ids.map((t) => stepOwnerOf(step.id, t) ?? leadOf(t)).filter((u): u is string => !!u);
+          state.teamsDone = doneTeams;
+          state.waitingOn = owners(left);
+          if (state.by && !state.waitingOn.includes(state.by)) delete state.by;
+          state.reason = `Finished in ${doneTeams.join(" and ")}; not yet in ${left.join(" and ")}`;
+        }
         // The contract is written and only its merge request to product-specs is missing: the contract team's lead (or
         // whom the lead gave the step) opens it; nobody signs before it merges.
         if (!running && evals.some((e) => e.awaits === "contract") && evals.every((e) => e.level === "full" || e.awaits === "contract")) {
@@ -648,6 +686,10 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
         state.status = "todo";
         if (evals.some((e) => e.stale)) Object.assign(state, { stale: true, reason: "Changed since sign-off" });
       }
+    }
+    if (state.source === "local-clone") {
+      const local = sourcesFor(where).filter((t) => t.source === "local-clone");
+      if (local.length && local.every((t) => view.teamClonePushed?.(t.id, slug))) state.pushed = true;
     }
     states.push(state);
   }
@@ -738,8 +780,10 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
   };
   const started = (id: string | undefined) => !!id && ["running", "signoff", "returned", "done", "blocked", "missed"].includes(states.find((s) => s.id === id)?.status ?? "");
   const userOf = (owner: string | undefined) => {
-    const u = owner?.split(/\s+/)[0];
-    return u && roles.people.some((p) => p.user === u) ? u : undefined;
+    // The username first ("olena.k (PO)"), or the only one named anywhere ("Web lead (petro.v)").
+    const named = (owner ?? "").split(/[^\w.-]+/).filter((w) => roles.people.some((p) => p.user === w));
+    const first = owner?.split(/\s+/)[0];
+    return named.length && named[0] === first ? first : new Set(named).size === 1 ? named[0] : undefined;
   };
   const specText = view.specs.read(`${dir}/spec.md`);
   const questions: OpenQuestion[] = [
