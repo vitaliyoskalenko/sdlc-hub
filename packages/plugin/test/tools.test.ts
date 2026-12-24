@@ -431,8 +431,9 @@ describe("hub_record at screens, with the design drawn in Figma", () => {
     const { ctx } = demo("iryna.s");
     const root = ctx.open().root;
     const F = join(root, "docs/features/bulk-order-export");
-    const signed = join(F, "hub/signoffs.yaml");
-    writeFileSync(signed, readFileSync(signed, "utf8") + '- { step: plan-tests, user: iryna.s, at: 2026-10-08T09:00:00Z, decision: return, reason: "No UI checks" }\n');
+    // Before the plan.
+    git(root, "rm", "-q", "docs/features/bulk-order-export/test-plan.md");
+    writeFileSync(join(F, ".route"), "full\n");
     mkdirSync(join(F, "design"), { recursive: true });
     writeFileSync(join(F, "screens.md"), SCREENS.replace(/^design_version.*\n/m, ""));
     writeFileSync(join(F, "design/SCR-01-default.png"), PNG);
