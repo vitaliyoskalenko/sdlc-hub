@@ -147,6 +147,8 @@ export interface Summary {
   /** The current step finished in someone's clone of a team repository, not published yet. */
   unpublished: boolean;
   /** The current step's evidence is only in this machine's clone of a team repository, not published yet. */
+  /** Steps before the current one that came back: changed since their sign-off, or returned (absent in an older sample). */
+  earlier?: { step: string; status: "signoff" | "returned"; waitingOn: string[]; reason: string | null }[];
   localOnly: boolean;
   /** That clone is pushed: only the team's pipeline is left to publish it (absent in an older sample). */
   pushed?: boolean;
@@ -305,6 +307,8 @@ export interface FeatureDesign {
   matches: boolean;
   snapshots: { screen: string; name: string; state: string; ref: string; path: string }[];
   missing: string[];
+  /** What changed since the last sign-off of screens, when screens.md did: before is false for a new image. */
+  since?: { at: string; user: string; changed: { path: string; before: boolean }[] };
   /** The files developers build the UI from: HTML, SVG, CSS, tokens, the .pen file (absent in an older sample). */
   files?: { path: string; kind: string }[];
   /** How the screens lead to one another (absent in an older sample). */

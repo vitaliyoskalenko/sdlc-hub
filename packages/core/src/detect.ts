@@ -44,6 +44,8 @@ export interface ProjectView {
    * Undefined when the file is not on main, or this checkout knows no remote main.
    */
   savedText?(path: string): string | undefined;
+  /** The version of a document a sign-off approved, by its hash: what changed in a folder since, and its files then. */
+  signedVersion?(path: string, hash: string, folder: string): { changed: string[]; bytes(path: string): Uint8Array | undefined } | undefined;
   /** The current time, ISO 8601. */
   now: string;
 }
@@ -292,7 +294,10 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     const local = own ? buildTeamSnapshot({ team: id, slug, source: own, commit: null, now: view.now }).value : undefined;
     if (text !== undefined) {
       const r = parseTeamSnapshot(text, path);
-      if (r.value && local) return { id, source: "local-clone", snapshot: { ...local, mr: r.value.mr, pipeline: r.value.pipeline, waits: r.value.waits ?? [], waited: r.value.waited ?? [] } };
+      // A task another developer finished and pushed is done, though this clone has not pulled it yet.
+      const doneThere = new Set((r.value?.tracker ?? []).filter((x) => x.status === "done").map((x) => x.id));
+      const tracker = local?.tracker?.map((x) => (doneThere.has(x.id) && x.status === "todo" ? { ...x, status: "done" as const } : x));
+      if (r.value && local) return { id, source: "local-clone", snapshot: { ...local, ...(tracker ? { tracker } : {}), mr: r.value.mr, pipeline: r.value.pipeline, waits: r.value.waits ?? [], waited: r.value.waited ?? [] } };
       if (r.value) return { id, source: "hub-state", snapshot: r.value };
       issues.push(...r.issues.map((i) => ({ ...i, level: "warning" as const })));
       warnings.push(`The hub-state snapshot of ${id} is malformed and was ignored`);
@@ -721,7 +726,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
   // reviewed and shipped): a green pipeline on a feature's branch while it is still being designed says nothing. QA's
   // own steps may still be open: CI runs alongside verify.
   states.forEach((s, i) => {
-    if (impliesProgress(i) || !["running", "done"].includes(s.status)) return;
+    if (impliesProgress(i) || !["running", "done", "blocked"].includes(s.status)) return;
     if (states.slice(0, i).every((o) => !engine.steps[o.id] || ["done", "skipped"].includes(o.status))) return;
     s.status = "todo";
     delete s.by;

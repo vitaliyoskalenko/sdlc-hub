@@ -378,12 +378,15 @@ export function hubStatus(ctx: ToolContext, slug?: string): ToolResult {
   const all = listFeatures(l.open.view.specs).map((x) => l.state(x)!);
   if (!all.length) return { text: "There are no features yet." };
   const mine = all.filter((s) => s.current !== "released" && (s.steps.find((x) => x.id === s.current)?.waitingOn ?? []).includes(l.user));
+  // Steps before the current one that came back to them: changed after the sign-off, or returned.
+  const cameBack = all.flatMap((s) => (s.current === "released" ? [] : s.steps.slice(0, s.steps.findIndex((x) => x.id === s.current)).filter((x) => (x.status === "signoff" || x.status === "returned") && x.waitingOn?.includes(l.user)).map((x) => `${s.slug} (${x.id}, ${x.status === "signoff" ? "changed after your sign-off" : "returned"})`)));
   const rechecks = all.flatMap((s) => s.rechecks.filter((r) => recheckRole(l.project, r, l.user) === "owner").map((r) => `${s.slug} (${r.step})`));
   return {
     text: [
       ...all.map((s) => `- ${s.slug}: ${stepLine(l, s)}`),
       "",
-      mine.length ? `Waiting for you: ${mine.map((s) => `${s.slug} (${s.current})`).join(", ")}.` : "Nothing is waiting for you.",
+      mine.length ? `Waiting for you: ${mine.map((s) => `${s.slug} (${s.current})`).join(", ")}.` : cameBack.length ? "" : "Nothing is waiting for you.",
+      ...(cameBack.length ? [`Came back to you: ${cameBack.join(", ")}.`] : []),
       ...(rechecks.length ? [`To recheck by you, after a change under them: ${rechecks.join(", ")}.`] : []),
     ].join("\n"),
   };

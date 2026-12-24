@@ -120,6 +120,14 @@ describe("tech-design without the sequences log", () => {
 });
 
 describe("a gate that only reads CI", () => {
+  it("is not reached, and does not block, by a red pipeline while the code is still being written", () => {
+    const f = fixtures["demo"]!;
+    const run = JSON.stringify({ source: "ci", team: "backend", result: "failed", at: "2026-10-08T09:00:00Z" });
+    const view = viewOf({ ...f, hubState: { ...f.hubState, "features/bulk-order-export/tests/ci-backend-9.json": run } });
+    const s = detectFeature(loadProject(view.specs).value!, view, "bulk-order-export");
+    expect(s.steps.find((x) => x.id === "autotests")!.status).toBe("todo");
+    expect(s.current).toBe("implement");
+  });
   it("is not reached by a green pipeline while the steps before it are open", () => {
     const f = fixtures["demo"]!;
     const run = JSON.stringify({ source: "ci", team: "backend", result: "passed", at: "2026-10-08T09:00:00Z" });

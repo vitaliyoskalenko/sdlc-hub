@@ -63,6 +63,31 @@ export function DesignCard({ detail, compact = false }: { detail: FeatureDetail;
           {d.missing.length > 0 && <p class="muted">No snapshot yet for: {d.missing.join(", ")}.</p>}
         </>
       )}
+      {d.since && (
+        <div class="shots changed" id="design-changed">
+          <b>
+            {d.since.changed.length
+              ? `Changed since the sign-off of ${d.since.at.slice(0, 10)}: ${d.since.changed.length} image${d.since.changed.length === 1 ? "" : "s"}`
+              : `No image changed since the sign-off of ${d.since.at.slice(0, 10)}: only the words of screens.md`}
+          </b>
+          {d.since.changed.map((c) => {
+            const x = d.snapshots.find((y) => y.path === c.path);
+            const name = x ? `${x.screen} ${x.state}` : c.path.replace(/^design\//, "");
+            return (
+              <div class="beforeafter" key={c.path}>
+                <figure>
+                  {c.before ? <img src={`${assetUrl(slug, c.path)}&before=1`} alt={`${name}, before`} /> : <span class="muted">New: it was not in the signed design</span>}
+                  <figcaption>{name} · before</figcaption>
+                </figure>
+                <figure>
+                  {x ? <img src={assetUrl(slug, c.path)} alt={`${name}, now`} /> : <span class="muted">Not in the design now</span>}
+                  <figcaption>{name} · now</figcaption>
+                </figure>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {(d.files?.length ?? 0) > 0 && (
         <div class="buildfiles" id="design-files">
           <span class="k">Files to build the UI from</span>

@@ -35,6 +35,15 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
       else if (me.roles.includes("pm"))
         out.push({ slug: f.slug, step: f.current, kind: "waits", tag: "Teams waiting", bad: true, title: `${waitText(project, w)} in ${f.slug}`, text: "You confirm the order between teams at the sprint step. The waits come from the trackers." });
     }
+    // A step before the current one that came back: its document changed after the sign-off, or it was returned.
+    for (const e of f.earlier ?? []) {
+      if (!e.waitingOn.includes(me.user) || sentDecision(saves, f.slug, e.step)) continue;
+      out.push(
+        e.status === "signoff"
+          ? { slug: f.slug, step: e.step, kind: "step", tag: "Sign off again", bad: true, title: `Sign off ${e.step} again for ${f.slug}`, text: `${STEP[e.step]?.title ?? e.step}: it changed after the sign-off, and the feature is at ${f.current} already.` }
+          : { slug: f.slug, step: e.step, kind: "step", tag: "Returned", bad: true, title: `${e.step} came back to you`, text: `${e.reason ?? "See the step"}. The feature is at ${f.current} already.` },
+      );
+    }
     const step = STEP[f.current];
     const kind: Action["kind"] = ["verify", "autotests", "qa-final"].includes(f.current) ? "qa" : "step";
     // A sign-off or return of theirs on its way to main: nothing more waits for them at this gate.
@@ -271,7 +280,7 @@ export function Home() {
   const acts = actionsFor(me, project, features, saves);
   const open = features.filter((f) => !f.released);
   const avg = open.length ? Math.round(open.reduce((n, f) => n + f.progress, 0) / open.length) : 100;
-  const sign = open.filter((f) => f.status === "signoff").length;
+  const sign = open.filter((f) => f.status === "signoff" || f.earlier?.some((e) => e.status === "signoff")).length;
   const stuck = open.filter((f) => f.status === "blocked" || f.status === "missed").length;
   const bugs = open.reduce((n, f) => n + f.blockingBugs.length, 0);
   // Teams that wait for another team, counted once per feature: the step stays running, the wait is still a cost.

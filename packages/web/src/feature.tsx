@@ -248,6 +248,9 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   const mine = !sent && (f.waitingOn.includes(me.user) || (me.roles.includes(role) && !(f.status === "running" && f.waitingOn.length)));
   // A document of theirs built on an older spec: the person's move even when the current step is someone else's.
   const myRecheck = f.rechecks.find((r) => recheckFor(me, project, r) === "owner");
+  // An earlier step of theirs that came back: a changed document to sign again, or a return to rework.
+  const cameBack = (f.earlier ?? []).filter((e) => !sentDecision(saves, f.slug, e.step));
+  const myEarlier = cameBack.find((e) => e.waitingOn.includes(me.user));
   // Questions that name them wait for them too, whoever has the step.
   const myQuestions = detail.state.questions.filter(asksMe(me)).length;
   const lead = sent ? "" : f.status === "signoff" ? "Waiting for the sign-off of " : f.status === "returned" ? "Returned to " : "With ";
@@ -255,7 +258,7 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   const gateBy = detail.awaiting.includes(f.current) ? (steps[i]?.gate?.by ?? "role") : undefined;
   const who = f.waitingOn.length ? (gateBy ? signersText(project, f.waitingOn, gateBy) : names(project, f.waitingOn)) : f.by ? names(project, [f.by]) : "";
   return (
-    <div class={`now${mine || myRecheck || myQuestions ? " mine" : ""}`}>
+    <div class={`now${mine || myEarlier || myRecheck || myQuestions ? " mine" : ""}`}>
       <div class="now-m">
         <span class="k">Now</span>
         <span class="row">
@@ -275,6 +278,11 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
             {waitText(project, w)}
           </span>
         ))}
+        {cameBack.map((e) => (
+          <span class="recheckline" key={e.step} data-came-back={e.step}>
+            {"\u21BB"} {e.step} (step {steps.findIndex((s) => s.id === e.step) + 1}) {e.status === "signoff" ? "changed after its sign-off: it waits for" : "was returned to"} {names(project, e.waitingOn)}
+          </span>
+        ))}
         {f.rechecks.length > 0 && (
           <span class="recheckline" id="now-recheck">
             {"\u21BB"} To recheck: {recheckList(project, f.slug, f.rechecks)} · {causeText(project, f.slug, f.rechecks[0]!).split("; ")[0]}
@@ -282,7 +290,14 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
         )}
       </div>
       <div class="row">
-        {mine ? (
+        {myEarlier ? (
+          <>
+            <b>Your move</b>
+            <button type="button" class="btn pri sm" id="now-came-back" onClick={() => go(`/features/${f.slug}`, { step: myEarlier.step })}>
+              {myEarlier.status === "signoff" ? `Sign off ${myEarlier.step} again` : `Rework ${myEarlier.step}`}
+            </button>
+          </>
+        ) : mine ? (
           <>
             <b>Your move</b>
             {tab !== "flow" && (

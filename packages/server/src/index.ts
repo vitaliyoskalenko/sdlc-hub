@@ -8,7 +8,7 @@ import { costOf, decryptWith, DEFAULT_PRICES, PRICES_AS_OF, usageRecordSchema, t
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, resolve, sep } from "node:path";
-import { adoptReportPath, designOf, editScope, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
+import { adoptReportPath, contentHash, designOf, type FeatureDesign, type Signoff, editScope, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
 
 export interface OpenedProject {
   root: string;
@@ -431,7 +431,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
           documents: listDocuments(opened.view.specs, slug).map((d) => ({ ...d, edit: editScope(project, opened.view.specs, slug, d.path, actor(url), d.owner) })),
           awaiting,
           // The approved design: screens.md's manifest, its snapshots and whether the stamp matches them.
-          design: designOf(opened.view.specs, slug) ?? null,
+          design: withChanges(opened, slug, signoffs, designOf(opened.view.specs, slug)),
           // The step the contract merge request completes, for the contract team's card; none without a contract step.
           contractStep: Object.entries(project.engine.steps).find(([, es]) => es.done_when.some((r) => r.anyOf.some((a) => a.kind === "mr-contract")))?.[0] ?? null,
           qa: { matrix: verificationMatrix(opened.view.specs, slug, platforms), decisions: signoffs.filter((e) => e.step === "qa-final" || e.step === "verify") },
@@ -454,7 +454,8 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         const path = url.searchParams.get("path") ?? "";
         if (!/^design\/[^/]/.test(path) || /[\\\0]/.test(path) || path.split("/").some((x) => x === ".." || x === "." || x === ""))
           return send(res, 400, { error: "Give a file under the feature's design/" });
-        const bytes = opened.view.specs.bytes?.(`${dir}/${path}`);
+        // before=1: the file as the last sign-off of screens approved it, to compare with what it is now.
+        const bytes = url.searchParams.get("before") === "1" ? signedDesign(opened, slug, parseSignoffs(opened.view.specs.read(`${dir}/hub/signoffs.yaml`) ?? "[]", "signoffs.yaml").value ?? [])?.version.bytes(`${dir}/${path}`) : opened.view.specs.bytes?.(`${dir}/${path}`);
         if (!bytes) return send(res, 404, { error: "No such file in this feature's design" });
         const ext = /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase() ?? "";
         const image: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
@@ -649,6 +650,25 @@ function release(opened: OpenedProject): string {
   return text === undefined ? "none" : createHash("sha256").update(text).digest("hex").slice(0, 12);
 }
 
+/** The design as the last sign-off of screens approved it, when screens.md changed since. */
+function signedDesign(opened: OpenedProject, slug: string, signoffs: Signoff[]) {
+  const dir = `docs/features/${slug}`;
+  const last = signoffs.filter((e) => e.step === "screens" && e.decision === "pass" && e.hash).sort((a, b) => a.at.localeCompare(b.at)).at(-1);
+  const now = opened.view.specs.read(`${dir}/screens.md`);
+  if (!last?.hash || now === undefined || contentHash(now) === last.hash) return undefined;
+  const version = opened.view.signedVersion?.(`${dir}/screens.md`, last.hash, `${dir}/design`);
+  return version ? { last, version } : undefined;
+}
+
+/** The design with the snapshots that changed since the last sign-off, so whoever signs again sees those first. */
+function withChanges(opened: OpenedProject, slug: string, signoffs: Signoff[], design: FeatureDesign | undefined) {
+  if (!design) return null;
+  const s = signedDesign(opened, slug, signoffs);
+  if (!s) return design;
+  const dir = `docs/features/${slug}/`;
+  return { ...design, since: { at: s.last.at, user: s.last.user, changed: s.version.changed.map((p) => ({ path: p.slice(dir.length), before: s.version.bytes(p) !== undefined })) } };
+}
+
 /** One row of the Features list. */
 function summary(slug: string, s: FeatureState, opened: OpenedProject) {
   const flow = opened.project!.flow;
@@ -666,6 +686,8 @@ function summary(slug: string, s: FeatureState, opened: OpenedProject) {
     routeDefaulted: s.routeDefaulted,
     current: s.current,
     index: released ? flow.steps.length : flow.steps.findIndex((x) => x.id === s.current) + 1,
+    /** Steps before the current one that came back: changed since their sign-off, or returned. */
+    earlier: released ? [] : s.steps.slice(0, Math.max(0, s.steps.findIndex((x) => x.id === s.current))).flatMap((x) => (x.status === "signoff" || x.status === "returned" ? [{ step: x.id, status: x.status, waitingOn: x.waitingOn ?? [], reason: x.reason ?? null }] : [])),
     status: released ? "done" : (cur?.status ?? "todo"),
     role: ballRole,
     waitingOn: cur?.waitingOn ?? [],

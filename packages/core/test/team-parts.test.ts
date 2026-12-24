@@ -26,6 +26,19 @@ const at = (...finished: string[]) => {
   return { project, state, tasks: state.steps.find((s) => s.id === "tasks")! };
 };
 
+describe("a lead with unpushed work of their own", () => {
+  it("still sees the tasks another developer finished and the team published", () => {
+    const published = JSON.parse(snapshot("backend", true));
+    const rows = (t1: string, t2: string) => `# Tracker\n\n| # | Task | Owner | Blocked by | Status |\n|---|---|---|---|---|\n| T1 | a | oleh.b | — | ${t1} |\n| T2 | b | taras.m | — | ${t2} |\n`;
+    published.tracker = [{ id: "T1", status: "done", blocked_by: [], owner: "oleh.b" }, { id: "T2", status: "todo", blocked_by: [], owner: "taras.m" }];
+    const clone = memorySource({ [`docs/features/${slug}/tasks.json`]: "[]", [`docs/features/${slug}/tasks/tracker.md`]: rows("todo", "done") });
+    const specs = memorySource(f.main);
+    const s = detectFeature(loadProject(specs).value!, { specs, hubState: memorySource({ [`features/${slug}/teams/backend.json`]: JSON.stringify(published) }), teamClone: (id) => (id === "backend" ? clone : null), teamCloneAhead: () => true, now: f.now }, slug);
+    const tracker = s.teams.find((t) => t.id === "backend")!.snapshot!.tracker!;
+    expect(Object.fromEntries(tracker.map((r) => [r.id, r.status]))).toEqual({ T1: "done", T2: "done" });
+  });
+});
+
 describe("the owner of a team's open item", () => {
   const owner = (text: string) => {
     const web = { ...JSON.parse(snapshot("web", true)), open_items: [{ text: "Who owns the host page", severity: "Open question", mitigation: "Due: before sprint", owner: text, before: "sprint", file: "sad.md" }] };

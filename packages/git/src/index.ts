@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
-import { loadProject, type FileHistory, type FileSource, type Issue, type Project, type ProjectView, type Roles } from "@sdlc-hub/core";
+import { contentHash, loadProject, type FileHistory, type FileSource, type Issue, type Project, type ProjectView, type Roles } from "@sdlc-hub/core";
 
 const calls: Record<string, number> = {};
 /** How many times each git subcommand ran since the last reset; for tests that keep the number of calls bounded. */
@@ -216,6 +216,23 @@ export function refSource(root: string, ref: string, who: Resolve = (n) => n): F
   };
 }
 
+/**
+ * The version of a document a sign-off approved: the commit on HEAD where the file had that content hash, the files of
+ * a folder that changed since, and any file as it was then. Undefined when no commit has that content.
+ */
+export function signedVersion(root: string, path: string, hash: string, folder: string): { changed: string[]; bytes(path: string): Buffer | undefined } | undefined {
+  const commits = (git(root, ["log", "--format=%H", "HEAD", "--", path]) ?? "").split("\n").filter(Boolean);
+  const commit = commits.find((c) => {
+    const text = git(root, ["show", `${c}:${path}`]);
+    return text !== undefined && contentHash(text) === hash;
+  });
+  if (!commit) return undefined;
+  return {
+    changed: (git(root, ["diff", "--name-only", "-z", commit, "HEAD", "--", folder]) ?? "").split("\0").filter(Boolean).sort(),
+    bytes: (p) => gitBytes(root, ["show", `${commit}:${p}`]),
+  };
+}
+
 function hubStateRef(root: string): string | undefined {
   for (const ref of ["refs/remotes/origin/hub-state", "refs/heads/hub-state"])
     if (git(root, ["rev-parse", "--verify", "--quiet", ref]) !== undefined) return ref;
@@ -301,6 +318,7 @@ export function openProject(root: string, opts: OpenOptions = {}): OpenProject {
       if (!dir || git(dir, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim() !== `feat/${slug}`) return false;
       return git(dir, ["rev-parse", "--verify", "-q", `refs/remotes/origin/feat/${slug}`]) !== undefined && Number(git(dir, ["rev-list", "--count", "HEAD", "--not", "--remotes"])?.trim() || "0") === 0;
     },
+    signedVersion: (path, hash, folder) => signedVersion(root, path, hash, folder),
     savedText: (path) => git(root, ["show", `refs/remotes/origin/main:${path}`]),
     now: opts.now ?? new Date().toISOString(),
   };
