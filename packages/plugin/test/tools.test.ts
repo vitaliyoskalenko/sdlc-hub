@@ -73,6 +73,7 @@ describe("hub_status", () => {
 describe("hub_next", () => {
   it("at implement, gives a developer the tasks the lead gave them only, and tells the lead which wait for a check", () => {
     const oleh = hubNext(demo("oleh.b").ctx, "bulk-order-export", "implement").text;
+    expect(oleh).toContain("An answer given after the split has no task of its own");
     expect(oleh).toContain("Your lead gave you these tasks of backend. Do these only, not the other tasks of the tracker:");
     expect(oleh).toMatch(/ {2}T1 .*\(done; waits for the lead's check\)/);
     expect(oleh).toMatch(/ {2}T2 /);

@@ -58,6 +58,8 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
       out.push({ slug: f.slug, step: f.current, kind, tag: "Returned", bad: true, title: `${f.current} came back to you`, text: `${f.by ? `${personName(project, f.by)} sent it back: ` : ""}${f.reason ?? "see the step"}. Rework it; once the result is published, the gate waits for the sign-off again.` });
     else if (roleHasIt && (f.status === "blocked" || f.status === "missed"))
       out.push({ slug: f.slug, step: f.current, kind, tag: f.status === "blocked" ? "Blocked" : "Missed", bad: true, title: `${f.current} is ${f.status} in ${f.slug}`, text: f.reason ?? "" });
+    else if (f.changesAsked.length && me.team && f.changesAsked.includes(me.team) && f.waitingOn.includes(me.user))
+      out.push({ slug: f.slug, step: f.current, kind, tag: "Changes asked", bad: true, title: `The review of ${f.slug} asked your team for changes`, text: "Read its findings, fix them, then run the review again." });
     // A step the lead gave to another developer of the team is theirs, not the lead's move.
     else if (roleHasIt && f.status === "running" && f.stepOwners.some((o) => o.step === f.current && o.team === me.team && o.owner !== me.user)) {
       /* the developer it was given to has it */
@@ -257,7 +259,7 @@ export function FeatureTable({ list }: { list: Summary[] }) {
                         Step {f.index} of {total} · <code>{f.current}</code>
                       </span>
                       <span class="row">
-                        <StatusPill status={f.status} />
+                        {f.changesAsked.length ? <Pill kind="bad">Changes asked</Pill> : <StatusPill status={f.status} />}
                       </span>
                     </div>
                   )}

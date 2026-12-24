@@ -266,7 +266,7 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
           <b>
             step {i + 1} of {steps.length} · {f.current}
           </b>
-          <StatusPill status={f.status} />
+          {f.changesAsked.length ? <Pill kind="bad">Changes asked</Pill> : <StatusPill status={f.status} />}
         </span>
         <span class="muted" id={sent ? "now-sent" : undefined}>
           {sent ? `Your ${sent.meta?.["decision"] === "return" ? "return" : "sign-off"} is waiting to merge` : `${lead}${roleOf(role).n}${who ? ` (${who})` : ""}`}
@@ -602,10 +602,12 @@ export function teamFileLinks(project: ReturnType<typeof useApp>["project"], det
   return ids.flatMap((id): [string, string][] => {
     const t = detail.state.teams.find((x) => x.id === id);
     const repo = project.teams.find((x) => x.id === id)?.repo;
-    const has = t?.snapshot?.files.some((f) => (folder ? f.startsWith(folder) : f === file));
+    // The review's name carries its date: the team's latest one.
+    const path = file.includes("<date>") ? t?.snapshot?.review?.file : file;
+    const has = path && t?.snapshot?.files.some((f) => (folder ? f.startsWith(folder) : f === path));
     if (!t || t.source !== "hub-state" || !repo || !has) return [];
     const ref = t.snapshot?.mr?.state === "merged" ? "main" : `feat/${slug}`;
-    return [[id, hostFileUrl(project, repo, ref, `docs/features/${slug}/${file}`)]];
+    return [[id, hostFileUrl(project, repo, ref, `docs/features/${slug}/${path}`)]];
   });
 }
 
@@ -621,7 +623,9 @@ export function passWhyOf(step: string, detail: FeatureDetail): string | undefin
 export function stagePrompt(project: ReturnType<typeof useApp>["project"], assistant: ReturnType<typeof useApp>["assistant"], s: FlowStep, detail: FeatureDetail): { engine: string[]; prompt: string } {
   const slug = detail.state.slug;
   const hint = STEP[s.id]?.hint;
-  const engine = s.stages.map((stage) => engineCmd(project.engine.invoke[assistant], stage, slug));
+  // A review that asked for changes: the fixes come first, then the review again.
+  const asked = detail.state.steps.find((x) => x.id === s.id)?.changesAsked?.length;
+  const engine = [...(asked ? (project.flow.steps.find((x) => x.id === "implement")?.stages ?? []) : []), ...s.stages].map((stage) => engineCmd(project.engine.invoke[assistant], stage, slug));
   const prompt = s.llm ? [...engine, ...(hint ? ["", hint] : []), "", `Feature: ${detail.summary.title} (${slug}).${detail.feature?.links?.jira ? ` Jira: ${detail.feature.links.jira}.` : ""}${detail.feature?.links?.taskme ? ` TaskMe: ${detail.feature.links.taskme}.` : ""}`].join("\n").trim() : "";
   return { engine, prompt };
 }
@@ -666,7 +670,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
           </span>
           <span class="tag">{s.kind === "engine" ? "engine stage" : "hub step"}</span>
           {!s.llm && <span class="tag">no LLM</span>}
-          {watching ? <Pill kind="info">Watching</Pill> : <StatusPill status={st.status} />}
+          {watching ? <Pill kind="info">Watching</Pill> : st.changesAsked?.length ? <Pill kind="bad">Changes asked</Pill> : <StatusPill status={st.status} />}
         </div>
         <h3 id="steph">{text?.title ?? id}</h3>
         <p>{text?.what ?? ""}</p>

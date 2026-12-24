@@ -54,6 +54,16 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **Why:** The first plan had no check of the screens, because the test plan read only the contract team's design. The shared files conflicted on every update.
 - **By:** Proposed, found while running the cycle.
 
+### A review that asked for changes says so
+- **Decision:** When a team's latest review has the verdict CHANGES REQUESTED, the review step shows "Changes asked" with the teams, waits on their leads, and hands them the engine's implement stage first and then the review again. The step's file links to each team's latest review.
+- **Why:** Both reviews of low-stock-alerts asked for changes. The hub showed "Running" and told both leads to run the review again.
+- **By:** Proposed, found while running the cycle.
+
+### An answer given after the split needs a task
+- **Decision:** Settling a team's open question after its tasks are split says that the tasks do not know the answer. At `implement` the hub asks the assistant to compare the settled rows of `sad.md` with the tasks before the first task.
+- **Why:** The web lead settled the host page, the styling and the navigation after the split. No task built them, and only the review found that no screen could be opened.
+- **By:** Proposed, found while running the cycle.
+
 ## 2026-10-26: Revision 97, a person is asked to connect a server where they work
 
 ### Connect your tools on Home, on the steps that use the server, and on Your guide

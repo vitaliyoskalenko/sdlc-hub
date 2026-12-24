@@ -15,7 +15,7 @@ export type StepPlan =
   | { kind: "signoff"; step: string }
   | { kind: "hub-step"; step: string; status: StepStatus }
   /** questions: the open questions that were to be settled before this step; the stage would build on them. */
-  | { kind: "run"; step: string; stages: string[]; where: EvidenceSource; running: boolean; returned: boolean; thenSignoff: boolean; skips?: string[]; bugs?: string[]; questions?: OpenQuestion[] };
+  | { kind: "run"; step: string; stages: string[]; where: EvidenceSource; running: boolean; returned: boolean; thenSignoff: boolean; skips?: string[]; bugs?: string[]; questions?: OpenQuestion[]; /** The review that asked this person's team for changes: the fixes come first, then the review again. */ changes?: string };
 
 /**
  * The open questions that were to be settled before a step: due before it, or before a step earlier in the flow and
@@ -80,6 +80,8 @@ export function nextFor(project: Project, state: FeatureState, user: string, ste
   if (!es) return { kind: "hub-step", step: id, status: st.status };
   // A client team (not the one that publishes the contract) designs its own part before the tasks.
   const client = es.client_stages && state.contractTeam && person?.team && person.team !== state.contractTeam;
+  const changes = st.changesAsked?.find((c) => c.team === person?.team)?.file;
+  const fixFirst = changes ? (project.engine.steps["implement"]?.stages ?? []) : [];
   const questions = st.status === "running" ? [] : questionsDueBy(project, state, id);
-  return { kind: "run", step: id, stages: client ? es.client_stages! : es.stages, where: es.in, running: st.status === "running", returned: st.status === "returned", thenSignoff: awaitsSignoff(project, state, id) || (!!step.gate && step.gate.role !== "auto" && !!person?.roles.includes(step.gate.role) && step.gate.by !== "other-team-leads"), ...(skips.length ? { skips } : {}), ...(questions.length ? { questions } : {}) };
+  return { kind: "run", step: id, ...(changes ? { changes } : {}), stages: [...fixFirst, ...(client ? es.client_stages! : es.stages)], where: es.in, running: st.status === "running", returned: st.status === "returned", thenSignoff: awaitsSignoff(project, state, id) || (!!step.gate && step.gate.role !== "auto" && !!person?.roles.includes(step.gate.role) && step.gate.by !== "other-team-leads"), ...(skips.length ? { skips } : {}), ...(questions.length ? { questions } : {}) };
 }

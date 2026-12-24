@@ -5,7 +5,7 @@ import { actionsFor } from "../src/home.tsx";
 const project = { flow: { steps: [{ id: "screens" }, { id: "implement" }] }, teams: [], people: [], project: { provider: "gitlab" } } as unknown as ProjectInfo;
 const olena = { user: "olena.k", name: "Olena K.", roles: ["po"], team: null, lead: false } as unknown as Person;
 const feature = (earlier: Summary["earlier"]) =>
-  ({ slug: "low-stock", current: "implement", status: "running", role: "dev", waitingOn: ["taras.m"], released: false, crossWaits: [], delegated: [], stepOwners: [], questions: [], rechecks: [], earlier }) as unknown as Summary;
+  ({ slug: "low-stock", current: "implement", status: "running", role: "dev", waitingOn: ["taras.m"], released: false, crossWaits: [], delegated: [], stepOwners: [], questions: [], rechecks: [], changesAsked: [], earlier }) as unknown as Summary;
 
 describe("Home, when an earlier step came back while the feature went on", () => {
   it("asks for the sign-off again, on that step, though the current step is someone else's", () => {
@@ -20,5 +20,14 @@ describe("Home, when an earlier step came back while the feature went on", () =>
   it("tells whoever reworks a step that was sent back", () => {
     const f = feature([{ step: "screens", status: "returned", waitingOn: ["olena.k"], reason: "The empty state is missing" }]);
     expect(actionsFor(olena, project, [f])).toMatchObject([{ step: "screens", tag: "Returned", bad: true, title: "screens came back to you", text: expect.stringContaining("The empty state is missing") }]);
+  });
+});
+
+describe("Home, when a review asked for changes", () => {
+  const petro = { user: "petro.v", name: "Petro V.", roles: ["dev"], team: "web", lead: true } as unknown as Person;
+  const f = { ...feature([]), current: "review", waitingOn: ["petro.v"], changesAsked: ["web"] } as unknown as Summary;
+  it("tells the lead of that team to fix and review again, and the other teams nothing", () => {
+    expect(actionsFor(petro, project, [f])).toMatchObject([{ step: "review", tag: "Changes asked", bad: true, title: "The review of low-stock asked your team for changes" }]);
+    expect(actionsFor({ ...petro, user: "taras.m", team: "backend" }, project, [f])).toEqual([]);
   });
 });

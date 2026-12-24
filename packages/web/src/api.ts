@@ -145,6 +145,8 @@ export interface Summary {
   delegated: DelegatedTask[];
   stepOwners: { step: string; team: string; owner: string }[];
   /** The current step finished in someone's clone of a team repository, not published yet. */
+  /** The teams whose latest review asked for changes. */
+  changesAsked: string[];
   unpublished: boolean;
   /** The current step's evidence is only in this machine's clone of a team repository, not published yet. */
   /** Steps before the current one that came back: changed since their sign-off, or returned (absent in an older sample). */
@@ -177,6 +179,7 @@ export interface StepState {
   waitingOn?: string[];
   /** Running in every team's repository: the teams whose part is finished, when not all are. */
   teamsDone?: string[];
+  changesAsked?: { team: string; file: string }[];
   reason?: string;
   stale?: boolean;
   /** Done, but something its document is built on changed after it landed. */
@@ -226,7 +229,7 @@ export interface SddTask {
 export interface TeamState {
   id: string;
   source: "hub-state" | "local-clone" | "none";
-  snapshot?: { files: string[]; generated_at?: string; tasks: SddTask[] | null; tracker: TrackerRow[] | null; review: { verdict: string } | null; mr: { iid: number; state: string; author?: string } | null };
+  snapshot?: { files: string[]; generated_at?: string; tasks: SddTask[] | null; tracker: TrackerRow[] | null; review: { file: string; verdict: string } | null; mr: { iid: number; state: string; author?: string } | null };
 }
 
 export interface TestRun {

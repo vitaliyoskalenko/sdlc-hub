@@ -87,3 +87,31 @@ describe("a step that every team does in its own repository", () => {
     expect(tasks.teamsDone).toBeUndefined();
   });
 });
+
+describe("a review that asked for changes", () => {
+  const review = (verdicts: Record<string, "PASS" | "CHANGES REQUESTED" | undefined>) => {
+    const tracker = [{ id: "T1", status: "done", blocked_by: [], owner: "x" }];
+    const hubState = Object.fromEntries(
+      Object.entries(verdicts).map(([team, verdict]) => {
+        const s = JSON.parse(f.hubState![`features/${slug}/teams/backend.json`]!);
+        return [`features/${slug}/teams/${team}.json`, JSON.stringify({ ...s, team, tracker, mr: null, review: verdict ? { file: "_review/review-2026-10-08.md", verdict } : null })];
+      }),
+    );
+    const specs = memorySource({ ...f.main });
+    const project = loadProject(specs).value!;
+    const state = detectFeature(project, { specs, hubState: memorySource(hubState), teamClone: () => null, now: f.now }, slug);
+    return { project, state, step: state.steps.find((s) => s.id === "review")! };
+  };
+  it("waits on those teams to fix it, and hands them the fixes before the next review", () => {
+    const { project, state, step } = review({ backend: "PASS", web: "CHANGES REQUESTED", ios: undefined, android: "PASS" });
+    expect(step.changesAsked).toEqual([{ team: "web", file: "_review/review-2026-10-08.md" }]);
+    expect(step.reason).toBe("The review asked for changes in web: fix them, then review again; no review yet in ios");
+    expect(step.waitingOn).toEqual(["petro.v", "sofiia.h"]);
+    expect(nextFor(project, state, "petro.v", "review")).toMatchObject({ kind: "run", changes: "_review/review-2026-10-08.md", stages: ["implement", "review"] });
+    expect(nextFor(project, state, "sofiia.h", "review")).toMatchObject({ kind: "run", stages: ["review"] });
+  });
+  it("is over when every team's latest review passed", () => {
+    const { step } = review({ backend: "PASS", web: "PASS", ios: "PASS", android: "PASS" });
+    expect(step.changesAsked).toBeUndefined();
+  });
+});

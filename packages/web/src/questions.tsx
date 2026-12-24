@@ -6,6 +6,7 @@
 import { useState } from "preact/hooks";
 import { api, type FeatureDetail, type OpenQuestion } from "./api.ts";
 import { answersFor } from "./answer-match.ts";
+import { hubCmd } from "./text.ts";
 import { PendingList, useAction, usePending } from "./saves.tsx";
 import { hostFileUrl, personName, Pill, useApp } from "./ui.tsx";
 
@@ -104,7 +105,7 @@ function keepSettled(slug: string, list: Settled[]) {
 
 /** A developer of the team settles an item of its sad.md: the outcome, and whether the row stays, marked settled. */
 function Settle({ detail, q }: { detail: FeatureDetail; q: OpenQuestion }) {
-  const { me, session, project } = useApp();
+  const { me, session, project, assistant } = useApp();
   const slug = detail.state.slug;
   const team = project.teams.find((t) => t.id === q.from);
   const published = detail.state.teams.find((t) => t.id === q.from)?.snapshot?.generated_at ?? "";
@@ -148,6 +149,11 @@ function Settle({ detail, q }: { detail: FeatureDetail; q: OpenQuestion }) {
               </button>
             </div>
           ))}
+          {(detail.state.teams.find((t) => t.id === q.from)?.snapshot?.tasks?.length ?? 0) > 0 && (
+            <p class="muted small" data-after-tasks={q.from}>
+              The {team?.name ?? q.from} tasks are split already, and they do not know this answer. If it asks for work, add a task for it: {hubCmd(assistant, "run", `tasks ${slug}`)} updates the split.
+            </p>
+          )}
           <fieldset class="settlehow">
             <label>
               <input type="radio" name={`${id}-how`} checked={!remove} onChange={() => setRemove(false)} /> Keep the row, marked settled with this outcome

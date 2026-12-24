@@ -233,7 +233,7 @@ function planText(ctx: ToolContext, l: Loaded, s: FeatureState, plan: StepPlan):
       const fill: Record<string, string> = { slug, title: s.title ?? slug, step: plan.step, route: s.route, size: s.size ?? "not set", ...tools.fill };
       const prompt = template?.replace(/\{(slug|title|step|route|size|figma\.page|figma\.file|figma\.frames|jira\.epic|taskme\.list|confluence\.page|staging)\}/g, (_, k: string) => fill[k] || "(none)").trim();
       return [
-        `${plan.returned ? "The step came back: run it again." : plan.running ? "The step is already running; continue it." : `Next for you in ${slug}: ${plan.step}.`} ${where}`,
+        `${plan.changes ? `The review asked for changes: docs/features/${slug}/${plan.changes}. Fix its findings first, then review again; a finding that needs a task the split does not have gets one first.` : plan.returned ? "The step came back: run it again." : plan.running ? "The step is already running; continue it." : `Next for you in ${slug}: ${plan.step}.`} ${where}`,
         ...(plan.skips?.length ? [`This skips ${plan.skips.join(" and ")}, optional on the ${s.route} route: the hub shows ${plan.skips.length === 1 ? "it" : "them"} as skipped once ${plan.step} has its evidence.`] : []),
         ...(plan.questions?.length
           ? [
@@ -330,6 +330,7 @@ function delegationLines(l: Loaded, s: FeatureState, step: string): string[] {
   const person = l.project.roles.people.find((p) => p.user === l.user);
   const mine = s.delegated.filter((d) => d.owner === l.user && d.check !== "accepted");
   const out: string[] = [];
+  out.push("", "Before the first task: read the rows of sad.md's risks table marked Settled. An answer given after the split has no task of its own. When one asks for work that no task covers, tell the person and add the task first.");
   if (mine.length) {
     out.push("", `Your lead gave you these tasks of ${mine[0]!.team}. Do these only, not the other tasks of the tracker:`);
     for (const d of mine) out.push(`  ${d.task}${d.title ? ` ${d.title}` : ""}${d.check === "returned" ? ` (returned by the lead: ${d.reason ?? "see the site"}; fix it, then ask for the check again on the site's Tasks screen)` : d.check === "awaits" ? " (done; waits for the lead's check)" : ""}`);

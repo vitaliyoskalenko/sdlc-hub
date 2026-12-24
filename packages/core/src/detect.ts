@@ -64,6 +64,8 @@ export interface StepState {
   waitingOn?: string[];
   /** A running step that every team does in its own repository: the teams whose part is finished, when not all are. */
   teamsDone?: string[];
+  /** The latest review of these teams asked for changes: they fix the findings, then review again. */
+  changesAsked?: { team: string; file: string }[];
   /** A return reason, the reason for blocked, or the warning for missed. */
   reason?: string;
   /** A sign-off exists but the file changed since. */
@@ -666,6 +668,16 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
           state.waitingOn = owners(left);
           if (state.by && !state.waitingOn.includes(state.by)) delete state.by;
           state.reason = `Finished in ${doneTeams.join(" and ")}; not yet in ${left.join(" and ")}`;
+        }
+        // A review that asked for changes is not in progress: the team fixes what it found, then reviews again.
+        const asked = reqs.some((r) => r.anyOf.some((a) => a.kind === "review-pass")) ? sourcesFor(where).flatMap((t) => (t.snapshot?.review?.verdict === "CHANGES REQUESTED" ? [{ team: t.id, file: t.snapshot.review.file }] : [])) : [];
+        if (asked.length) {
+          const left = teams.map((t) => t.id).filter((t) => !doneTeams.includes(t));
+          state.changesAsked = asked;
+          state.waitingOn = left.map((t) => stepOwnerOf(step.id, t) ?? leadOf(t)).filter((u): u is string => !!u);
+          delete state.by;
+          const quiet = left.filter((t) => !asked.some((a) => a.team === t));
+          state.reason = `The review asked for changes in ${asked.map((a) => a.team).join(" and ")}: fix them, then review again${quiet.length ? `; no review yet in ${quiet.join(" and ")}` : ""}`;
         }
         // The contract is written and only its merge request to product-specs is missing: the contract team's lead (or
         // whom the lead gave the step) opens it; nobody signs before it merges.
