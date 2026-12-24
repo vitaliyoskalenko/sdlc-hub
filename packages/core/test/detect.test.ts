@@ -156,6 +156,25 @@ describe("a gate that only reads CI", () => {
   });
 });
 
+describe("accept after the PM's no-go", () => {
+  it("is blocked with the reason, and waits for the PM's go", () => {
+    const f = fixtures["accept-awaiting-go"]!;
+    const path = Object.keys(f.main).find((p) => p.endsWith("/hub/release.yaml"))!;
+    const slug = path.split("/")[2]!;
+    const at = (go: string, drop = false) => {
+      const main = { ...f.main, [path]: `${f.main[path]}go: ${go}\n` };
+      if (drop) main[path.replace("release", "signoffs")] = main[path.replace("release", "signoffs")]!.split(/^(?=- )/m).filter((e) => !/step: "?accept/.test(e)).join("");
+      const view = viewOf({ ...f, main });
+      return detectFeature(loadProject(view.specs).value!, view, slug).steps.find((s) => s.id === "accept")!;
+    };
+    const no = '{ value: no-go, user: maksym.d, at: 2026-10-05T09:00:00Z, reason: "Support is not briefed" }';
+    expect(at(no)).toMatchObject({ status: "blocked", waitingOn: ["maksym.d"], reason: "No-go: Support is not briefed" });
+    expect(at("{ value: go, user: maksym.d, at: 2026-10-05T09:00:00Z }").status).toBe("done");
+    // Before the PO accepts, it is the PO's move whatever the PM said.
+    expect(at(no, true)).toMatchObject({ status: "ready", waitingOn: ["olena.k"] });
+  });
+});
+
 describe("verify while QA's bugs are being fixed", () => {
   const f = fixtures["demo"]!;
   const slug = "tasks-issues";

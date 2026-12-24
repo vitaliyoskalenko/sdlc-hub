@@ -11,7 +11,7 @@ import type { FileSource } from "./source.ts";
 
 export type ReleaseEdit =
   | { kind: "smoke"; value: "pending" | "passed" | "failed" }
-  | { kind: "go"; value: "go" | "no-go" }
+  | { kind: "go"; value: "go" | "no-go"; /** Why not, for a no-go. */ reason?: string }
   | { kind: "check"; item: string; done: boolean }
   | { kind: "add-item"; item: string }
   | { kind: "rollout"; stage: number }
@@ -40,7 +40,8 @@ export function releaseChange(specs: FileSource, flow: Flow, slug: string, edit:
       doc.set("staging", doc.createNode({ smoke: edit.value, at }));
       break;
     case "go":
-      doc.set("go", doc.createNode({ value: edit.value, user, at }));
+      if (edit.value === "no-go" && !edit.reason?.trim()) throw new Error("Say why not: the team reads what must happen before the go");
+      doc.set("go", doc.createNode({ value: edit.value, user, at, ...(edit.value === "no-go" ? { reason: edit.reason!.trim() } : {}) }));
       break;
     case "check":
     case "add-item": {

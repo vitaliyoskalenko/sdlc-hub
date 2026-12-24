@@ -19,6 +19,7 @@ export function Release({ detail }: { detail: FeatureDetail }) {
   const { run, busy, problem } = useAction();
   const pending = usePending(slug, "release");
   const [item, setItem] = useState("");
+  const [whyNot, setWhyNot] = useState<string | null>(null);
   const [versions, setVersions] = useState<Record<string, string>>({});
   // A ticked item shows as ticked while its merge request waits, until main has it.
   const [want, setWant] = useState<Record<string, boolean>>({});
@@ -79,6 +80,7 @@ export function Release({ detail }: { detail: FeatureDetail }) {
             {r.go ? (
               <>
                 <Pill kind={r.go.value === "go" ? "ok" : "bad"}>{r.go.value}</Pill> <span class="muted">{personName(project, r.go.user)}, {day(r.go.at)}</span>
+                {r.go.reason && <span id="nogo-why"> {r.go.reason}</span>}
               </>
             ) : (
               <Pill kind="mute">not given</Pill>
@@ -88,11 +90,25 @@ export function Release({ detail }: { detail: FeatureDetail }) {
             <button type="button" class="btn pri" data-go="go" disabled={!pm || wait || !accepted || r.go?.value === "go"} onClick={() => edit({ kind: "go", value: "go" })}>
               Go
             </button>
-            <button type="button" class="btn" data-go="no-go" disabled={!pm || wait || r.go?.value === "no-go"} onClick={() => edit({ kind: "go", value: "no-go" })}>
-              No-go
+            <button type="button" class="btn" data-go="no-go" disabled={!pm || wait || (r.go?.value === "no-go" && !!r.go.reason)} aria-expanded={whyNot !== null} onClick={() => setWhyNot(whyNot === null ? "" : null)}>
+              No-go…
             </button>
             {!pm ? <span class="reason">Only the PM gives the go or the no-go.</span> : waiting ? <span class="reason">Waiting for your last change to merge.</span> : !accepted ? <span class="reason">The PO accepts first; a no-go can be given any time.</span> : null}
           </div>
+          {whyNot !== null && !(r.go?.value === "no-go" && r.go.reason) && (
+            <>
+              <label class="field">
+                <span class="k">What must happen before the go?</span>
+                <textarea id="nogo-reason" value={whyNot} onInput={(e) => setWhyNot(e.currentTarget.value)} />
+              </label>
+              <div class="row">
+                <button type="button" class="btn pri" id="nogo-save" disabled={!whyNot.trim() || wait} onClick={() => edit({ kind: "go", value: "no-go", reason: whyNot })}>
+                  Save the no-go
+                </button>
+                <span class="reason">Everyone on the feature sees it. Give the go once it is settled.</span>
+              </div>
+            </>
+          )}
         </div>
       </div>
 

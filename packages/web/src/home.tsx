@@ -51,14 +51,14 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
     const roleHasIt = f.role !== null && me.roles.includes(f.role);
     // While the result is only in this person's clone, the push comes first: the sign-off is not possible yet.
     if (mine && f.status === "signoff" && !f.localOnly)
-      out.push({ slug: f.slug, step: f.current, kind, tag: "Sign-off", title: `Sign off ${f.current} for ${f.slug}`, text: `${step?.title ?? f.current}: the evidence is there and the gate waits for you.` });
+      out.push({ slug: f.slug, step: f.current, kind, tag: "Sign-off", ...(f.current === "accept" ? { tag: "Go or no-go", title: `Give the go or the no-go for ${f.slug}`, text: "The PO accepted it. Your decision is on the feature's Release screen." } : { title: `Sign off ${f.current} for ${f.slug}`, text: `${step?.title ?? f.current}: the evidence is there and the gate waits for you.` }) });
     else if (mine && f.status === "ready" && !(f.current === "verify" && (f.bugWork ?? []).some((b) => b.fixed)))
       out.push({ slug: f.slug, step: f.current, kind, tag: "Your step", title: `${f.current} is ready for you`, text: `${step?.title ?? f.current}. The steps before it are done.` });
     // What QA returned with bugs is told by the bugs, to those who fix and then to QA.
     else if (mine && f.status === "returned" && !(f.current === "verify" && (f.bugWork ?? []).length))
       out.push({ slug: f.slug, step: f.current, kind, tag: "Returned", bad: true, title: `${f.current} came back to you`, text: `${f.by ? `${personName(project, f.by)} sent it back: ` : ""}${f.reason ?? "see the step"}. Rework it; once the result is published, the gate waits for the sign-off again.` });
-    else if (roleHasIt && (f.status === "blocked" || f.status === "missed") && !f.redCi.length)
-      out.push({ slug: f.slug, step: f.current, kind, tag: f.status === "blocked" ? "Blocked" : "Missed", bad: true, title: `${f.current} is ${f.status} in ${f.slug}`, text: f.reason ?? "" });
+    else if ((roleHasIt || mine) && (f.status === "blocked" || f.status === "missed") && !f.redCi.length)
+      out.push({ slug: f.slug, step: f.current, kind, tag: f.reason?.startsWith("No-go") ? "No-go" : f.status === "blocked" ? "Blocked" : "Missed", bad: true, title: `${f.current} is ${f.status} in ${f.slug}`, text: f.reason ?? "" });
     else if (f.changesAsked.length && me.team && f.changesAsked.includes(me.team) && f.waitingOn.includes(me.user))
       out.push({ slug: f.slug, step: f.current, kind, tag: "Changes asked", bad: true, title: `The review of ${f.slug} asked your team for changes`, text: "Read its findings, fix them, then run the review again." });
     // A step the lead gave to another developer of the team is theirs, not the lead's move.

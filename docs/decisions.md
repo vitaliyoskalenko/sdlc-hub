@@ -9,6 +9,11 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **Why:** In the cycle the fix of a bug was merged, then the shared files. The second run of main dropped the merge request, and the feature fell from step 16 back to step 14, `ship`, with QA's sign-off no longer possible.
 - **By:** Proposed.
 
+### A no-go says why and is seen
+- **Decision:** A no-go asks for a reason, kept in `release.yaml` (`go.reason`). Once the PO accepted, a no-go makes `accept` blocked, with the reason, and it waits for the PM until the go. On Home the PM is asked for the go or the no-go, not to sign off accept.
+- **Why:** In the cycle a no-go changed nothing on any screen: the step still said it waited for a sign-off, and nobody could read what had to happen first.
+- **By:** Proposed.
+
 ### The PO's return at acceptance goes to QA
 - **Decision:** In the default flow the gate of `accept` has `returns_to: verify`. QA files what the PO found as bugs and the owning teams fix them; verify and the final check are signed again. A project installed before keeps its `flow.yaml`: the admin adds the field there.
 - **Why:** Without it the return went back to `accept`, which is the PO's own step, so nobody was asked to fix anything.

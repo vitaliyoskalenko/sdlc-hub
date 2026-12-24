@@ -319,7 +319,7 @@ export async function saveRelease(i: FeatureSaveInput & { edit: unknown }): Prom
   const e = (i.edit ?? {}) as Record<string, unknown>;
   const ok =
     (e["kind"] === "smoke" && ["pending", "passed", "failed"].includes(e["value"] as string)) ||
-    (e["kind"] === "go" && ["go", "no-go"].includes(e["value"] as string)) ||
+    (e["kind"] === "go" && ["go", "no-go"].includes(e["value"] as string) && (e["reason"] === undefined || typeof e["reason"] === "string")) ||
     (e["kind"] === "check" && typeof e["item"] === "string" && typeof e["done"] === "boolean") ||
     (e["kind"] === "add-item" && typeof e["item"] === "string") ||
     (e["kind"] === "rollout" && typeof e["stage"] === "number") ||

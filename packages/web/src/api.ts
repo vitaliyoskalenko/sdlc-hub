@@ -370,7 +370,7 @@ export interface SignoffEntry {
 export interface ReleaseInfo {
   staging?: { smoke: "pending" | "passed" | "failed"; at?: string };
   checklist: { item: string; done: boolean; user?: string; at?: string }[];
-  go?: { value: "go" | "no-go"; user: string; at: string };
+  go?: { value: "go" | "no-go"; user: string; at: string; reason?: string };
   rollout?: { stage: number; at?: string };
   /** The version each team shipped, by team id. */
   versions?: Record<string, string>;

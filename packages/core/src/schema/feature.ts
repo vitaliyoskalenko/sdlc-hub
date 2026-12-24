@@ -124,7 +124,7 @@ export const releaseSchema = z.strictObject({
     .array(z.strictObject({ item: z.string(), done: z.boolean(), user: z.string().optional(), at: isoTime.optional() }))
     .optional(),
   /** The only place of the go or no-go. */
-  go: z.strictObject({ value: z.enum(["go", "no-go"]), user: z.string(), at: isoTime }).optional(),
+  go: z.strictObject({ value: z.enum(["go", "no-go"]), user: z.string(), at: isoTime, /** Why not, for a no-go. */ reason: z.string().min(1).optional() }).optional(),
   versions: z.record(z.string(), z.string()).optional(),
   rollout: z.strictObject({ stage: z.number().min(0).max(100), at: isoTime.optional() }).optional(),
   watch: z.strictObject({ started: isoTime, days: z.number().int().min(0) }).optional(),

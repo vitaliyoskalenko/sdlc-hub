@@ -76,7 +76,7 @@ describe("the release of a feature", () => {
     expect(parseFeature(featureDetailsChange(memorySource(withTeams), slug, { teams: {}, ui: false }, undefined, known).next!, "f").value).toEqual({ title: "Tasks", owner: "olena.k", ui: false });
   });
   it("leaves the go to the PM and the rest to Ops", () => {
-    const go = releaseChange(memorySource(base()), project.flow, slug, { kind: "go", value: "no-go" }, "maksym.d", at);
+    const go = releaseChange(memorySource(base()), project.flow, slug, { kind: "go", value: "no-go", reason: "Support is not briefed" }, "maksym.d", at);
     expect(guard({ author: "bohdan.r", pushers: [], changes: [go] }, ctx).ok).toBe(false);
     const smoke = releaseChange(memorySource(base()), project.flow, slug, { kind: "smoke", value: "failed" }, "bohdan.r", at);
     expect(guard({ author: "maksym.d", pushers: [], changes: [smoke] }, ctx).ok).toBe(false);

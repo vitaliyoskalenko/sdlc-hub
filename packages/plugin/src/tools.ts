@@ -648,7 +648,7 @@ export function hubRelease(ctx: ToolContext, slug: string): ToolResult {
   return {
     text: [
       `${slug}: staging ${step("staging")}, accept ${step("accept")}, release ${step("release")}.`,
-      `Smoke check on staging: ${r.staging?.smoke ?? "not run"}. Go or no-go: ${r.go ? `${r.go.value} by ${r.go.user}` : "not given"}.`,
+      `Smoke check on staging: ${r.staging?.smoke ?? "not run"}. Go or no-go: ${r.go ? `${r.go.value} by ${r.go.user}${r.go.reason ? ` (${r.go.reason})` : ""}` : "not given"}.`,
       "Checklist:",
       ...r.checklist.map((c, i) => `${i + 1}. [${c.done ? "x" : " "}] ${c.item}`),
       `Rollout: ${r.rollout?.stage ?? 0}%.${r.watch ? ` Watch period: ${r.watch.days} days from ${r.watch.started.slice(0, 10)}.` : ` The watch period of ${l.project.flow.release.watch_days} days starts at 100%.`}`,
@@ -658,7 +658,7 @@ export function hubRelease(ctx: ToolContext, slug: string): ToolResult {
 
 export type ReleaseEditArgs =
   | { kind: "smoke"; value: "pending" | "passed" | "failed" }
-  | { kind: "go"; value: "go" | "no-go" }
+  | { kind: "go"; value: "go" | "no-go"; reason?: string }
   | { kind: "check"; item: string; done: boolean }
   | { kind: "add-item"; item: string }
   | { kind: "rollout"; stage: number }

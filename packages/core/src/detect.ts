@@ -660,7 +660,11 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
       // A stage that finished and lacks only people's sign-offs waits for them (clarify's evidence is its sign-off).
       const finished = lastEvent(step.id)?.event === "finished";
       const humanOnly = (level === "partial" || (finished && evals.some((e) => e.missingSigners?.length))) && evals.every((e) => e.level === "full" || (e.humanMissing && !e.blocked));
-      if (blocked) Object.assign(state, { status: "blocked", reason: blocked });
+      // The PO accepted and the PM said not now: the step waits for the PM's go, and everyone reads why.
+      const goReq = reqs.findIndex((r) => r.anyOf.some((a) => a.kind === "release" && a.what === "go"));
+      const noGo = goReq >= 0 && release?.go?.value === "no-go" && evals.every((e, k) => k === goReq || e.level === "full") ? release.go : undefined;
+      if (noGo) Object.assign(state, { status: "blocked", waitingOn: peopleWithRole("pm"), by: noGo.user, reason: `No-go${noGo.reason ? `: ${noGo.reason}` : ""}` });
+      else if (blocked) Object.assign(state, { status: "blocked", reason: blocked });
       else if (humanOnly) {
         const missing = evals.filter((e) => e.level !== "full");
         const stale = missing.some((e) => e.stale);

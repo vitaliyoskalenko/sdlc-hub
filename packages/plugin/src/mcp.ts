@@ -171,7 +171,7 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
         slug,
         edit: z.discriminatedUnion("kind", [
           z.object({ kind: z.literal("smoke"), value: z.enum(["pending", "passed", "failed"]) }),
-          z.object({ kind: z.literal("go"), value: z.enum(["go", "no-go"]) }),
+          z.object({ kind: z.literal("go"), value: z.enum(["go", "no-go"]), reason: z.string().optional().describe("Why not, for a no-go") }),
           z.object({ kind: z.literal("check"), item: z.string(), done: z.boolean() }),
           z.object({ kind: z.literal("add-item"), item: z.string() }),
           z.object({ kind: z.literal("rollout"), stage: z.number().min(0).max(100) }),
