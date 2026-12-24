@@ -161,12 +161,12 @@ export function Release({ detail }: { detail: FeatureDetail }) {
           </span>
           <span class="fpick">
             {STAGES.map((s) => (
-              <button type="button" key={s} class="chipbtn" data-stage={s} aria-pressed={(r.rollout?.stage ?? 0) === s} disabled={!ops || wait} onClick={() => edit({ kind: "rollout", stage: s })}>
+              <button type="button" key={s} class="chipbtn" data-stage={s} aria-pressed={(r.rollout?.stage ?? 0) === s} disabled={!ops || wait || (r.go?.value !== "go" && s > (r.rollout?.stage ?? 0))} onClick={() => edit({ kind: "rollout", stage: s })}>
                 {s}%
               </button>
             ))}
           </span>
-          {opsOnly && <span class="reason">{opsOnly}</span>}
+          {opsOnly ? <span class="reason">{opsOnly}</span> : r.go?.value !== "go" ? <span class="reason">The rollout starts after the PM's go.</span> : null}
         </div>
         <p id="watch">
           {r.watch && r.watchEnds ? (
