@@ -864,10 +864,14 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     const cells = criteria.flatMap((c) => kinds.map((p) => c.cells[p]));
     const failed = cells.filter((c) => c?.verdict === "fail");
     const known = failed.every((c) => c!.bugs?.every((id) => toFix.some((b) => b.id === id)));
-    if (failed.length && known && cells.every((c) => c)) {
+    // Or QA returned it from the final check: the bugs come first, then the retest.
+    if (verify.status === "returned" || (failed.length && known && cells.every((c) => c))) {
       verify.waitingOn = [...new Set(toFix.flatMap((b) => (b.lead ? [b.lead] : [])))];
-      verify.status = "running";
-      verify.reason = `${toFix.map((b) => b.id).join(", ")} to fix, then QA retests`;
+      // A returned verify keeps QA's reason: it says what the bugs are about.
+      if (verify.status !== "returned") {
+        verify.status = "running";
+        verify.reason = `${toFix.map((b) => b.id).join(", ")} to fix, then QA retests`;
+      }
     }
   }
 

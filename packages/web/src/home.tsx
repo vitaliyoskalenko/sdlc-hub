@@ -54,7 +54,8 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
       out.push({ slug: f.slug, step: f.current, kind, tag: "Sign-off", title: `Sign off ${f.current} for ${f.slug}`, text: `${step?.title ?? f.current}: the evidence is there and the gate waits for you.` });
     else if (mine && f.status === "ready" && !(f.current === "verify" && (f.bugWork ?? []).some((b) => b.fixed)))
       out.push({ slug: f.slug, step: f.current, kind, tag: "Your step", title: `${f.current} is ready for you`, text: `${step?.title ?? f.current}. The steps before it are done.` });
-    else if (mine && f.status === "returned")
+    // What QA returned with bugs is told by the bugs, to those who fix and then to QA.
+    else if (mine && f.status === "returned" && !(f.current === "verify" && (f.bugWork ?? []).length))
       out.push({ slug: f.slug, step: f.current, kind, tag: "Returned", bad: true, title: `${f.current} came back to you`, text: `${f.by ? `${personName(project, f.by)} sent it back: ` : ""}${f.reason ?? "see the step"}. Rework it; once the result is published, the gate waits for the sign-off again.` });
     else if (roleHasIt && (f.status === "blocked" || f.status === "missed") && !f.redCi.length)
       out.push({ slug: f.slug, step: f.current, kind, tag: f.status === "blocked" ? "Blocked" : "Missed", bad: true, title: `${f.current} is ${f.status} in ${f.slug}`, text: f.reason ?? "" });

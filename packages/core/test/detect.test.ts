@@ -160,7 +160,7 @@ describe("verify while QA's bugs are being fixed", () => {
   const f = fixtures["demo"]!;
   const slug = "tasks-issues";
   const dir = `docs/features/${slug}`;
-  const at = (bug: string, open: string[] = []) => {
+  const at = (bug: string, open: string[] = [], returned = false) => {
     const base = detectFeature(loadProject(viewOf(f).specs).value!, viewOf(f), slug);
     const kinds = platformsOf(loadProject(viewOf(f).specs).value!.config, base);
     const criteria = verificationMatrix(viewOf(f).specs, slug, kinds).criteria.map((c) => c.id);
@@ -168,6 +168,10 @@ describe("verify while QA's bugs are being fixed", () => {
     const main = Object.fromEntries(Object.entries(f.main).filter(([p]) => !p.startsWith(`${dir}/hub/bugs/`)));
     main[`${dir}/hub/bugs/BUG-0001.md`] = `---\nid: BUG-0001\ntitle: Broken\nteam: web\nseverity: medium\nstatus: ${bug}\nfound_by: iryna.s\nfound_in: verify\n---\nSteps: open it.\n`;
     main[`${dir}/hub/verification.yaml`] = `verdicts:\n${verdicts.join("\n")}\n`;
+    const signed = `${dir}/hub/signoffs.yaml`;
+    // The sample feature was returned once: without it unless the test asks.
+    main[signed] = (main[signed] ?? "").split(/^(?=- )/m).filter((e) => !e.includes("qa-final")).join("");
+    if (returned) main[signed] = `${main[signed] ?? ""}- { step: qa-final, decision: return, user: iryna.s, at: "2026-10-09T09:00:00Z", reason: "Breaks on a phone", bugs: [BUG-0001], cycle: 1 }\n`;
     const view = viewOf({ ...f, main });
     const s = detectFeature(loadProject(view.specs).value!, view, slug);
     return { s, verify: s.steps.find((x) => x.id === "verify")!, first: criteria[0]! };
@@ -179,6 +183,9 @@ describe("verify while QA's bugs are being fixed", () => {
     expect(s.bugs[0]!.body).toBe("Steps: open it.");
     expect(verify).toMatchObject({ status: "running", waitingOn: ["petro.v"], reason: "BUG-0001 to fix, then QA retests" });
     expect(at("retest").verify.waitingOn).toEqual(["iryna.s"]);
+    // Returned from the final check: the same, though the cells QA passed before still say pass.
+    expect(at("open", [first], true).verify).toMatchObject({ status: "returned", waitingOn: ["petro.v"], reason: "Breaks on a phone" });
+    expect(at("retest", [], true).verify).toMatchObject({ status: "returned", waitingOn: ["iryna.s"] });
     // A cell without a verdict: QA still has something to check.
     expect(at("open", [first]).verify.waitingOn).toEqual(["iryna.s"]);
   });

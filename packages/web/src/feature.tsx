@@ -256,7 +256,7 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   // Questions that name them wait for them too, whoever has the step.
   const myQuestions = detail.state.questions.filter(asksMe(me)).length;
   // QA is done for now and a team fixes: the step is still QA's, the wait is not.
-  const fixing = f.current === "verify" && f.status === "running" && (f.bugWork ?? []).length > 0;
+  const fixing = f.current === "verify" && f.waitingOn.length > 0 && f.waitingOn.every((u) => (f.bugWork ?? []).some((b) => !b.fixed && b.lead === u));
   const lead = sent ? "" : fixing ? "Waits for " : f.status === "signoff" ? "Waiting for the sign-off of " : f.status === "returned" ? "Returned to " : "With ";
   // A gate that waits says whether one of the people is enough or each must sign.
   const gateBy = detail.awaiting.includes(f.current) ? (steps[i]?.gate?.by ?? "role") : undefined;
