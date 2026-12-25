@@ -43,6 +43,7 @@ describe("QA's verdicts", () => {
     expect(change({ ac: "AC-99", platform: "web", verdict: "pass" })).toThrow(/not a criterion/);
     expect(change({ ac: "AC-01", platform: "backend", verdict: "pass" })).toThrow(/not a platform/);
     expect(change({ ac: "AC-01", platform: "web", verdict: "fail" })).toThrow(/name the bug/);
+    expect(change({ ac: "AC-01", platform: "web", verdict: "fail", bugs: ["BUG-0099"] })).toThrow(/BUG-0099 is not a bug of/);
   });
   describe("a pass older than a bug on the same criterion", () => {
     const S = `docs/features/${slug}/hub/signoffs.yaml`;

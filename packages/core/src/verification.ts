@@ -96,14 +96,17 @@ export interface VerdictInput {
 }
 
 /** New verdicts appended to verification.yaml, checked against the spec's criteria and the feature's platforms. */
-export function verdictChange(specs: FileSource, slug: string, platforms: string[], input: VerdictInput[], user: string, at: string): Change {
+export function verdictChange(specs: FileSource, slug: string, platforms: string[], input: VerdictInput[], user: string, at: string, o: { /** False for a checkout that may not have a bug filed a moment ago. */ bugs?: boolean } = {}): Change {
   if (!input.length) throw new Error("Give at least one verdict");
+  const filed = new Set(o.bugs === false ? [] : bugsOf(specs, slug).map((b) => b.id));
   const known = readCriteria(specs.read(`docs/features/${slug}/spec.md`) ?? "").map((c) => c.id);
   for (const v of input) {
     if (!known.includes(v.ac)) throw new Error(`${v.ac} is not a criterion of ${slug}`);
     if (!platforms.includes(v.platform)) throw new Error(`${v.platform} is not a platform of ${slug}; they are ${platforms.join(", ")}`);
     if (!(VERDICTS as readonly string[]).includes(v.verdict)) throw new Error(`A verdict is ${VERDICTS.join(", ")}`);
     if (v.verdict === "fail" && !v.bugs?.length) throw new Error(`${v.ac} on ${v.platform} fails: name the bug`);
+    const unknown = o.bugs === false ? undefined : v.bugs?.find((b) => !filed.has(b));
+    if (unknown) throw new Error(`${unknown} is not a bug of ${slug}${filed.size ? `; its bugs are ${[...filed].join(", ")}` : ": file it first"}`);
   }
   const path = verificationPath(slug);
   const base = specs.read(path);

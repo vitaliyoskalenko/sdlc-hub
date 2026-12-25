@@ -370,7 +370,7 @@ export async function saveVerdicts(i: FeatureSaveInput & { verdicts: unknown }):
   const verdicts = i.verdicts as VerdictInput[];
   const platforms = platformsOf(i.project.config, f.state);
   try {
-    verdictChange(i.local, f.slug, platforms, verdicts, i.user, i.at);
+    verdictChange(i.local, f.slug, platforms, verdicts, i.user, i.at, { bugs: false });
   } catch (e) {
     return { ok: false, code: "bad-input", error: (e as Error).message };
   }
