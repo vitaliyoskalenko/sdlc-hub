@@ -546,6 +546,46 @@ test("a team's developer settles an open item of its design from the Questions t
   await expect(group.locator("[data-settled]")).toHaveCount(0);
 });
 
+/** The demo's order-webhooks as the server gives it, with some of its state changed. */
+async function withState(page: Page, change: (state: any) => void) {
+  await page.route("**/api/features/order-webhooks*", async (route) => {
+    const r = await route.fetch();
+    const body = await r.json();
+    if (body.state) change(body.state);
+    await route.fulfill({ response: r, json: body });
+  });
+}
+
+test("once the tasks are split, settling an item asks whether it needs a task", async ({ page }) => {
+  await withState(page, (s) => (s.teams.find((t: any) => t.id === "backend").snapshot.tasks = [{ id: "T1", title: "x", layer: "app", deps: [], acs: [] }]));
+  await page.goto("/features/order-webhooks/questions?as=taras.m");
+  await ready(page);
+  const group = page.locator('[data-qsource="backend"]');
+  await group.locator("[data-settle]").click();
+  await group.locator("textarea").fill("Partners rotate the key themselves");
+  const send = group.locator("[data-send-settle]");
+  await expect(send).toBeDisabled();
+  await expect(group).toContainText("Say whether it asks for work.");
+  await group.locator('[data-work="yes"]').check();
+  await expect(send).toBeEnabled();
+  // The row stays: the task is written from it.
+  await expect(group.getByLabel("Remove the row: it no longer applies")).toBeDisabled();
+  const sent = page.waitForRequest("**/api/actions/settle*");
+  await send.click();
+  expect((await sent).postDataJSON()).toMatchObject({ team: "backend", work: true });
+});
+
+test("a team with older shared files is told on the step's panel, with the way to them", async ({ page }) => {
+  await withState(page, (s) => (s.sharedBehind = [{ team: "backend", files: ["spec.md"], lead: "taras.m" }]));
+  await page.goto("/features/order-webhooks?as=taras.m");
+  await ready(page);
+  await expect(page.locator("#shared-behind")).toContainText("Newer in product-specs: spec.md");
+  await expect(page.locator("#shared-behind a")).toHaveAttribute("href", /hub%2Ffanout/);
+  await page.goto("/features/order-webhooks?as=petro.v");
+  await ready(page);
+  await expect(page.locator("#shared-behind")).toHaveCount(0);
+});
+
 test("before a step starts, its panel warns about the open questions due before it, and links to them", async ({ page }) => {
   await page.goto("/features/order-webhooks?as=taras.m&step=api");
   await ready(page);

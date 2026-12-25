@@ -282,7 +282,15 @@ describe("QA and release from the site", () => {
     const opened = openProject(root);
     const now: ActionContext = { project: opened.project!, specs: opened.view.specs, state: (slug) => detectFeature(opened.project!, opened.view, slug), emit: () => undefined };
     expect(now.state("tasks-issues")!.steps.find((s) => s.id === "verify")!.status).toBe("returned");
-    saved(await handler.handle("POST", "/signoff", "iryna.s", { slug: "tasks-issues", step: "verify", decision: "pass" }, now));
+    // Its bugs come first: the retest closes them, or rejects them with a reason.
+    const sign = (c: ActionContext) => handler.handle("POST", "/signoff", "iryna.s", { slug: "tasks-issues", step: "verify", decision: "pass" }, c);
+    expect(await sign(now)).toMatchObject({ status: 409, body: { error: "BUG-0012, BUG-0014 are not closed yet: retest and close first, or reject with a reason" } });
+    for (const id of ["BUG-0012", "BUG-0014"]) write(`hub/bugs/${id}.md`, opened.view.specs.read(`${dir}/hub/bugs/${id}.md`)!.replace(/^status: .*$/m, "status: closed"));
+    git(root, "add", "-A");
+    git(root, "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "-m", "closed");
+    git(root, "push", "-q", "origin", "HEAD:main");
+    const closed = openProject(root);
+    saved(await sign({ project: closed.project!, specs: closed.view.specs, state: (slug) => detectFeature(closed.project!, closed.view, slug), emit: () => undefined }));
   });
   it("lets the owning team change a bug's status, and refuses another team", async () => {
     saved(await post("/bug-edit", "taras.m", { slug: "tasks-issues", id: "BUG-0012", edit: { status: "fixing" } }));

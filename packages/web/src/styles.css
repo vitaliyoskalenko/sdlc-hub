@@ -615,6 +615,7 @@ svg.look-status .node.recheck rect.b{fill:color-mix(in srgb,var(--warn) 12%,var(
 .adopt-items{display:block;overflow-x:auto;max-width:100%}
 .checklist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
 .checklist li{display:flex;flex-direction:column;gap:6px;min-width:0;overflow-wrap:anywhere}
+#checklist li{flex-direction:row;flex-wrap:wrap;align-items:baseline}
 .taskcheck{display:flex;flex-direction:column;gap:6px;min-width:0;overflow-wrap:anywhere}
 .taskcheck .row{flex-wrap:wrap}
 .taskcheck textarea{width:100%;box-sizing:border-box}

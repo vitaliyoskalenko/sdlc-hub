@@ -201,7 +201,7 @@ test.describe.serial("saves from the site", () => {
     await page.fill("#reply-why", "The upper bound is in §4.2 of sad.md: 24 hours, as the spec asks");
     await page.click("#reply-send");
     await expect(page.locator(".sd")).toContainText("Waiting for sign-off", { timeout: 20_000 });
-    await expect(page.locator(".kv")).toContainText('Answered the return ("The retry policy needs an upper bound"): The upper bound is in §4.2 of sad.md');
+    await expect(page.locator("#decide-why")).toContainText('Answered the return ("The retry policy needs an upper bound"): The upper bound is in §4.2 of sad.md');
   });
 
   test("the admin adds a person on the Team page; it merges and the person gets a script", async ({ page }) => {

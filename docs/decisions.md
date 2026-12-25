@@ -5,7 +5,7 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 ## 2026-12-24: Revision 98, TaskMe can be the issue tracker
 
 ### What a person does comes first on the screen
-- **Decision:** Home starts with the next actions; the project statistics come after them. A step's panel starts with why it waits, Sign off and Return for whoever signs it; the rest is below. A lead whose team's branch has older shared files is told to merge hub-fanout's merge request before the step's own work.
+- **Decision:** Home starts with the next actions; the project statistics come after them. Once a step has a result, its panel starts with why it waits, Sign off and Return for whoever signs it; the rest is below, and a stage still to run comes before its sign-off. A lead whose team's branch has older shared files is told to merge hub-fanout's merge request before the step's own work.
 - **Why:** In the full run the sign-off stood far down a long panel, the actions stood under numbers nobody acted on, and leads started stages on an older spec.
 - **By:** Proposed.
 

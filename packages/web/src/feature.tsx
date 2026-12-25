@@ -702,6 +702,24 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
   const teamLinks = (file: string) => teamFileLinks(project, detail, s, st, file);
   // The rollout is over and Ops watches it: the step is not running any more, nor done yet.
   const watching = id === "release" ? detail.summary.watch : null;
+  // The person's own decision comes first once there is a result to decide on: what the step is built on and who did what
+  // is below it. A stage that has still to run, or to run again, comes before its sign-off.
+  const decideFirst = signs && (st.status === "signoff" || s.kind === "hub");
+  const decision = signs && (
+    <>
+      {decideFirst && st.reason && (
+        <p id="decide-why">
+          <b>{st.status === "returned" ? "Returned" : "Why it waits for you"}:</b> {st.reason}
+        </p>
+      )}
+      {id === "epic" && !passWhyOf(id, detail) && (
+        <p id="epic-next">
+          <b>What to do:</b> check the size ({detail.summary.size ?? "not set"}), the route ({detail.summary.route}) and the teams below. If they are right, Sign off: the feature moves on to {steps[steps.indexOf(s) + 1]?.id ?? "the next step"}. If the size or the route is wrong, Return it to the PO with the reason.
+        </p>
+      )}
+      <SignoffBox slug={slug} step={id} passWhy={passWhyOf(id, detail)} detail={detail} />
+    </>
+  );
   return (
     <>
       <div class={`sd role-${roleOf(s.role).css}`}>
@@ -723,18 +741,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
           </div>
         )}
       </div>
-      {/* The person's own decision comes first: what the step is built on and who did what is below it. */}
-      {signs && st.reason && (
-        <p id="decide-why">
-          <b>{st.status === "returned" ? "Returned" : "Why it waits for you"}:</b> {st.reason}
-        </p>
-      )}
-      {signs && id === "epic" && !passWhyOf(id, detail) && (
-        <p id="epic-next">
-          <b>What to do:</b> check the size ({detail.summary.size ?? "not set"}), the route ({detail.summary.route}) and the teams above. If they are right, Sign off: the feature moves on to {steps[steps.indexOf(s) + 1]?.id ?? "the next step"}. If the size or the route is wrong, Return it to the PO with the reason.
-        </p>
-      )}
-      {signs && <SignoffBox slug={slug} step={id} passWhy={passWhyOf(id, detail)} detail={detail} />}
+      {decideFirst && decision}
       <SharedFilesCard detail={detail} step={id} />
       <StepRechecks detail={detail} id={id} />
       <QuestionsCard detail={detail} only={(q) => dueBy(detail, steps, id).includes(q)} title="Open before this step" fold />
@@ -770,7 +777,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
             <span id="waiting-on">{detail.awaiting.includes(id) && !(id === "verify" && detail.state.bugWork?.some((b) => b.lead && st.waitingOn!.includes(b.lead))) ? signersText(project, st.waitingOn, s.gate?.by ?? "role", true) : names(project, st.waitingOn)}</span>
           </>
         )}
-        {st.reason && !signs && (
+        {st.reason && !decideFirst && (
           <>
             <span class="k">{st.status === "returned" ? "Reason" : "Why"}</span>
             <span>{st.reason}</span>
@@ -934,6 +941,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
           {roleOf(s.role).n} runs this step in their assistant. The command for each step is in <Link to="/help#help-commands">Help</Link>.
         </p>
       )}
+      {!decideFirst && decision}
     </>
   );
 }
