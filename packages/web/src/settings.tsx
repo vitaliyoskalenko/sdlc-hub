@@ -1,12 +1,14 @@
 // Settings: what .hub/config.yaml says, and what the admin may change from the site. A change is a save, a merge
 // request on config.yaml that only the admin role passes. Repositories, teams and the engine are set at install.
 
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "./api.ts";
 import type { GuardCheck, Price, ProjectInfo } from "./api.ts";
+import { hereQuery } from "./where.ts";
 import { PendingList, useAction } from "./saves.tsx";
 import { roleOf } from "./text.ts";
-import { Pill, useApp } from "./ui.tsx";
+import { Info, Pill, useApp } from "./ui.tsx";
 
 const CHECKS: [GuardCheck, string, string][] = [
   ["files", "Files by role", "Who may change which files, from roles.yaml. Off: anyone in roles.yaml may change any file."],
@@ -22,7 +24,9 @@ const ASSISTANTS: [string, string][] = [
 
 const TRACKER = { none: "None", jira: "Jira", taskme: "TaskMe" };
 
-type Form = { mode: "enforce" | "advisory"; checks: Record<GuardCheck, boolean>; codex: boolean; cursor: boolean; headless: boolean; confluence: string; figma: string; tracker: ProjectInfo["tracker"]["type"]; jiraUrl: string; jiraKey: string; copyTasks: boolean; copyBugs: boolean };
+type Form = { mode: "enforce" | "advisory"; checks: Record<GuardCheck, boolean>; codex: boolean; cursor: boolean; headless: boolean; confluence: string; figma: string; tracker: ProjectInfo["tracker"]["type"]; jiraUrl: string; jiraKey: string; copyTasks: boolean; copyBugs: boolean; docs: boolean; mcp: Servers };
+type Server = NonNullable<ProjectInfo["mcp"]>[string];
+type Servers = Record<string, Server>;
 
 const formOf = (p: ProjectInfo): Form => ({
   mode: p.settings.guard.mode,
@@ -37,6 +41,9 @@ const formOf = (p: ProjectInfo): Form => ({
   jiraKey: p.tracker.project_key ?? "",
   copyTasks: !!p.tracker.mirror_tasks,
   copyBugs: !!p.tracker.mirror_bugs,
+  // Jira and Confluence share one server, so documents are chosen by their link, or by that server without Jira.
+  docs: !!p.settings.links.confluence || (!!p.mcp?.["atlassian"] && p.tracker.type !== "jira"),
+  mcp: { ...(p.mcp ?? {}) },
 });
 
 /** The tracker as config.yaml keeps it: only what this kind of tracker has. */
@@ -62,6 +69,8 @@ function editOf(was: Form, f: Form): Record<string, unknown> {
   if (Object.keys(links).length) edit["links"] = links;
   const tracker = trackerOf(f);
   if (JSON.stringify(tracker) !== JSON.stringify(trackerOf(was))) edit["tracker"] = tracker;
+  const ids = [...new Set([...Object.keys(was.mcp), ...Object.keys(f.mcp)])].filter((id) => JSON.stringify(was.mcp[id]) !== JSON.stringify(f.mcp[id]));
+  if (ids.length) edit["mcp"] = Object.fromEntries(ids.map((id) => [id, f.mcp[id] ?? null]));
   return edit;
 }
 
@@ -76,7 +85,7 @@ function HostChecklist({ host }: { host: { n: string; cr: string } }) {
   if (!admin) return null;
   return (
     <div class="card" id="set-host">
-      <h3>{host.n} setup</h3>
+      <h2>{host.n} setup</h2>
       {!list ? (
         <p class="muted">Reading the settings on {host.n}…</p>
       ) : "error" in list ? (
@@ -266,75 +275,184 @@ const PRICE_COLS: [keyof Price, string][] = [
   ["output", "Output"],
 ];
 
-/** The prices the hub uses for API-equivalent cost: its own table, and the project's overrides in config.yaml. */
 const MCP_ROLES = ["po", "pm", "designer", "dev", "qa", "ops"];
 
-/**
- * The MCP servers of the project: the ones the hub knows (Figma, Jira and Confluence, TaskMe, the git host, a browser) and
- * any the admin added in config.yaml, each for the roles whose assistants get it. Only an address or a command is
- * stored: each person signs in from their own assistant.
- */
-function McpServers() {
-  const { me, project, savesEnabled } = useApp();
-  const { run, busy, problem } = useAction();
-  const admin = me.roles.includes("admin");
-  const on = project.mcp ?? {};
-  const presets = project.mcpPresets ?? [];
-  const ids = [...new Set([...presets.map((x) => x.id), ...Object.keys(on)])];
-  const why = !admin ? "Only the admin changes the MCP servers." : !savesEnabled ? "This checkout has no remote to save to." : "";
-  const save = (id: string, server: unknown) => void run("settings", { edit: { mcp: { [id]: server } } });
+type SetForm = (f: Form) => void;
+
+/** Who uses a tool: the roles whose assistants get its server. */
+function Roles({ id, f, setF, disabled }: { id: string; f: Form; setF: SetForm; disabled: boolean }) {
+  const server = f.mcp[id];
+  if (!server) return null;
   return (
-    <div class="card" id="set-mcp">
-      <h3>MCP servers for the assistants</h3>
-      <p class="muted">
-        Setup adds each server to the assistants of its roles, and every stage is told which servers it can use and the feature's links. Each person signs in from their own assistant (<code>/hub:connect</code>): only the address goes in <code>config.yaml</code>, never a token.
-      </p>
-      <ul class="gates tools">
-        {ids.map((id) => {
-          const preset = presets.find((x) => x.id === id);
-          const now = on[id];
-          const server = now ?? preset?.server;
-          if (!server) return null;
-          return (
-            <li key={id} data-mcp={id}>
-              <Pill kind={now ? "ok" : "mute"}>{now ? "on" : "off"}</Pill>
-              <div class="toolbody">
-                <span>
-                  <b>{preset?.name ?? id}</b> <code>{server.url ?? [server.command, ...(server.args ?? [])].join(" ")}</code>
-                </span>
-                {preset && <span class="muted">{preset.use}</span>}
-                <span class="checks" role="group" aria-label={`Roles that use ${id}`}>
-                  {MCP_ROLES.map((r) => (
-                    <label key={r}>
-                      <input
-                        type="checkbox"
-                        data-mcp-role={`${id}:${r}`}
-                        checked={server.roles.includes(r)}
-                        disabled={!now || !admin || busy || !savesEnabled}
-                        onChange={(e) => {
-                          const roles = (e.target as HTMLInputElement).checked ? [...server.roles, r] : server.roles.filter((x) => x !== r);
-                          if (roles.length) save(id, { ...server, roles });
-                        }}
-                      />{" "}
-                      {roleOf(r).s}
-                    </label>
-                  ))}
-                </span>
-                {admin && (
-                  <span>
-                    <button type="button" class={`btn sm${now ? "" : " pri"}`} data-mcp-toggle={id} disabled={!!why || busy} onClick={() => save(id, now ? null : server)}>
-                      {now ? "Turn off" : preset?.suggested ? "Turn on (suggested)" : "Turn on"}
-                    </button>
-                  </span>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {admin && why && <span class="reason">{why}</span>}
-      {problem}
+    <div class="set-part">
+      <b>
+        Who uses it{" "}
+        <Info label="How people get it">
+          <span>The assistants of these roles get it. Each person signs in from their own assistant; the hub keeps no password or token.</span>
+          <span>One role must stay. To remove the last, choose None.</span>
+          <code>{server.url ?? [server.command, ...(server.args ?? [])].join(" ")}</code>
+        </Info>
+      </b>
+      <span class="checks" role="group" aria-label={`Roles that use ${id}`}>
+        {MCP_ROLES.map((r) => (
+          <label key={r}>
+            <input
+              type="checkbox"
+              data-mcp-role={`${id}:${r}`}
+              checked={server.roles.includes(r)}
+              disabled={disabled || (server.roles.length === 1 && server.roles[0] === r)}
+              onChange={(e) => setF({ ...f, mcp: { ...f.mcp, [id]: { ...server, roles: e.currentTarget.checked ? [...server.roles, r] : server.roles.filter((x) => x !== r) } } })}
+            />{" "}
+            {roleOf(r).s}
+          </label>
+        ))}
+      </span>
     </div>
+  );
+}
+
+/** One kind of tool: its name, a list to choose one from, and whether the assistants reach it. */
+function Tool({ id, title, text, value, options, pick, on, disabled, must, children }: { id: string; title: string; text: string; value: string; options: [string, string][]; pick: (v: string) => void; on: boolean; disabled: boolean; /** Something in the details has to be filled in. */ must?: boolean; children?: ComponentChildren }) {
+  // A new choice opens its details, so what it still needs is in sight.
+  const [open, setOpen] = useState(false);
+  return (
+    <div class="toolrow" data-tool-kind={id}>
+      <span>
+        <b>{title}</b>
+        <span class="under">{text}</span>
+      </span>
+      <select id={`set-${id}`} aria-label={title} value={value} disabled={disabled} onChange={(e) => (setOpen(e.currentTarget.value !== "none"), pick(e.currentTarget.value))}>
+        {options.map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+      </select>
+      <span class="toolrow-state">{value === "none" ? <span class="muted">Not used</span> : on ? <Pill kind="ok">On for the project</Pill> : <Pill kind="warn">Assistants do not have it</Pill>}</span>
+      {value !== "none" && (
+        <details class="more toolrow-more" open={open || !!must} onToggle={(e) => setOpen(e.currentTarget.open)}>
+          <summary>Details</summary>
+          <div>{children}</div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** The tools of the project, one choice for each job; what is chosen decides which servers the assistants get. */
+function Integrations({ f, setF, disabled }: { f: Form; setF: SetForm; disabled: boolean }) {
+  const { project } = useApp();
+  const presets = project.mcpPresets ?? [];
+  const preset = (id: string) => presets.find((x) => x.id === id);
+  const code = project.project.provider;
+  const known = new Set(presets.map((x) => x.id));
+  const others = Object.keys({ ...(project.mcp ?? {}), ...f.mcp }).filter((id) => !known.has(id));
+  /** The servers with these on and those off; one already on keeps the roles it has. */
+  const servers = (on: string[], off: string[]): Servers => {
+    const next = { ...f.mcp };
+    for (const id of off) delete next[id];
+    for (const id of on) if (!next[id] && preset(id)) next[id] = project.mcp?.[id] ?? preset(id)!.server;
+    return next;
+  };
+  const oneServer = (id: string) => (v: string) => setF({ ...f, mcp: v === "none" ? servers([], [id]) : servers([id], []) });
+  const pickTracker = (v: string) => {
+    const tracker = v as Form["tracker"];
+    const off = [...(tracker !== "taskme" ? ["taskme"] : []), ...(tracker !== "jira" && !f.docs ? ["atlassian"] : [])];
+    setF({ ...f, tracker, mcp: servers(tracker === "jira" ? ["atlassian"] : tracker === "taskme" ? ["taskme"] : [], off) });
+  };
+  const pickDocs = (v: string) => setF(v === "none" ? { ...f, docs: false, confluence: "", mcp: servers([], f.tracker === "jira" ? [] : ["atlassian"]) } : { ...f, docs: true, mcp: servers(["atlassian"], []) });
+  const turnOn = (id: string) =>
+    !f.mcp[id] && !disabled ? (
+      <button type="button" class="btn sm" data-turn-on={id} onClick={() => setF({ ...f, mcp: servers([id], []) })}>
+        Give it to the assistants
+      </button>
+    ) : null;
+  const server = f.tracker === "jira" ? "atlassian" : "taskme";
+  return (
+    <>
+      <p class="muted">
+        Choose one tool for each job.{" "}
+        <Info label="What a choice does">
+          <span>The assistants of the roles that use a tool get it, and each step is told which tools it has. Each person connects it once from Home.</span>
+        </Info>
+      </p>
+      <div class="card flush toolset" id="set-integrations">
+        <Tool id="tracker-type" title="Tasks" text="Tasks and bugs can be copied there" value={f.tracker} options={[["none", "None"], ["jira", "Jira"], ["taskme", "TaskMe"]]} pick={pickTracker} on={!!f.mcp[server]} disabled={disabled} must={f.tracker === "jira" && (!f.jiraUrl.trim() || !f.jiraKey.trim())}>
+          {f.tracker === "jira" && (
+            <div class="form">
+              <label class="fld">
+                <span>Jira address</span>
+                <input type="url" id="set-jira-url" value={f.jiraUrl} disabled={disabled} placeholder="https://" onInput={(e) => setF({ ...f, jiraUrl: e.currentTarget.value })} />
+              </label>
+              <label class="fld">
+                <span>Project key</span>
+                <input type="text" id="set-jira-key" value={f.jiraKey} disabled={disabled} placeholder="SHOP" onInput={(e) => setF({ ...f, jiraKey: e.currentTarget.value })} />
+              </label>
+            </div>
+          )}
+          <div class="set-part">
+            <b>
+              What is copied{" "}
+              <Info label="How the copy works">
+                <span>
+                  One way, when someone runs <code>/hub:copy</code>. What people change in {TRACKER[f.tracker]} never changes the hub: tasks and bugs live in the repository.
+                </span>
+              </Info>
+            </b>
+            <span class="checks">
+              <label>
+                <input type="checkbox" id="set-copy-tasks" checked={f.copyTasks} disabled={disabled} onChange={(e) => setF({ ...f, copyTasks: e.currentTarget.checked })} /> Tasks
+              </label>
+              <label>
+                <input type="checkbox" id="set-copy-bugs" checked={f.copyBugs} disabled={disabled} onChange={(e) => setF({ ...f, copyBugs: e.currentTarget.checked })} /> Bugs
+              </label>
+            </span>
+          </div>
+          {turnOn(server)}
+          <Roles id={server} f={f} setF={setF} disabled={disabled} />
+        </Tool>
+        <Tool id="design" title="Design" text="Screens and colours" value={f.mcp["figma"] || f.figma ? "figma" : "none"} options={[["none", "None"], ["figma", "Figma"]]} pick={(v) => setF({ ...f, ...(v === "none" ? { figma: "" } : {}), mcp: v === "none" ? servers([], ["figma"]) : servers(["figma"], []) })} on={!!f.mcp["figma"]} disabled={disabled}>
+          <label class="fld full">
+            <span>Figma file of the product</span>
+            <input type="url" id="set-figma" value={f.figma} disabled={disabled} placeholder="https://" onInput={(e) => setF({ ...f, figma: e.currentTarget.value })} />
+          </label>
+          {turnOn("figma")}
+          <Roles id="figma" f={f} setF={setF} disabled={disabled} />
+        </Tool>
+        <Tool id="docs" title="Documents" text="Pages of the company" value={f.docs ? "confluence" : "none"} options={[["none", "None"], ["confluence", "Confluence"]]} pick={pickDocs} on={!!f.mcp["atlassian"]} disabled={disabled}>
+          <label class="fld full">
+            <span>Confluence space</span>
+            <input type="url" id="set-confluence" value={f.confluence} disabled={disabled} placeholder="https://" onInput={(e) => setF({ ...f, confluence: e.currentTarget.value })} />
+          </label>
+          {turnOn("atlassian")}
+          {f.tracker === "jira" ? <span class="muted">It shares one connection with Jira: who uses it is under Tasks.</span> : <Roles id="atlassian" f={f} setF={setF} disabled={disabled} />}
+        </Tool>
+        <Tool id="browser" title="Browser for tests" text="The assistant opens the test server in it" value={f.mcp["playwright"] ? "playwright" : "none"} options={[["none", "None"], ["playwright", "Playwright"]]} pick={oneServer("playwright")} on disabled={disabled}>
+          <Roles id="playwright" f={f} setF={setF} disabled={disabled} />
+        </Tool>
+        {preset(code) && (
+          <Tool id="code" title="Code" text="The assistant reads requests and pipelines" value={f.mcp[code] ? code : "none"} options={[["none", "None"], [code, preset(code)!.name]]} pick={oneServer(code)} on disabled={disabled}>
+            <Roles id={code} f={f} setF={setF} disabled={disabled} />
+          </Tool>
+        )}
+      </div>
+      {others.length > 0 && (
+        <details class="card fold" id="set-others">
+          <summary>Other tools ({others.length})</summary>
+          {others.map((id) => (
+            <div class="set-part" key={id} data-mcp={id}>
+              <span class="row sp">
+                <b>{id}</b>
+                <button type="button" class="btn sm" disabled={disabled} onClick={() => setF({ ...f, mcp: f.mcp[id] ? servers([], [id]) : { ...f.mcp, [id]: project.mcp![id]! } })}>
+                  {f.mcp[id] ? "Remove" : "Keep"}
+                </button>
+              </span>
+              <Roles id={id} f={f} setF={setF} disabled={disabled} />
+            </div>
+          ))}
+        </details>
+      )}
+    </>
   );
 }
 
@@ -348,14 +466,14 @@ function Prices() {
   const save = (model: string, p: Price | null) => void run("settings", { edit: { prices: { [model]: p } } }).then((ok) => ok && setEditing(null));
   return (
     <div class="card" id="set-prices">
-      <h3>Prices, USD per million tokens</h3>
-      <p class="muted">
-        The hub's table is from the provider's price list as read on {asOf}. Costs are what the same work would cost at these prices; on seats it is not billed per token. An override in <code>config.yaml</code> wins for that model and every model id it starts.
-      </p>
-      <details class="more" id="prices-table" open={Object.keys(overrides).length > 0 || editing !== null}>
-        <summary>
-          {models.length} models{Object.keys(overrides).length ? `, ${Object.keys(overrides).length} overridden` : ""}
-        </summary>
+      <h2>
+        USD per million tokens{" "}
+        <Info label="Where the prices come from">
+          <span>The provider's price list, read on {asOf}. Costs say what the work would cost at these prices; on seats nobody bills per token.</span>
+          <span>Your own price wins for that model and every model id it starts.</span>
+        </Info>
+      </h2>
+      <div id="prices-table">
         <div class="scroll">
           <table>
             <thead>
@@ -415,14 +533,23 @@ function Prices() {
             </tbody>
           </table>
         </div>
-      </details>
+      </div>
       {problem}
     </div>
   );
 }
 
+const TABS: [string, string][] = [
+  ["integrations", "Integrations"],
+  ["checks", "Checks"],
+  ["assistants", "Assistants"],
+  ["teams", "Teams"],
+  ["prices", "Prices"],
+  ["host", ""],
+];
+
 export function Settings() {
-  const { me, project, saves, savesEnabled } = useApp();
+  const { me, project, saves, savesEnabled, go } = useApp();
   const admin = me.roles.includes("admin");
   const was = formOf(project);
   const [f, setF] = useState<Form>(was);
@@ -436,20 +563,36 @@ export function Settings() {
   const g = project.settings.guard;
   const off = CHECKS.filter(([k]) => !g.checks[k]).map(([, t]) => t.toLowerCase());
 
+  const asked = hereQuery().get("tab") ?? "";
+  const tabs = TABS.map(([id, l]): [string, string] => [id, l || host.n]).filter(([id]) => id !== "host" || admin);
+  const tab = tabs.some(([id]) => id === asked) ? asked : "integrations";
+  const n = Object.keys(edit).length;
+  // The choices of every tab but Teams and Prices, which save row by row, go in one save.
+  const bar = admin && ((changed && tab !== "teams" && tab !== "prices") || busy);
   return (
     <>
-      <div class="ph">
-        <div>
-          <h1>Settings</h1>
-          <p class="sub">
-            Stored in <code>.hub/config.yaml</code>. Saving opens a {host.cr} that only the admin role can pass.
-          </p>
-        </div>
+      <h1>Settings</h1>
+      <div class="tabs" role="tablist">
+        {tabs.map(([id, l]) => (
+          <button type="button" class="tab" role="tab" key={id} data-stab={id} aria-selected={id === tab} onClick={() => go("/settings", { tab: id })}>
+            {l}
+          </button>
+        ))}
       </div>
-      {!admin && <p class="note warn">{why}</p>}
-      <div class="grid2">
+      {!admin && <p class="note">{why}</p>}
+      {admin && !savesEnabled && <p class="note warn">{why}</p>}
+      <PendingList saves={pending} />
+      {tab === "integrations" && <Integrations f={f} setF={setF} disabled={dis} />}
+      {tab === "checks" && (
         <div class="card" id="set-guard">
-          <h3>How strict hub-guard is</h3>
+          <h2>
+            How strict the check before a merge is{" "}
+            <Info label="What it always guards">
+              <span>
+                Whatever you choose, only the admin changes <code>.hub/</code>, <code>hub/</code>, the assistants' files and CI files: they run on every machine. The settings on <code>main</code> judge a change, so a change cannot loosen its own check.
+              </span>
+            </Info>
+          </h2>
           <p>
             Now: {g.mode === "enforce" ? <Pill kind="ok">enforce</Pill> : <Pill kind="warn">advisory</Pill>} {off.length ? `· off: ${off.join(", ")}` : "· every check on"}
           </p>
@@ -482,15 +625,12 @@ export function Settings() {
               </label>
             ))}
           </fieldset>
-          <p class="muted">
-            Whatever these say, even in advisory mode, only the admin changes <code>.hub/</code>, <code>hub/</code>, the assistants' files (<code>.claude/</code>, <code>.agents/</code>, <code>CLAUDE.md</code> and the like) and CI files: they run on every machine. The settings on <code>main</code> judge each change, so a {host.cr} cannot loosen its own check.
-          </p>
           {!project.settings.autoMerge && <p class="muted">This project has no auto-merge on {host.n}: every {host.cr} waits for someone to merge it.</p>}
         </div>
-        <div class="stack">
+      )}
+      {tab === "assistants" && (
           <div class="card" id="set-assistants">
-            <h3>Assistants</h3>
-            <p>People choose from the assistants allowed here.</p>
+            <h2>Which assistants people may use</h2>
             <div class="checks">
               {ASSISTANTS.map(([k, n]) => (
                 <label key={k}>
@@ -499,90 +639,19 @@ export function Settings() {
               ))}
             </div>
             <p class="muted">Claude Code is always on. A newly allowed assistant gets its files with the next install run.</p>
-            <h3>Headless runs</h3>
+            <h2>Checks without a person</h2>
             <label class="switch">
               <input type="checkbox" id="set-headless" checked={f.headless} disabled={dis} onChange={(e) => setF({ ...f, headless: (e.target as HTMLInputElement).checked })} /> Allow "Validate now" from the site
             </label>
-            <p class="muted">Off by default. When on, the local server starts the person's own assistant, read-only, with a turn limit.</p>
+            <p class="muted">The site starts the person's own assistant, read only, with a limit.</p>
           </div>
-          <div class="card" id="set-links">
-            <h3>Links</h3>
-            <div class="form">
-              <label class="fld full">
-                <span>Confluence space</span>
-                <input type="url" id="set-confluence" value={f.confluence} disabled={dis} placeholder="https://" onInput={(e) => setF({ ...f, confluence: (e.target as HTMLInputElement).value })} />
-              </label>
-              <label class="fld full">
-                <span>Figma project</span>
-                <input type="url" id="set-figma" value={f.figma} disabled={dis} placeholder="https://" onInput={(e) => setF({ ...f, figma: (e.target as HTMLInputElement).value })} />
-              </label>
-            </div>
-          </div>
-          <div class="card" id="set-tracker">
-            <h3>Issue tracker</h3>
-            <p>Tasks and bugs live in the repository either way. A tracker adds links, and copies if you want them.</p>
-            <div class="form">
-              <label class="fld full">
-                <span>Tracker</span>
-                <select id="set-tracker-type" value={f.tracker} disabled={dis} onChange={(e) => setF({ ...f, tracker: e.currentTarget.value as Form["tracker"] })}>
-                  <option value="none">None</option>
-                  <option value="jira">Jira</option>
-                  <option value="taskme">TaskMe</option>
-                </select>
-              </label>
-              {f.tracker === "jira" && (
-                <>
-                  <label class="fld">
-                    <span>Jira address</span>
-                    <input type="url" id="set-jira-url" value={f.jiraUrl} disabled={dis} placeholder="https://" onInput={(e) => setF({ ...f, jiraUrl: e.currentTarget.value })} />
-                  </label>
-                  <label class="fld">
-                    <span>Project key</span>
-                    <input type="text" id="set-jira-key" value={f.jiraKey} disabled={dis} placeholder="SHOP" onInput={(e) => setF({ ...f, jiraKey: e.currentTarget.value })} />
-                  </label>
-                </>
-              )}
-            </div>
-            {f.tracker !== "none" && (
-              <>
-                <div class="checks">
-                  <label>
-                    <input type="checkbox" id="set-copy-tasks" checked={f.copyTasks} disabled={dis} onChange={(e) => setF({ ...f, copyTasks: e.currentTarget.checked })} /> Copy tasks
-                  </label>
-                  <label>
-                    <input type="checkbox" id="set-copy-bugs" checked={f.copyBugs} disabled={dis} onChange={(e) => setF({ ...f, copyBugs: e.currentTarget.checked })} /> Copy bugs
-                  </label>
-                </div>
-                <p class="muted">
-                  One way, when someone runs <code>/hub:copy</code>: what people change in {TRACKER[f.tracker]} never changes the hub.
-                </p>
-                {!project.mcp?.[f.tracker === "jira" ? "atlassian" : "taskme"] && <p class="note">Also turn on {f.tracker === "jira" ? "Jira and Confluence" : "TaskMe"} under MCP servers below: the assistants reach {TRACKER[f.tracker]} through it.</p>}
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-      <div class="row">
-        <button type="button" class="btn pri" id="set-save" disabled={!!why || busy} onClick={() => void run("settings", { edit })}>
-          {busy ? "Saving…" : "Save settings"}
-        </button>
-        {admin && changed && (
-          <button type="button" class="btn" id="set-reset" disabled={busy} onClick={() => setF(was)}>
-            Undo changes
-          </button>
-        )}
-        {admin && why && <span class="reason">{why}</span>}
-      </div>
-      {problem}
-      <PendingList saves={pending} />
-      <HostChecklist host={host} />
-      <McpServers />
-      <Prices />
+      )}
+      {tab === "prices" && <Prices />}
+      {tab === "host" && <HostChecklist host={host} />}
+      {tab === "teams" && (
       <div class="card" id="set-project">
-        <h3>Project</h3>
+        <h2>{project.project.name}</h2>
         <div class="kv">
-          <span class="k">Name</span>
-          <span>{project.project.name}</span>
           <span class="k">Specifications</span>
           <span>
             <code>
@@ -590,9 +659,7 @@ export function Settings() {
             </code>{" "}
             on {host.n} · <code>{project.project.host}</code>
           </span>
-          <span class="k">Issue tracker</span>
-          <span>{project.tracker.type === "jira" ? `Jira · project key ${project.tracker.project_key ?? ""}` : project.tracker.type === "taskme" ? "TaskMe" : "None: tasks and bugs live in the repository"}</span>
-          <span class="k">Engine</span>
+          <span class="k">Way of working</span>
           <span>
             <code>{project.engine.id}</code> {project.engine.version}
           </span>
@@ -600,6 +667,26 @@ export function Settings() {
         <Teams />
         <AddTeam host={host} />
       </div>
+      )}
+      {bar && (
+        <div class="savebar" id="set-bar">
+          <span>
+            <b>
+              {n} change{n === 1 ? "" : "s"}
+            </b>{" "}
+            {why ? <span class="reason">{why}</span> : <span class="muted">Saved with a {host.cr}</span>}
+          </span>
+          <span class="row">
+            <button type="button" class="btn" id="set-reset" disabled={busy} onClick={() => setF(was)}>
+              Undo
+            </button>
+            <button type="button" class="btn pri" id="set-save" disabled={!!why || busy} onClick={() => void run("settings", { edit })}>
+              {busy ? "Saving…" : "Save"}
+            </button>
+          </span>
+        </div>
+      )}
+      {problem}
     </>
   );
 }

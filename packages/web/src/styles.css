@@ -108,8 +108,8 @@ pre{background:var(--sunk);border-radius:8px;padding:10px 12px;overflow-x:auto;l
 pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
 details.more>summary{cursor:pointer;color:var(--muted);font-size:.86rem;list-style:none}
 details.more>summary::-webkit-details-marker{display:none}
-details.more>summary::before{content:"+ ";font-family:var(--f-mono)}
-details.more[open]>summary::before{content:"\2013 "}
+details.more>summary::before{content:"+";font-family:var(--f-mono);display:inline-block;width:1.3em}
+details.more[open]>summary::before{content:"\2013"}
 details.more>div{padding-top:8px;display:flex;flex-direction:column;gap:8px}
 .note{border-left:3px solid var(--accent);padding:2px 0 2px 12px;color:var(--muted);font-size:.9rem;max-width:80ch}
 .note.warn{border-color:var(--warn)} .note.bad{border-color:var(--bad)}
@@ -733,3 +733,10 @@ details.qa>summary{font-size:1rem;color:var(--ink);font-weight:500;padding:4px 0
 .threesteps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:16px}
 /* The badges of a list stand in one column, all as wide as the widest. */
 .gates.tools{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px} .gates.tools>li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:start;padding:10px 0;border-top:1px solid var(--line)} .gates.tools>li>.pill{display:flex;justify-content:center}
+/* Settings: one line for each kind of tool, and the bar that saves. */
+.toolset{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(170px,1fr) minmax(0,1.3fr)}
+.toolrow{display:grid;grid-column:1/-1;grid-template-columns:subgrid;gap:6px 20px;align-items:center;padding:16px;border-top:1px solid var(--line)} .toolrow:first-child{border-top:0}
+.toolrow>select{width:100%} .toolrow-more{grid-column:1/-1} .toolrow-more>div{display:flex;flex-direction:column;gap:14px;max-width:760px}
+.set-part{display:flex;flex-direction:column;gap:6px}
+.savebar{position:sticky;bottom:12px;z-index:3;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 16px;background:var(--surface);border:2px solid var(--ink);border-radius:12px}
+@media (max-width:640px){.toolset{grid-template-columns:minmax(0,1fr)}}

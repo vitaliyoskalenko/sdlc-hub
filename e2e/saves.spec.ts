@@ -231,19 +231,19 @@ test.describe.serial("saves from the site", () => {
   });
 
   test("only the admin changes Settings; the others read them, with the reason", async ({ page }) => {
-    await page.goto(`${DEMO}/settings?as=maksym.d`);
+    await page.goto(`${DEMO}/settings?tab=checks&as=maksym.d`);
     await page.waitForSelector("#set-guard");
-    await expect(page.locator(".note.warn")).toContainText("Only the admin changes Settings");
+    await expect(page.locator("#main .note")).toContainText("Only the admin changes Settings");
     await expect(page.locator("#set-mode-advisory")).toBeDisabled();
-    await expect(page.locator("#set-save")).toBeDisabled();
+    await expect(page.locator("#set-save")).toHaveCount(0);
   });
 
   test("the admin sets hub-guard to advisory and turns a check off; it merges and Settings shows it", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${DEMO}/settings?as=nazar.t`);
+    await page.goto(`${DEMO}/settings?tab=checks&as=nazar.t`);
     await page.waitForSelector("#set-guard");
     await expect(page.locator("#set-guard")).toContainText("enforce");
-    await expect(page.locator("#set-save")).toBeDisabled();
+    await expect(page.locator("#set-save")).toHaveCount(0);
     await page.check("#set-mode-advisory");
     await page.uncheck("#set-check-pushers");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -251,7 +251,7 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator('[data-save="pending"]')).toContainText("Change Settings");
     await expect(page.locator("#set-guard .pill")).toHaveText("advisory", { timeout: 20_000 });
     await expect(page.locator("#set-guard")).toContainText("off: everyone who pushed");
-    await expect(page.locator("#set-save")).toBeDisabled();
+    await expect(page.locator("#set-save")).toHaveCount(0);
   });
 
   test("the designer confirms the screens still hold after the spec changed: it merges and the mark goes", async ({ page }) => {
@@ -320,7 +320,7 @@ test.describe.serial("saves from the site", () => {
   });
 
   test("the admin adds a team on Settings; it merges and the next step is named", async ({ page }) => {
-    await page.goto(`${DEMO}/settings?as=nazar.t`);
+    await page.goto(`${DEMO}/settings?tab=teams&as=nazar.t`);
     await page.waitForSelector("#set-project");
     await page.click("#add-team");
     await page.fill("#tf-name", "Desktop");
@@ -356,9 +356,8 @@ test.describe.serial("saves from the site", () => {
   });
 
   test("the admin overrides a model's price on Settings; it merges and shows as an override", async ({ page }) => {
-    await page.goto(`${DEMO}/settings?as=nazar.t`);
+    await page.goto(`${DEMO}/settings?tab=prices&as=nazar.t`);
     await page.waitForSelector("#set-prices");
-    await page.locator("#prices-table").evaluate((d) => ((d as HTMLDetailsElement).open = true));
     const row = page.locator('#set-prices tr[data-model="claude-opus-5-5"]');
     await row.locator("[data-edit-price]").click();
     await row.locator('input[aria-label="claude-opus-5-5 output"]').fill("18");
@@ -368,7 +367,7 @@ test.describe.serial("saves from the site", () => {
   });
 
   test("the admin edits a team on Settings, and cannot remove one people are still in", async ({ page }) => {
-    await page.goto(`${DEMO}/settings?as=nazar.t`);
+    await page.goto(`${DEMO}/settings?tab=teams&as=nazar.t`);
     await page.waitForSelector("#teams");
     const web = page.locator('#teams tr[data-team-row="web"]');
     await web.locator("[data-edit-team]").click();
@@ -399,18 +398,20 @@ test.describe.serial("saves from the site", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${DEMO}/settings?as=nazar.t`);
     await expect(page.locator("#set-tracker-type")).toHaveValue("jira");
+    await page.locator('[data-tool-kind="tracker-type"] summary').click();
     await page.fill("#set-jira-key", "");
     await expect(page.locator("#set-save")).toBeDisabled();
     await expect(page.locator(".reason", { hasText: "Jira needs an address and a project key" })).toBeVisible();
     await page.selectOption("#set-tracker-type", "taskme");
     await page.check("#set-copy-tasks");
-    await expect(page.locator("#set-tracker .note")).toContainText("Also turn on TaskMe");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.click("#set-save");
-    await expect(page.locator("#set-project")).toContainText("TaskMe", { timeout: 20_000 });
-    await page.click('[data-mcp-toggle="taskme"]');
-    await expect(page.locator('[data-mcp="taskme"] .pill')).toHaveText("on", { timeout: 20_000 });
-    await expect(page.locator("#set-tracker .note")).toHaveCount(0);
+    await expect(page.locator("#set-bar")).toHaveCount(0, { timeout: 20_000 });
+    // The choice gave the assistants TaskMe's server too, for the roles that use it.
+    await page.reload();
+    await expect(page.locator("#set-tracker-type")).toHaveValue("taskme");
+    await expect(page.locator('[data-tool-kind="tracker-type"] .pill')).toHaveText("On for the project");
+    await expect(page.locator('[data-mcp-role="taskme:qa"]')).toBeChecked();
 
     await page.goto(`${DEMO}/guide?as=nazar.t&role=pm`);
     await expect(page.locator("#main")).toContainText("/hub:copy <slug>");
@@ -422,17 +423,17 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator('a.btn[href="https://app.taskme.pro/list?id=l-7"]')).toHaveText("TaskMe ↗", { timeout: 20_000 });
   });
 
-  test("the admin turns an MCP server off for the assistants on Settings; it merges", async ({ page }) => {
+  test("the admin turns a tool off for the assistants on Settings; it merges", async ({ page }) => {
     await page.goto(`${DEMO}/settings?as=nazar.t`);
-    await page.waitForSelector("#set-mcp");
-    const pw = page.locator('#set-mcp [data-mcp="playwright"]');
-    await expect(pw.locator(".pill")).toHaveText("on");
-    await expect(page.locator('#set-mcp [data-mcp="figma"]')).toContainText("https://mcp.figma.com/mcp");
-    await pw.locator("[data-mcp-toggle]").click();
-    await expect(pw.locator(".pill")).toHaveText("off", { timeout: 20_000 });
+    const pw = page.locator('[data-tool-kind="browser"]');
+    await expect(pw.locator("select")).toHaveValue("playwright");
+    await pw.locator("select").selectOption("none");
+    await expect(page.locator("#set-bar")).toContainText("1 change");
+    await page.click("#set-save");
+    await expect(page.locator("#set-bar")).toHaveCount(0, { timeout: 20_000 });
     await page.goto(`${DEMO}/settings?as=maksym.d`);
-    await page.waitForSelector("#set-mcp");
-    await expect(page.locator("#set-mcp [data-mcp-toggle]")).toHaveCount(0);
+    await expect(pw.locator("select")).toHaveValue("none");
+    await expect(pw.locator("select")).toBeDisabled();
   });
 });
 

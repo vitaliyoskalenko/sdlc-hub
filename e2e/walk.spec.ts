@@ -244,7 +244,7 @@ test("Releases shows Ops every feature from staging on, and leaves out one whose
 });
 
 test("Settings shows the admin what install set up on the host, and what to do", async ({ page }) => {
-  await page.goto("/settings?as=nazar.t");
+  await page.goto("/settings?tab=host&as=nazar.t");
   await ready(page);
   await expect(page.locator('#set-host [data-check="warn"]')).toContainText("renew it");
   await page.goto("/settings?as=olena.k");

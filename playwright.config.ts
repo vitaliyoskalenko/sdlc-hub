@@ -8,7 +8,7 @@ export default defineConfig({
   timeout: 600_000,
   workers: 2,
   reporter: [["list"]],
-  use: { baseURL: "http://127.0.0.1:4198", browserName: "chromium" },
+  use: { baseURL: "http://127.0.0.1:4198", browserName: "chromium", actionTimeout: 20_000 },
   webServer: [
     // The console starts the stand-in assistant in e2e/bin, never a real one.
     { command: "node packages/cli/dist/cli.mjs demo --port 4198", url: "http://127.0.0.1:4198/", reuseExistingServer: false, timeout: 60_000, env: { PATH: `${process.cwd()}/e2e/bin:${process.env["PATH"] ?? ""}` } },
