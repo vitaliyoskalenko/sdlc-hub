@@ -289,7 +289,7 @@ function NowStrip({ f, detail }: { f: Summary; detail: FeatureDetail }) {
   return (
     <div class={`now${act ? " mine" : ""}`} data-now-step={f.current}>
       <div class="now-m">
-        {f.changesAsked.length ? <Pill kind="bad">Changes asked</Pill> : <StatusPill status={f.status} />}
+        {f.changesAsked.length ? <Pill kind="bad">Changes asked</Pill> : f.status === "blocked" && act?.tag === "Others wait for you" ? <Pill kind="warn">{act.tag}</Pill> : <StatusPill status={f.status} />}
         <b class="now-h" id={act ? "now-act" : undefined}>
           {act?.brief ?? (sent ? "Nothing else from you" : told)}
         </b>
@@ -1084,7 +1084,7 @@ function Tasks({ detail, params }: { detail: FeatureDetail; params: URLSearchPar
           </span>
         </div>
       </div>
-      {waiting > 0 && <p class="note bad">{waiting} tasks wait for another team. The order between teams comes from these references; the PM confirms it at the sprint step.</p>}
+      {waiting > 0 && <p class="note bad">{waiting === 1 ? "1 task waits" : `${waiting} tasks wait`} for another team. The order between teams comes from these references; the PM confirms it at the sprint step.</p>}
       {unknown.map((w) => (
         <p class="note warn" key={`${w.team}${w.task}`}>
           {teamName(w.team)} {w.task} waits for <code>{w.on}</code>, which is not a known task. Check the Blocked by column of that team's tracker.

@@ -114,7 +114,7 @@ export function deployCheck(specs: FileSource, config: Config, server: string, f
   const h = holdOf(specs, config, server);
   if (!h) return { ok: true, text: `${server} is free` };
   if (h.feature === feature) return { ok: true, text: `${server} is held by ${feature}, which this is` };
-  return { ok: false, text: `${server} is under test for ${h.feature}, held by ${h.by} since ${h.at.slice(0, 10)}. Use another server, or ask ${h.by} to free it` };
+  return { ok: false, text: `${server} is under test for ${h.feature}, held by ${h.by} since ${h.at.slice(0, 10)}. Use another server, press Wait for it on Releases, Servers, or ask ${h.by} to free it` };
 }
 
 export function buildChange(specs: FileSource, config: Config, slug: string, b: { team: string; version: string; url: string; fixes?: string[] }, user: string, at: string): Change {

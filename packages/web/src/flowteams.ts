@@ -45,7 +45,13 @@ export function teamsAt(step: Pick<FlowStep, "id" | "in" | "role">, order: strin
     if (st?.teamsDone?.includes(team)) return at("done", count);
     if (status === "signoff") return at(!st?.waitingOn?.length || (lead && st.waitingOn.includes(lead)) ? "signoff" : "done", count);
     const wait = step.id === "implement" ? state.waits.find((w) => w.team === team && !w.done) : undefined;
-    if (wait) return at("waits", `${count ? `${count}, ` : ""}${wait.task} waits for ${wait.on.replace(":", " ")}`);
+    const waits = `${count ? `${count}, ` : ""}${wait?.task} waits for ${wait?.on.replace(":", " ")}`;
+    // A team waits when none of its open tasks can go on; until then it works, and its line names the wait.
+    const open = rows.filter((r) => r.status !== "done");
+    if (wait && open.every((r) => state.waits.some((w) => w.team === team && w.task === r.id && !w.done))) return at("waits", waits);
+    // The step is blocked by the team that waits. The others work: one of them has what it waits for.
+    if (step.id === "implement" && status === "blocked") return at(rows.some((r) => r.status !== "todo") ? "running" : "ready", wait ? waits : count);
+    if (wait) return at(status, waits);
     return at(status, count);
   });
 }

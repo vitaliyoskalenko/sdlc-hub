@@ -29,6 +29,18 @@ describe("where each team is in a step they all do", () => {
   it("says which task waits for which other team", () => {
     expect(seen(state({ waits: [{ team: "web", task: "T3", on: "backend:T2", known: true, done: false }] }), "implement")[1]).toEqual(["web", "waits", "1 of 1 tasks, T3 waits for backend T2"]);
   });
+  it("shows the team others wait for at work, not blocked, and the team that waits as waiting", () => {
+    const waits = [{ team: "web", task: "T3", on: "backend:T2", known: true, done: false }];
+    const steps = [{ id: "implement", role: "dev", status: "blocked", reason: "web waits for backend:T2" }];
+    const teams = (backend: string, web: string) => [
+      { id: "backend", snapshot: { tracker: [{ id: "T2", status: backend }] } },
+      { id: "web", snapshot: { tracker: [{ id: "T1", status: web }, { id: "T3", status: "todo" }] } },
+    ];
+    expect(seen(state({ waits, steps, teams: teams("in_progress", "done") }), "implement").map((x) => x[1])).toEqual(["running", "waits"]);
+    expect(seen(state({ waits, steps, teams: teams("todo", "done") }), "implement").map((x) => x[1])).toEqual(["ready", "waits"]);
+    // Web still has T1 to build, so it does not wait yet; its line says what will.
+    expect(seen(state({ waits, steps: [{ ...steps[0], status: "running" }], teams: teams("todo", "in_progress") }), "implement")[1]).toEqual(["web", "running", "0 of 2 tasks, T3 waits for backend T2"]);
+  });
   it("shows a team that finished early as done, and at its next step", () => {
     const s = state({ steps: [{ id: "implement", role: "dev", status: "running", teamsDone: ["backend"] }, { id: "review", role: "dev", status: "todo" }], ahead: [{ team: "backend", step: "review", from: "implement" }] });
     expect(seen(s, "implement").map((x) => x[1])).toEqual(["done", "running"]);
