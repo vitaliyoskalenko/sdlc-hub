@@ -1,10 +1,11 @@
-// Home: project statistics, your next actions, your numbers and the features in progress.
+// Home: your next actions and your numbers first, then the project statistics and the features in progress.
 
 import type { Person, ProjectInfo, Save, Summary } from "./api.ts";
 import { sentDecision, YourSaves } from "./saves.tsx";
 import { ConnectCard } from "./connect.tsx";
 import { roleOf, STEP } from "./text.ts";
 import { recheckActions } from "./recheck.tsx";
+import { sharedActions } from "./shared.tsx";
 import { plainText, Kpi, Link, listOf, names, personName, Pill, sentence, Progress, RoleChip, roleLabel, StatusPill, taskLabel, teamName, useApp, waitingTeams, waitText, WatchText } from "./ui.tsx";
 
 export interface Action {
@@ -35,6 +36,8 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
       else if (me.roles.includes("pm"))
         out.push({ slug: f.slug, step: f.current, kind: "waits", tag: "Teams waiting", bad: true, title: `${waitText(project, w)} in ${f.slug}`, text: "You confirm the order between teams at the sprint step. The waits come from the trackers." });
     }
+    // Building on an older spec or contract costs a rework: the shared files come before the step's own work.
+    out.push(...sharedActions(me, project, f));
     // A step before the current one that came back: its document changed after the sign-off, or it was returned.
     for (const e of f.earlier ?? []) {
       if (!e.waitingOn.includes(me.user) || sentDecision(saves, f.slug, e.step)) continue;
@@ -319,39 +322,6 @@ export function Home() {
       </div>
       <YourSaves />
       <ConnectCard />
-      <section>
-        <h2>Project statistics</h2>
-        <div class="statgroups">
-          <div class="card statgroup" id="stats-where">
-            <h3>Where features are</h3>
-            <div class="kpis two">
-              <Kpi value={String(open.length)} label="In progress" onClick={() => go("/features", { filter: "progress" })} />
-              <Kpi value={String(features.length - open.length)} label="Released" onClick={() => go("/features", { filter: "released" })} />
-            </div>
-            <div class="avgbar">
-              <span class="muted">Average progress of the features in progress</span>
-              <Progress value={avg} />
-            </div>
-          </div>
-          <div class="card statgroup" id="stats-attention">
-            <h3>What needs attention</h3>
-            {sign + stuck + waiting + bugs + toFix + rechecks === 0 ? (
-              <p class="calm" id="nothing-needs-attention">
-                <Pill kind="ok">All clear</Pill> No sign-off waits, nothing is blocked or missed, no team waits for another, no document to recheck, and no bug is open.
-              </p>
-            ) : (
-            <div class="kpis two">
-              {sign > 0 && <Kpi value={String(sign)} label="Waiting for a sign-off" tone={sign ? "warn" : "ok"} />}
-              {stuck > 0 && <Kpi value={String(stuck)} label="Blocked or missed" tone={stuck ? "bad" : "ok"} />}
-              {waiting > 0 && <Kpi value={String(waiting)} label="Blocked by another team" tone={waiting ? "bad" : "ok"} onClick={() => go("/features", { filter: "waiting" })} />}
-              {bugs > 0 && <Kpi value={String(bugs)} label="Blocking bugs" tone={bugs ? "bad" : "ok"} />}
-              {toFix > 0 && <Kpi value={String(toFix)} label="Other open bugs" tone="warn" />}
-              {rechecks > 0 && <Kpi value={String(rechecks)} label="Documents to recheck after a change" tone="warn" onClick={() => go("/features", { filter: "recheck" })} />}
-            </div>
-            )}
-          </div>
-        </div>
-      </section>
       <div class="homegrid">
         <section>
           <div class="row sp">
@@ -386,6 +356,39 @@ export function Home() {
           </div>
         </section>
       </div>
+      <section>
+        <h2>Project statistics</h2>
+        <div class="statgroups">
+          <div class="card statgroup" id="stats-where">
+            <h3>Where features are</h3>
+            <div class="kpis two">
+              <Kpi value={String(open.length)} label="In progress" onClick={() => go("/features", { filter: "progress" })} />
+              <Kpi value={String(features.length - open.length)} label="Released" onClick={() => go("/features", { filter: "released" })} />
+            </div>
+            <div class="avgbar">
+              <span class="muted">Average progress of the features in progress</span>
+              <Progress value={avg} />
+            </div>
+          </div>
+          <div class="card statgroup" id="stats-attention">
+            <h3>What needs attention</h3>
+            {sign + stuck + waiting + bugs + toFix + rechecks === 0 ? (
+              <p class="calm" id="nothing-needs-attention">
+                <Pill kind="ok">All clear</Pill> No sign-off waits, nothing is blocked or missed, no team waits for another, no document to recheck, and no bug is open.
+              </p>
+            ) : (
+            <div class="kpis two">
+              {sign > 0 && <Kpi value={String(sign)} label="Waiting for a sign-off" tone={sign ? "warn" : "ok"} />}
+              {stuck > 0 && <Kpi value={String(stuck)} label="Blocked or missed" tone={stuck ? "bad" : "ok"} />}
+              {waiting > 0 && <Kpi value={String(waiting)} label="Blocked by another team" tone={waiting ? "bad" : "ok"} onClick={() => go("/features", { filter: "waiting" })} />}
+              {bugs > 0 && <Kpi value={String(bugs)} label="Blocking bugs" tone={bugs ? "bad" : "ok"} />}
+              {toFix > 0 && <Kpi value={String(toFix)} label="Other open bugs" tone="warn" />}
+              {rechecks > 0 && <Kpi value={String(rechecks)} label="Documents to recheck after a change" tone="warn" onClick={() => go("/features", { filter: "recheck" })} />}
+            </div>
+            )}
+          </div>
+        </div>
+      </section>
       <section>
         <h2>Features in progress</h2>
         <ChangedBar list={open} />

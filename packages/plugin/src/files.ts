@@ -258,7 +258,7 @@ const SKILLS: Skill[] = [
       "",
       "1. Call `hub_copy_plan` with the slug. If it reports an error, show it and stop. If the tracker's MCP server does not answer, say so and name the hub's connect command.",
       "2. Settle where the copies go as it says. Read the tracker first: which items have a copy already, and which are new.",
-      "3. Show the person where the copies go and what will change there: the new ones, the updated ones, the ones to complete. Ask them to confirm it in this chat and wait for their answer: write nothing to the tracker without a clear yes.",
+      "3. Show the person where the copies go and what will change there: the new ones, the updated ones, the ones to complete. When every change is to a copy the hub made before, in the list or project the feature already uses, go on: the person asked for this refresh by running the command. When there is a new copy to make, a new list, or no saved list yet, ask them to confirm in this chat and wait for their answer: make nothing new without a clear yes.",
       "4. Write the copies exactly as the plan says, one by one. Never delete anything in the tracker, and never change the hub's files from what you read there.",
       "5. End with what was made, updated, completed and left alone, with links. If one failed, say which and why: running the command again is safe.",
     ].join("\n"),

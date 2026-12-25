@@ -5,6 +5,7 @@ import { BugTitle } from "./qa.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, type FeatureDetail, type TestRun } from "./api.ts";
 import { RecheckCard } from "./recheck.tsx";
+import { SharedFilesCard } from "./shared.tsx";
 import { DueWarning, QuestionsCard } from "./questions.tsx";
 import { ContractCard } from "./contract.tsx";
 import { collectTasks, passWhyOf, ReplyBox, SCREEN, stagePrompt, stepCommand, TASK_LABEL, TaskCheck, waitsOf } from "./feature.tsx";
@@ -416,6 +417,7 @@ function WhatToDo({ detail, id, leave }: { detail: FeatureDetail; id: string; le
   return (
     <div class="card todo" id="what-to-do">
       <span class="k">What to do</span>
+      <SharedFilesCard detail={detail} step={id} />
       <ol class={`todo-steps${n > 1 ? "" : " one"}`}>
         {runs && (
           <li id="todo-run">

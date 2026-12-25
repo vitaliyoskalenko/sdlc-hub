@@ -11,7 +11,7 @@ import { waitedFor } from "./waits.ts";
 import { rechecksFor, type Recheck } from "./recheck.ts";
 import { hasErrors, type Issue, type Result } from "./issues.ts";
 import { checkEngineAgainstFlow } from "./project-check.ts";
-import { buildTeamSnapshot, parseSpecQuestions, readRoute, readSize, readTargetSurfaces, UI_SURFACES } from "./sdd.ts";
+import { buildTeamSnapshot, isShared, parseSpecQuestions, readRoute, readSize, readTargetSurfaces, UI_SURFACES } from "./sdd.ts";
 import type { Route, Size } from "./schema/common.ts";
 import { platformsOf, verificationMatrix } from "./verification.ts";
 import type { BugFile, HubEventLine } from "./files.ts";
@@ -161,6 +161,8 @@ export interface FeatureState {
    * built its tasks reviews and ships them without waiting. from: the step the others are at; owner: who runs it.
    */
   ahead: { team: string; step: string; from: string; owner?: string }[];
+  /** At a step of the team repositories: the teams that work from older shared files than product-specs has. */
+  sharedBehind: { team: string; files: string[]; lead?: string }[];
   /** The current step id, or `released`. */
   current: string;
   cycle: number;
@@ -888,6 +890,21 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
   const released = states.at(-1)?.status === "done";
   const current = released ? "released" : lastActive?.id ?? states.find((s) => s.status === "ready")?.id ?? states.find((s) => s.status === "todo")?.id ?? "released";
 
+  // The shared files a team builds from come by hub-fanout's merge request, which its lead merges. A team whose
+  // published branch has an older copy, or none, builds on what product-specs no longer says. The contract is its
+  // team's own work, so its copy there may be newer. A snapshot without the hashes (an older hub-report) says nothing.
+  const atStep = engine.steps[current];
+  const mainShared = specsFiles.filter(isShared);
+  const sharedBehind: FeatureState["sharedBehind"] =
+    !atStep || atStep.in === "specs" || states.find((s) => s.id === current)?.status === "signoff"
+      ? []
+      : sourcesFor(atStep.in).flatMap((t) => {
+          const has = t.snapshot?.shared;
+          if (!has || t.snapshot?.mr?.state === "merged" || ownPart(flow.steps.findIndex((s) => s.id === current)).includes(t.id)) return [];
+          const files = mainShared.filter((f) => !(t.id === contractId && f.startsWith("contracts/")) && has[f] !== contentHash(view.specs.read(`${dir}/${f}`) ?? ""));
+          return files.length ? [{ team: t.id, files, ...(leadOf(t.id) ? { lead: leadOf(t.id)! } : {}) }] : [];
+        });
+
   const bugWork = released
     ? []
     : bugs.map((b) => b.front).filter((b) => b.status === "open" || b.status === "fixing" || b.status === "retest").sort((a, b) => a.id.localeCompare(b.id)).map((b) => ({ id: b.id, title: b.title, team: b.team, ...(leadOf(b.team) ? { lead: leadOf(b.team)! } : {}), fixed: b.status === "retest" }));
@@ -974,6 +991,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     redCi,
     bugWork,
     ahead,
+    sharedBehind,
     cycle,
     contractTeam: contractId,
     ...(watch ? { watch } : {}),

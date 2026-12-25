@@ -202,6 +202,8 @@ export const teamSnapshotSchema = z.strictObject({
   generated_at: isoTime,
   /** SDD artifacts present in docs/features/<slug>/, relative to it. */
   files: z.array(z.string()),
+  /** The content hash of each shared file the branch has (copies from product-specs), to tell an older copy. */
+  shared: z.record(z.string(), z.string()).optional(),
   /** `target_surfaces` from the front matter of the team's sad.md, when it has one. */
   target_surfaces: z.array(z.string()).nullable().optional(),
   /** The open items of sad.md's risks table: what must be settled, by whom, before which step. */

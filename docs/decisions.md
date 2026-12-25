@@ -4,6 +4,21 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 
 ## 2026-12-24: Revision 98, TaskMe can be the issue tracker
 
+### What a person does comes first on the screen
+- **Decision:** Home starts with the next actions; the project statistics come after them. A step's panel starts with why it waits, Sign off and Return for whoever signs it; the rest is below. A lead whose team's branch has older shared files is told to merge hub-fanout's merge request before the step's own work.
+- **Why:** In the full run the sign-off stood far down a long panel, the actions stood under numbers nobody acted on, and leads started stages on an older spec.
+- **By:** Proposed.
+
+### An answer after the task split says whether it needs a task
+- **Decision:** Settle… asks it once the team's tasks are split. With yes, the settled row carries "needs a task" and the time, and that team's tasks are to recheck until the split is newer or the lead confirms it.
+- **Why:** In the full run an answer changed what had to be built, and no task ever said so. The hub cannot tell from the text, so the person who settles it does.
+- **By:** Proposed.
+
+### Copying again asks nothing
+- **Decision:** `/hub:copy` asks for a yes before it makes a new copy or a list. A run that only updates or completes the hub's own copies goes on.
+- **Why:** The person started the command for that, and the same question came at every refresh.
+- **By:** Proposed.
+
 ### The hub merges a team's branch before a stage
 - **Decision:** `hub_update_branch` merges the remote's `feat/<slug>` and main into the person's clone. A conflict in a file `_handoff.md` lists takes main's copy; `tasks/tracker.md` is merged task by task and cell by cell. Any other conflict undoes the merge and names the files. It refuses with uncommitted changes and never pushes.
 - **Why:** In the full run every round of shared files conflicted in the team's branch, and two developers who finished different tasks conflicted in the tracker. Both have one right answer, and the assistant was told it in a paragraph it had to follow by hand.

@@ -261,6 +261,7 @@ function planText(ctx: ToolContext, l: Loaded, s: FeatureState, plan: StepPlan):
               "",
               `First bring feat/${slug} of that repository up to date: call hub_update_branch. It merges what teammates pushed and main, where hub-fanout puts the shared files, into the person's clone, and settles conflicts in shared files and in tasks/tracker.md by itself; it does not push. When it stops at another conflict, the person decides which lines stay. The shared files reach main through the merge request "Shared files from product-specs (hub-fanout)": when it is still open, the team lead merges it first.`,
             ]),
+        ...sharedLines(l, s),
         "",
         commands.length > 1 ? "Run these engine commands unchanged, one after the other:" : "Run this engine command unchanged:",
         ...commands.map((c) => `  ${c}`),
@@ -272,6 +273,13 @@ function planText(ctx: ToolContext, l: Loaded, s: FeatureState, plan: StepPlan):
       ].join("\n");
     }
   }
+}
+
+/** When the team's published branch has older shared files: which, so the merge above is not skipped. */
+function sharedLines(l: Loaded, s: FeatureState): string[] {
+  const team = l.project.roles.people.find((p) => p.user === l.user)?.team;
+  const b = s.sharedBehind.find((x) => x.team === team);
+  return b ? [`The team's published branch has older copies of ${b.files.join(", ")} than product-specs: check that the merge above brought them. If they are still old, stop: the lead merges the "Shared files from product-specs" merge request first.`] : [];
 }
 
 /**

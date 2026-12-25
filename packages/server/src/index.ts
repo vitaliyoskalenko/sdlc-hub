@@ -729,6 +729,7 @@ function summary(slug: string, s: FeatureState, opened: OpenedProject) {
     bugWork: s.bugWork,
     /** Teams done with the current step before the others, and what they go on with. */
     ahead: s.ahead,
+    sharedBehind: s.sharedBehind,
     changesAsked: (cur?.changesAsked ?? []).map((c) => c.team),
     localOnly: !!cur && cur.source === "local-clone" && (["signoff", "done"].includes(cur.status) || !!cur.awaitsContract),
   };

@@ -1,6 +1,6 @@
 # When something changes under your step
 
-For everyone on the team. A step's document is built on others: the screens on the spec and the flows, each team's tasks on the spec, the screens and the contract. When one of those changes after your document landed, the hub marks your step **↻ recheck** and tells you, until you run the step again or confirm that nothing needs to change.
+For everyone on the team. A step's document is built on others: the screens on the spec and the flows, each team's tasks on the spec, the screens and the contract. An answer to an open question of a team's design, given after its tasks were split and marked as needing a task, counts for that team's tasks too. When one of those changes after your document landed, the hub marks your step **↻ recheck** and tells you, until you run the step again or confirm that nothing needs to change.
 
 ## What depends on what
 

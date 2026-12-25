@@ -7,13 +7,12 @@ import { designFiles, fileBytes, isBinaryPath } from "./design.ts";
 import { parseFeature } from "./files.ts";
 import { listFeatures } from "./detect.ts";
 import type { Config } from "./schema/project.ts";
+import { SHARED_FILES } from "./sdd.ts";
 import type { FileSource } from "./source.ts";
 
 export const FANOUT_BRANCH = "hub/fanout";
 /** The masked CI variable of product-specs with a team's fan-out token, on GitLab. */
 export const fanoutTokenVariable = (team: string) => `HUB_FANOUT_TOKEN_${team.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`;
-// The size, the route and the glossary too: every SDD stage reads them, and without them it guesses M and standard.
-const SHARED = ["spec.md", ".size", ".route", "CONTEXT.md", "ux-flows.md", "screens.md", "test-plan.md"];
 
 /** The files a team's repository should have, by path, from main of product-specs at `sha`. A binary file (a design
  * snapshot) is its base64: the writer turns it back into bytes (isBinaryPath). */
@@ -24,7 +23,7 @@ export function fanoutFiles(specs: FileSource, config: Config, team: string, sha
     const feature = parseFeature(specs.read(`${dir}/hub/feature.yaml`) ?? "", "feature.yaml").value;
     if (!feature?.teams || !(team in feature.teams)) continue;
     // The approved design too: its snapshots and .pen file, so a developer sees the screens without a Figma seat.
-    const paths = [...SHARED.map((f) => `${dir}/${f}`), ...specs.list(`${dir}/contracts`), ...designFiles(specs, slug).map((f) => `${dir}/${f}`)].filter((p) => specs.read(p) !== undefined);
+    const paths = [...SHARED_FILES.map((f) => `${dir}/${f}`), ...specs.list(`${dir}/contracts`), ...designFiles(specs, slug).map((f) => `${dir}/${f}`)].filter((p) => specs.read(p) !== undefined);
     if (!paths.length) continue;
     for (const p of paths) out[p] = isBinaryPath(p) ? Buffer.from(fileBytes(specs, p)!).toString("base64") : specs.read(p)!;
     out[`${dir}/_handoff.md`] = handoff(slug, feature.title, config, sha, paths.map((p) => p.slice(dir.length + 1)));

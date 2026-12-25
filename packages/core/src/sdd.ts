@@ -10,6 +10,8 @@ import { parseJson, splitFrontMatter } from "./parse.ts";
 import { ROUTES, SIZES, type Route, type Size } from "./schema/common.ts";
 import { sddTaskSchema, TRACKER_STATUSES, type SddTask, type TeamSnapshot, type TrackerRow } from "./schema/feature.ts";
 import type { FileSource } from "./source.ts";
+import { contentHash } from "./content/hash.ts";
+import { isBinaryPath } from "./design.ts";
 
 // --- .size and .route: one bare word each
 
@@ -194,6 +196,14 @@ export function readReviewVerdict(text: string): "PASS" | "CHANGES REQUESTED" | 
 
 // --- the team snapshot
 
+/**
+ * The files of a feature that hub-fanout copies from product-specs to each team's repository, beside contracts/ and the
+ * design. The size, the route and the glossary too: every SDD stage reads them, and without them it guesses.
+ */
+export const SHARED_FILES = ["spec.md", ".size", ".route", "CONTEXT.md", "ux-flows.md", "screens.md", "test-plan.md"];
+/** Whether a path in the feature's folder is a shared text file, of which a snapshot carries the hash. */
+export const isShared = (rel: string) => SHARED_FILES.includes(rel) || (rel.startsWith("contracts/") && !isBinaryPath(rel));
+
 export interface SnapshotInput {
   team: string;
   slug: string;
@@ -250,6 +260,7 @@ export function buildTeamSnapshot(input: SnapshotInput): Result<TeamSnapshot> {
       source_commit: input.commit,
       generated_at: input.now,
       files,
+      shared: Object.fromEntries(files.filter(isShared).flatMap((f) => (input.source.read(`${dir}/${f}`) === undefined ? [] : [[f, contentHash(input.source.read(`${dir}/${f}`)!)]]))),
       target_surfaces: sad === undefined ? null : (readTargetSurfaces(sad) ?? null),
       ...(openItems.length ? { open_items: openItems } : {}),
       ...(settled.length ? { settled_work: settled } : {}),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixtures } from "@sdlc-hub/fixtures";
-import { detectFeature, loadProject, memorySource, nextFor } from "../src/index.ts";
+import { buildTeamSnapshot, detectFeature, loadProject, memorySource, nextFor } from "../src/index.ts";
 
 // tasks runs in every team's repository. Backend has pushed its split; the web and iOS teams have not.
 const slug = "bulk-order-export";
@@ -128,6 +128,27 @@ describe("a team that finished before the others", () => {
   it("is not ahead once everyone is done", () => {
     const done: Part = { status: "done" };
     expect(states({ backend: done, web: done, ios: done, android: done }).state.ahead).toEqual([]);
+  });
+});
+
+describe("the shared files a team builds from", () => {
+  const F = `docs/features/${slug}`;
+  const behind = (shared: Record<string, string> | undefined, status = "in_progress") => {
+    const s = JSON.parse(f.hubState![`features/${slug}/teams/backend.json`]!);
+    const snap = (team: string, extra: object) => [`features/${slug}/teams/${team}.json`, JSON.stringify({ ...s, team, tracker: [{ id: "T1", status, blocked_by: [] }], mr: null, review: null, ...extra })];
+    const specs = memorySource({ ...f.main });
+    const project = loadProject(specs).value!;
+    return detectFeature(project, { specs, hubState: memorySource(Object.fromEntries([snap("web", shared ? { shared } : {}), snap("backend", {})])), teamClone: () => null, now: f.now }, slug);
+  };
+  const now = () => buildTeamSnapshot({ team: "web", slug, source: memorySource(f.main), commit: null, now: "2026-10-08T10:00:00Z" }).value!.shared!;
+  it("are behind when the team's published branch has an older copy or none, and the lead is named", () => {
+    const { ["screens.md"]: _none, ...rest } = now();
+    expect(behind({ ...rest, "spec.md": "sha256:old" }).sharedBehind).toEqual([{ team: "web", files: ["screens.md", "spec.md"], lead: "petro.v" }]);
+    expect(f.main[`${F}/spec.md`]).toBeDefined();
+  });
+  it("are not behind with the same copies, and nothing is said of a snapshot without the hashes", () => {
+    expect(behind(now()).sharedBehind).toEqual([]);
+    expect(behind(undefined).sharedBehind).toEqual([]);
   });
 });
 

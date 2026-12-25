@@ -13,6 +13,7 @@ import { Documents } from "./documents.tsx";
 import { QA } from "./qa.tsx";
 import { causeText, RecheckCard, recheckDoc, recheckFor, recheckList } from "./recheck.tsx";
 import { Release } from "./release.tsx";
+import { SharedFilesCard } from "./shared.tsx";
 import { asksMe, dueBy, DueWarning, QuestionsCard } from "./questions.tsx";
 import { PendingList, SaveNote, SaveState, sentDecision, SignoffBox, useAction, usePending } from "./saves.tsx";
 import { Cmd, CopyButton, hostFileUrl, jiraKey, Link, names, Pill, personName, RoleChip, signersText, StatusPill, teamName, useApp, waitText, WatchText } from "./ui.tsx";
@@ -722,6 +723,19 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
           </div>
         )}
       </div>
+      {/* The person's own decision comes first: what the step is built on and who did what is below it. */}
+      {signs && st.reason && (
+        <p id="decide-why">
+          <b>{st.status === "returned" ? "Returned" : "Why it waits for you"}:</b> {st.reason}
+        </p>
+      )}
+      {signs && id === "epic" && !passWhyOf(id, detail) && (
+        <p id="epic-next">
+          <b>What to do:</b> check the size ({detail.summary.size ?? "not set"}), the route ({detail.summary.route}) and the teams above. If they are right, Sign off: the feature moves on to {steps[steps.indexOf(s) + 1]?.id ?? "the next step"}. If the size or the route is wrong, Return it to the PO with the reason.
+        </p>
+      )}
+      {signs && <SignoffBox slug={slug} step={id} passWhy={passWhyOf(id, detail)} detail={detail} />}
+      <SharedFilesCard detail={detail} step={id} />
       <StepRechecks detail={detail} id={id} />
       <QuestionsCard detail={detail} only={(q) => dueBy(detail, steps, id).includes(q)} title="Open before this step" fold />
       <ContractCard detail={detail} step={id} />
@@ -756,7 +770,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
             <span id="waiting-on">{detail.awaiting.includes(id) && !(id === "verify" && detail.state.bugWork?.some((b) => b.lead && st.waitingOn!.includes(b.lead))) ? signersText(project, st.waitingOn, s.gate?.by ?? "role", true) : names(project, st.waitingOn)}</span>
           </>
         )}
-        {st.reason && (
+        {st.reason && !signs && (
           <>
             <span class="k">{st.status === "returned" ? "Reason" : "Why"}</span>
             <span>{st.reason}</span>
@@ -830,12 +844,6 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
           </>
         )}
       </div>
-      {signs && id === "epic" && !passWhyOf(id, detail) && (
-        <p id="epic-next">
-          <b>What to do:</b> check the size ({detail.summary.size ?? "not set"}), the route ({detail.summary.route}) and the teams above. If they are right, Sign off: the feature moves on to {steps[steps.indexOf(s) + 1]?.id ?? "the next step"}. If the size or the route is wrong, Return it to the PO with the reason.
-        </p>
-      )}
-      {signs && <SignoffBox slug={slug} step={id} passWhy={passWhyOf(id, detail)} detail={detail} />}
       <ReplyBox detail={detail} id={id} />
       {SCREEN[id] && (
         <div class="row">

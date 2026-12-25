@@ -19,9 +19,10 @@ describe("the Claude Code plugin files", () => {
     expect(front("hub/plugin/skills/adopt/SKILL.md")["disable-model-invocation"]).toBe(true);
     expect(String(front("hub/plugin/skills/adopt/SKILL.md")["allowed-tools"])).not.toContain("hub_adopt_save");
     expect(files["hub/plugin/skills/adopt/SKILL.md"]).toContain("change nothing there");
-    // /hub:copy writes to the team's tracker: only the person starts it, and they say yes to the list first.
+    // /hub:copy writes to the team's tracker: only the person starts it, and nothing new is made without their yes.
     expect(front("hub/plugin/skills/copy/SKILL.md")["disable-model-invocation"]).toBe(true);
     expect(files["hub/plugin/skills/copy/SKILL.md"]).toContain("Never delete");
+    expect(files["hub/plugin/skills/copy/SKILL.md"]).toContain("make nothing new without a clear yes");
     expect(front("hub/plugin/skills/connect/SKILL.md")["allowed-tools"]).toContain(tool("hub_connected"));
     expect(front("hub/plugin/skills/new/SKILL.md")["allowed-tools"]).toContain(tool("hub_new"));
     expect(files["hub/plugin/skills/run/SKILL.md"]).toContain("Call `hub_next` with the slug and the step");
