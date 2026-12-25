@@ -139,7 +139,7 @@ Each role's assistant uses a few servers beside the hub's own: Figma, Jira and C
 | GitLab, or GitHub | `<your GitLab>/api/v4/mcp`, or `https://api.githubcopilot.com/mcp/` | Engineering, QA, PM, Ops | Merge requests, pipelines, issues |
 | Playwright | `npx @playwright/mcp@latest`, on each machine | QA, Engineering | A browser for staging |
 
-A person gets the servers of their roles when they run their setup script, or later on Your guide (**Your tools**) or with `/hub:connect`. Each step's prompt names the servers that serve it, so nobody pastes a Figma link or a Jira key. GitLab's server comes only with recent versions of GitLab: check that yours has it before you turn it on. Figma's answers on the plans and seats Figma allows.
+A person gets the servers of their roles when they run their setup script, or later on Your guide (Help, then **Your tools**) or with `/hub:connect`. Each step's prompt names the servers that serve it, so nobody pastes a Figma link or a Jira key. GitLab's server comes only with recent versions of GitLab: check that yours has it before you turn it on. Figma's answers on the plans and seats Figma allows.
 
 ## The host checklist
 
