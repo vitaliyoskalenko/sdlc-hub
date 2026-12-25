@@ -163,9 +163,9 @@ export function personName(project: ProjectInfo, user: string): string {
   return project.people.find((p) => p.user === user)?.name ?? user;
 }
 
-export function roleLabel(p: Person): string {
+export function roleLabel(p: Person, project?: Pick<ProjectInfo, "teams">): string {
   const names = p.roles.map((r) => roleOf(r).n).join(" and ");
-  return names + (p.team ? ` · ${p.team}${p.lead ? " lead" : ""}` : "");
+  return names + (p.team ? ` · ${project?.teams.find((t) => t.id === p.team)?.name ?? p.team}${p.lead ? " lead" : ""}` : "");
 }
 
 export function names(project: ProjectInfo, users: string[] | undefined): string {

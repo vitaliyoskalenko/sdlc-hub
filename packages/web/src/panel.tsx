@@ -96,13 +96,13 @@ export function SidePanel({ page, live, actions, setParam }: { page: string; liv
         {item("/help", "help", "Help")}
       </nav>
       <div class="side-foot">
-        <div class="who-am" id="me" title={`${me.name}, ${roleLabel(me)}`}>
+        <div class="who-am" id="me" title={`${me.name}, ${roleLabel(me, project)}`}>
           <span class="avatar" aria-hidden="true">
             {initials(me.name)}
           </span>
           <span class="lb">
             <b>{me.name}</b>
-            <span class="muted">{roleLabel(me)}</span>
+            <span class="muted">{roleLabel(me, project)}</span>
           </span>
         </div>
         {me.roles.length > 1 && (

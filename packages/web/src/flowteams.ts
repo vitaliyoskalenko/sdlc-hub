@@ -10,6 +10,8 @@ export interface TeamAt {
   lead?: string;
   /** In a few words: how far, or what it waits for. */
   note?: string;
+  /** Tasks done of all, while the team builds. */
+  count?: string;
   recheck?: boolean;
 }
 
@@ -29,10 +31,11 @@ export function teamsAt(step: Pick<FlowStep, "id" | "in" | "role">, order: strin
   return all.map((team) => {
     const lead = leads[team]?.lead ?? people.find((p) => p.team === team && p.lead && p.roles.includes("dev"))?.user;
     const recheck = state.rechecks.some((r) => r.step === step.id && (r.team === undefined || r.team === team));
-    const at = (status: TeamStatus, note?: string): TeamAt => ({ team, status, ...(lead ? { lead } : {}), ...(note ? { note } : {}), ...(recheck ? { recheck } : {}) });
+    const rows = state.teams.find((t) => t.id === team)?.snapshot?.tracker ?? [];
+    const progress = each && step.id === "implement" && rows.length ? `${rows.filter((r) => r.status === "done").length}/${rows.length}` : undefined;
+    const at = (status: TeamStatus, note?: string): TeamAt => ({ team, status, ...(lead ? { lead } : {}), ...(note ? { note } : {}), ...(progress && (status === "running" || status === "waits") ? { count: progress } : {}), ...(recheck ? { recheck } : {}) });
     const status = st?.status ?? "todo";
     if (!each) return at(status);
-    const rows = state.teams.find((t) => t.id === team)?.snapshot?.tracker ?? [];
     const count = step.id === "implement" && rows.length ? `${rows.filter((r) => r.status === "done").length} of ${rows.length} tasks` : undefined;
     const ahead = state.ahead?.find((a) => a.team === team);
     if (status === "todo" && ahead) {
@@ -45,6 +48,8 @@ export function teamsAt(step: Pick<FlowStep, "id" | "in" | "role">, order: strin
     if (st?.teamsDone?.includes(team)) return at("done", count);
     // Others went on to this step; this team is still at an earlier one of its own.
     if (status === "running" && state.steps.some((s) => order.indexOf(s.id) < order.indexOf(step.id) && s.teamsDone?.length && !s.teamsDone.includes(team))) return at("todo");
+    // It may go on to this step, and another team's work is what runs here.
+    if (status === "running" && ahead?.step === step.id && !(st?.by && people.find((p) => p.user === st.by)?.team === team)) return at("ready");
     if (status === "signoff") return at(!st?.waitingOn?.length || (lead && st.waitingOn.includes(lead)) ? "signoff" : "done", count);
     const wait = step.id === "implement" ? state.waits.find((w) => w.team === team && !w.done) : undefined;
     const waits = `${count ? `${count}, ` : ""}${wait?.task} waits for ${wait?.on.replace(":", " ")}`;

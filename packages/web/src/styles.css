@@ -689,7 +689,7 @@ dialog.over{border:0;margin:6vh auto auto;padding:0;max-height:88vh;overflow:aut
 .flownote{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.87rem}
 .flowwrap{overflow-x:auto;position:relative;padding-bottom:2px}
 svg.flow{display:block;width:100%;min-width:960px;height:auto}
-svg.flow .lanehead{font:600 13px var(--f-body)} svg.flow .teamhead{fill:var(--ink);font:500 12px var(--f-body)}
+svg.flow .lanehead{font:600 13px var(--f-body)} svg.flow .teamhead{fill:var(--ink);font:500 12px var(--f-body)} svg.flow .teamhead.mine{font-weight:750;text-decoration:underline;text-underline-offset:3px}
 svg.flow .names .back{visibility:hidden} svg.flow .names.moved .back{visibility:visible} svg.flow .names.moved rect.back:not(.band){fill:var(--surface)}
 .teamline{stroke:var(--wire);stroke-width:1;stroke-dasharray:3 3;opacity:.6;fill:none}
 svg.flow .rownum{font:500 11.5px var(--f-body)} svg.flow .rownum.long{fill:var(--warn);font-weight:700}

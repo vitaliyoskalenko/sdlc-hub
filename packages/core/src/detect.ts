@@ -273,6 +273,8 @@ interface ActiveReturn {
   hash?: string;
 }
 
+const listed = (names: string[]) => (names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
 export function detectFeature(project: Project, view: ProjectView, slug: string): FeatureState {
   const { config, roles, flow, engine } = project;
   const dir = `docs/features/${slug}`;
@@ -709,7 +711,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
           state.teamsDone = doneTeams;
           state.waitingOn = owners(left);
           if (state.by && !state.waitingOn.includes(state.by)) delete state.by;
-          state.reason = `Finished in ${doneTeams.join(" and ")}; not yet in ${left.join(" and ")}`;
+          state.reason = `Finished in ${listed(doneTeams.map(teamNamed))}; not yet in ${listed(left.map(teamNamed))}`;
         }
         // A review that asked for changes is not in progress: the team fixes what it found, then reviews again.
         const asked = reqs.some((r) => r.anyOf.some((a) => a.kind === "review-pass")) ? sourcesFor(where).flatMap((t) => (t.snapshot?.review?.verdict === "CHANGES REQUESTED" ? [{ team: t.id, file: t.snapshot.review.file }] : [])) : [];
@@ -719,7 +721,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
           state.waitingOn = left.map((t) => stepOwnerOf(step.id, t) ?? leadOf(t)).filter((u): u is string => !!u);
           delete state.by;
           const quiet = left.filter((t) => !asked.some((a) => a.team === t));
-          state.reason = `The review asked for changes in ${asked.map((a) => a.team).join(" and ")}: fix them, then review again${quiet.length ? `; no review yet in ${quiet.join(" and ")}` : ""}`;
+          state.reason = `The review asked for changes in ${listed(asked.map((a) => teamNamed(a.team)))}: fix them, then review again${quiet.length ? `; no review yet in ${listed(quiet.map(teamNamed))}` : ""}`;
         }
         // The contract is written and only its merge request to product-specs is missing: the contract team's lead (or
         // whom the lead gave the step) opens it; nobody signs before it merges.
@@ -1079,6 +1081,11 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     return last?.event === "started" ? last : undefined;
   }
 
+  /** A team as people write it: iOS, not ios. */
+  function teamNamed(id: string): string {
+    return project.config.teams.find((t) => t.id === id)?.name ?? id;
+  }
+
   function implementBlocked(): string | undefined {
     for (const t of teams) {
       const open = (t.snapshot?.tracker ?? []).filter((r) => r.status !== "done");
@@ -1086,7 +1093,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
       const waiting = open.filter((r) => waits.some((w) => w.team === t.id && w.task === r.id && !w.done));
       if (waiting.length === open.length) {
         const on = [...new Set(waits.filter((w) => w.team === t.id && !w.done).map((w) => w.on))];
-        return `${t.id} waits for ${on.join(", ")}`;
+        return `${teamNamed(t.id)} waits for ${listed(on.map((x) => { const [team, task] = x.split(":") as [string, string]; return `${teamNamed(team)} ${task}`; }))}`;
       }
     }
     return undefined;

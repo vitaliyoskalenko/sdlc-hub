@@ -37,6 +37,15 @@ describe("Home, when a review asked for changes", () => {
   });
 });
 
+describe("Home, when a team is ahead of the others", () => {
+  const sofiia = { user: "sofiia.h", name: "Sofiia H.", roles: ["dev"], team: "ios", lead: true } as unknown as Person;
+  const at = (changes?: boolean) => ({ ...feature([]), waitingOn: ["andrii.p"], ahead: [{ team: "ios", step: "review", from: "implement", owner: "sofiia.h", ...(changes ? { changes } : {}) }] }) as unknown as Summary;
+  it("goes on with its own next step, or fixes what its review asked for", () => {
+    expect(actionsFor(sofiia, project, [at()])[0]).toMatchObject({ tag: "Your step", step: "review", brief: expect.stringMatching(/^Go on with/) });
+    expect(actionsFor(sofiia, project, [at(true)])[0]).toMatchObject({ tag: "Changes asked", step: "review", brief: "Fix what the review found" });
+  });
+});
+
 describe("Home, when QA found a bug", () => {
   const petro = { user: "petro.v", name: "Petro V.", roles: ["dev"], team: "web", lead: true } as unknown as Person;
   const iryna = { user: "iryna.s", name: "Iryna S.", roles: ["qa"], team: null, lead: false } as unknown as Person;

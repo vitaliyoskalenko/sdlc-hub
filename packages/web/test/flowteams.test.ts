@@ -45,6 +45,15 @@ describe("where each team is in a step they all do", () => {
     const s = state({ steps: [{ id: "implement", role: "dev", status: "running", teamsDone: ["backend"] }, { id: "review", role: "dev", status: "running", teamsDone: ["backend"] }, { id: "ship", role: "dev", status: "running" }] });
     expect(seen(s, "ship").map((x) => x[1])).toEqual(["running", "todo"]);
   });
+  it("says a team may start a step that so far only another team works on", () => {
+    const steps = [{ id: "implement", role: "dev", status: "running", teamsDone: ["web"] }, { id: "ship", role: "dev", status: "running", by: "taras.m" }];
+    const s = state({ steps, ahead: [{ team: "web", step: "ship", from: "implement" }] });
+    expect(teamsAt(step("ship"), order, s, people).find((t) => t.team === "web")!.status).toBe("ready");
+  });
+  it("counts the tasks for the square of a team that builds, not of one that is done", () => {
+    expect(teamsAt(step("implement"), order, state({}), people).map((t) => t.count)).toEqual(["1/2", "1/1"]);
+    expect(teamsAt(step("review"), order, state({}), people).map((t) => t.count)).toEqual([undefined, undefined]);
+  });
   it("shows a team that finished early as done, and at its next step", () => {
     const s = state({ steps: [{ id: "implement", role: "dev", status: "running", teamsDone: ["backend"] }, { id: "review", role: "dev", status: "todo" }], ahead: [{ team: "backend", step: "review", from: "implement" }] });
     expect(seen(s, "implement").map((x) => x[1])).toEqual(["done", "running"]);

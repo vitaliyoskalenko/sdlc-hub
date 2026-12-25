@@ -771,7 +771,7 @@ function summary(slug: string, s: FeatureState, opened: OpenedProject) {
     redCi: s.redCi,
     bugWork: s.bugWork,
     /** Teams done with the current step before the others, and what they go on with. */
-    ahead: s.ahead,
+    ahead: s.ahead.map((a) => (s.steps.find((x) => x.id === a.step)?.changesAsked?.some((c) => c.team === a.team) ? { ...a, changes: true } : a)),
     sharedBehind: s.sharedBehind,
     changesAsked: (cur?.changesAsked ?? []).map((c) => c.team),
     localOnly: !!cur && cur.source === "local-clone" && (["signoff", "done"].includes(cur.status) || !!cur.awaitsContract),

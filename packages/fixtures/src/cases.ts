@@ -380,7 +380,7 @@ function routeFeature(slug: string, route: string, main: Record<string, string>)
           "plan-tests": "done",
           implement: "blocked",
         },
-        reasons: { implement: /web waits for backend:T2/ },
+        reasons: { implement: /Web waits for Backend T2/ },
         teamSources: { backend: "hub-state", web: "hub-state", android: "local-clone", ios: "local-clone" },
         waits: [
           { team: "web", task: "T2", on: "backend:T2", known: true, done: false },

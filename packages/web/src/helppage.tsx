@@ -117,7 +117,7 @@ const Fold = ({ q, a }: { q: string; a: string }) => (
 );
 
 export function Help() {
-  const { me } = useApp();
+  const { me, project } = useApp();
   const [find, setFind] = useState("");
   const q = hereQuery();
   const at = q.get("show") ? { show: q.get("show")!, tab: q.get("tab") ?? undefined } : SECTION[hereSection()];
@@ -148,7 +148,7 @@ export function Help() {
       ) : (
         <>
           <div class="doors">
-            {door("/guide", {}, "What do I do?", `Your steps, as ${roleLabel(me)}`)}
+            {door("/guide", {}, "What do I do?", `Your steps, as ${roleLabel(me, project)}`)}
             {door("/help", { show: "wrong" }, "Something is wrong", "Short answers")}
             {door("/help", { show: "setup" }, "Set up", "Install, people, your computer")}
             {door("/help", { show: "lookup" }, "Look it up", "Commands, statuses, words, the flow")}

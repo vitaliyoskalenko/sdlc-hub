@@ -61,7 +61,7 @@ describe("a step that every team does in its own repository", () => {
     const { tasks } = at("backend", "android");
     expect(tasks).toMatchObject({ status: "running", waitingOn: ["petro.v", "sofiia.h"], teamsDone: ["backend", "android"] });
     expect(tasks.by).toBeUndefined(); // Taras started it, and his part is done
-    expect(tasks.reason).toBe("Finished in backend and android; not yet in web and ios");
+    expect(tasks.reason).toBe("Finished in Backend and Android; not yet in Web and iOS");
   });
 
   it("hands nothing more to a team whose part is finished, and the stage to the others", () => {
@@ -178,7 +178,7 @@ describe("a review that asked for changes", () => {
   it("waits on those teams to fix it, and hands them the fixes before the next review", () => {
     const { project, state, step } = review({ backend: "PASS", web: "CHANGES REQUESTED", ios: undefined, android: "PASS" });
     expect(step.changesAsked).toEqual([{ team: "web", file: "_review/review-2026-10-08.md" }]);
-    expect(step.reason).toBe("The review asked for changes in web: fix them, then review again; no review yet in ios");
+    expect(step.reason).toBe("The review asked for changes in Web: fix them, then review again; no review yet in iOS");
     expect(step.waitingOn).toEqual(["petro.v", "sofiia.h"]);
     expect(nextFor(project, state, "petro.v", "review")).toMatchObject({ kind: "run", changes: "_review/review-2026-10-08.md", stages: ["implement", "review"] });
     expect(nextFor(project, state, "sofiia.h", "review")).toMatchObject({ kind: "run", stages: ["review"] });

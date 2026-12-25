@@ -247,9 +247,9 @@ function NowStrip({ f, detail }: { f: Summary; detail: FeatureDetail }) {
   const gateBy = detail.awaiting.includes(f.current) ? (steps[i]?.gate?.by ?? "role") : undefined;
   const people = f.waitingOn.length ? f.waitingOn : f.by ? [f.by] : [];
   const who = !people.length ? roleOf(fixing ? "dev" : role).n : gateBy && !fixing ? signersText(project, people, gateBy) : people.length > 2 ? `${names(project, people.slice(0, 2))} +${people.length - 2}` : names(project, people);
-  const told = fixing || f.status === "signoff" ? `Waits for ${who}` : f.status === "returned" ? `Returned to ${who}` : f.status === "running" ? `With ${who}` : `${STATUS[f.status][1]}: ${who}`;
+  const told = fixing || f.status === "signoff" ? `Waits for ${who}` : f.status === "returned" ? `Returned to ${who}` : f.status === "running" ? `With ${who}` : f.status === "blocked" && f.crossWaits.length ? "" : `${STATUS[f.status][1]}: ${who}`;
   const lines = [
-    ...f.crossWaits.map((w) => (
+    ...f.crossWaits.filter((w) => waitText(project, w) !== act?.brief).map((w) => (
       <span key={w.on} class="waitline">
         {waitText(project, w)}
       </span>
@@ -289,14 +289,14 @@ function NowStrip({ f, detail }: { f: Summary; detail: FeatureDetail }) {
   return (
     <div class={`now${act ? " mine" : ""}`} data-now-step={f.current}>
       <div class="now-m">
-        {f.changesAsked.length ? <Pill kind="bad">Changes asked</Pill> : f.status === "blocked" && act?.tag === "Others wait for you" ? <Pill kind="warn">{act.tag}</Pill> : <StatusPill status={f.status} />}
+        {f.changesAsked.length ? <Pill kind="bad">Changes asked</Pill> : f.status === "blocked" && f.crossWaits.length > 0 ? <Pill kind="warn">{act?.tag === "Others wait for you" ? act.tag : "A team waits"}</Pill> : <StatusPill status={f.status} />}
         <b class="now-h" id={act ? "now-act" : undefined}>
-          {act?.brief ?? (sent ? "Nothing else from you" : told)}
+          {act?.brief ?? (sent ? "Nothing else from you" : told || f.reason)}
         </b>
         <span class="muted">
           {i + 1} {shortStep(f.current)}
           {next && sent?.meta?.["decision"] !== "return" ? `, then ${steps.indexOf(next) + 1} ${shortStep(next.id)}` : ""}
-          {act && !sent && !(f.waitingOn.length === 1 && f.waitingOn[0] === me.user) ? ` · ${told}` : ""}
+          {act && !sent && !(f.waitingOn.length === 1 && f.waitingOn[0] === me.user) && told ? ` · ${told}` : ""}
         </span>
         {sent && <span id="now-sent">Your {sent.meta?.["decision"] === "return" ? "return" : "sign-off"} is waiting to merge</span>}
       </div>

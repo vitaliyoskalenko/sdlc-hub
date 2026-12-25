@@ -83,7 +83,7 @@ const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` 
 const START = ["done", "skipped"];
 
 export function FlowMap({ detail, selected, pick, look }: { detail: FeatureDetail; selected: string; pick: (id: string) => void; look: FlowLook }) {
-  const { project } = useApp();
+  const { project, me } = useApp();
   const { steps, lanes } = project.flow;
   const { state } = detail;
   const order = steps.map((s) => s.id);
@@ -104,8 +104,8 @@ export function FlowMap({ detail, selected, pick, look }: { detail: FeatureDetai
     const st = state.steps.find((x) => x.id === s.id);
     const each = split ? teamsAt(s, order, state, project.people, detail.feature?.teams) : [];
     const marks = each.length
-      ? each.map((t) => ({ team: t.team as string | undefined, status: t.status, y: rowY(s, t.team), recheck: !!t.recheck, note: t.note }))
-      : [{ team: undefined as string | undefined, status: (st?.status ?? "todo") as TeamStatus, y: rowY(s), recheck: !!st?.recheck, note: undefined as string | undefined }];
+      ? each.map((t) => ({ team: t.team as string | undefined, status: t.status, y: rowY(s, t.team), recheck: !!t.recheck, note: t.note, count: t.count }))
+      : [{ team: undefined as string | undefined, status: (st?.status ?? "todo") as TeamStatus, y: rowY(s), recheck: !!st?.recheck, note: undefined as string | undefined, count: undefined as string | undefined }];
     return { s, i, x: X(i), status: st?.status ?? "todo", recheck: !!st?.recheck, marks };
   });
 
@@ -234,7 +234,7 @@ export function FlowMap({ detail, selected, pick, look }: { detail: FeatureDetai
                 {selected === s.id && <rect class="sel" x={x - 19} y={top - 19} width="38" height={end - top + 38} rx={s.kind === "engine" ? 11 : 19} />}
                 {a.marks.map((m) => (
                   <g key={m.team ?? "one"} data-team-mark={m.team ? `${m.team}:${m.status}` : undefined}>
-                    <Mark status={m.status} n={i + 1} x={x} y={m.y} round={s.kind !== "engine"} />
+                    <Mark status={m.status} n={m.count ?? i + 1} x={x} y={m.y} round={s.kind !== "engine"} />
                     {m.recheck && (
                       <g class="badge" transform={`translate(${x + 13} ${m.y + (labels[i]!.up ? 11 : -11)})`}>
                         <circle r="8" />
@@ -277,7 +277,7 @@ export function FlowMap({ detail, selected, pick, look }: { detail: FeatureDetai
                     (x, i) =>
                       x.team && (
                         <g key={x.team} data-team-row={x.team}>
-                          <text class="teamhead" x="8" y={x.y + x.h / 2 + (i === 0 ? 8 : 4)}>
+                          <text class={`teamhead${x.team === me.team ? " mine" : ""}`} x="8" y={x.y + x.h / 2 + (i === 0 ? 8 : 4)}>
                             <title>{teamName(project, x.team)}</title>
                             {cut(teamName(project, x.team), 12)}
                           </text>
@@ -340,7 +340,7 @@ function FlowLegend({ look, seen, recheck }: { look: FlowLook; seen: Set<TeamSta
       )}
       <Info label="How to read the diagram">
         <span>A square is a step done with the assistant. A circle is done by a person or the hub.</span>
-        <span>Engineering has a row for each team, so you see who is ahead and who waits.</span>
+        <span>Engineering has a row for each team, so you see who is ahead and who waits. 2/3 is the tasks done of all.</span>
         {recheck && <span>To recheck: something the step is built on has changed.</span>}
       </Info>
     </div>

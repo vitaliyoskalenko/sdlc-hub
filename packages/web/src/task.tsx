@@ -76,7 +76,7 @@ export function TaskPage({ action, close, open = true }: { action: Action; close
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h">
         <div class="sheet-top">
           <span class="k">
-            Task for {me.name} · {roleLabel(me)}
+            Task for {me.name} · {roleLabel(me, project)}
           </span>
           <button type="button" class="btn sm" id="sheet-x" ref={ref} onClick={close}>
             Close ✕

@@ -210,7 +210,7 @@ export interface Summary {
   /** The bugs still to fix or to retest, each with the lead of the team that owns it (absent in an older sample). */
   bugWork?: { id: string; title: string; team: string; lead?: string; fixed: boolean }[];
   /** Teams done with a step other teams are still at, and the step they go on with (absent in an older sample). */
-  ahead?: { team: string; step: string; from: string; owner?: string }[];
+  ahead?: { team: string; step: string; from: string; owner?: string; /** Its review asked for changes. */ changes?: boolean }[];
   /** Teams whose published branch has older shared files than product-specs (absent in an older sample). */
   sharedBehind?: { team: string; files: string[]; lead?: string }[];
   unpublished: boolean;

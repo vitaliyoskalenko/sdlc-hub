@@ -6,7 +6,7 @@ import { ASSISTANTS, COMMANDS, commandKey, hubCmd } from "./text.ts";
 import { CopyButton, roleLabel, useApp } from "./ui.tsx";
 
 export function CommandHelp({ text, close }: { text: string; close: () => void }) {
-  const { me, assistant, features } = useApp();
+  const { me, assistant, features, project } = useApp();
   const key = commandKey(text);
   const ref = useRef<HTMLButtonElement>(null);
   // Move focus into the dialog before the page behind it becomes inert. Escape is handled by the app root.
@@ -78,8 +78,8 @@ export function CommandHelp({ text, close }: { text: string; close: () => void }
           </div>
         )}
         <div class="dsec">
-          <span class="k">Example of the output for {roleLabel(me)}</span>
-          <pre class="out">{c.output(me.user, roleLabel(me), slug)}</pre>
+          <span class="k">Example of the output for {roleLabel(me, project)}</span>
+          <pre class="out">{c.output(me.user, roleLabel(me, project), slug)}</pre>
         </div>
         <div class="dsec">
           <span class="k">What happens next</span>

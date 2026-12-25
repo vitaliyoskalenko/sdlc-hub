@@ -83,7 +83,9 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
       );
     // Their team is done with a step other teams are still at: it goes on without them.
     for (const a of f.ahead ?? [])
-      if (a.owner === me.user)
+      if (a.owner === me.user && a.changes)
+        out.push({ slug: f.slug, step: a.step, kind: "step", tag: "Changes asked", bad: true, title: `The review of ${f.slug} asked your team for changes`, text: "Read its findings, fix them, then run the review again.", brief: "Fix what the review found" });
+      else if (a.owner === me.user)
         out.push({ slug: f.slug, step: a.step, kind: "step", tag: "Your step", title: `Go on with ${a.step} of ${f.slug}`, text: `${teamName(project, a.team)} finished ${a.from}. You do not wait for the other teams.`, brief: `Go on with ${shortStep(a.step)}`, why: "you do not wait for the other teams" });
     // The current step's result is only in this machine's clone of the team's repository: nobody else sees it yet.
     if (f.localOnly && me.roles.includes("dev") && me.team) {
