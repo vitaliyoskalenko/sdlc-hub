@@ -20,6 +20,11 @@ export interface ToolContext {
   assistant: Assistant;
   saver: (user: string) => Saver;
   now: () => Date;
+  /**
+   * Takes the newest main into the checkout before a tool reads or judges a feature's progress: somebody's sign-off a
+   * minute ago must not read as missing. Answers with why the checkout may be old, when it could not.
+   */
+  refresh?: () => Promise<string | undefined>;
   /** Records a stage event for hub-state (queued on the machine, pushed when it can be). */
   record?: (slug: string, e: { step: string; event: "started" | "finished"; role: string; assistant: Assistant; at: string }) => void;
   /** The person's assistant and its tools, as hub tools prints them; and the fix of one check. */

@@ -5,9 +5,9 @@ import { createHubMcp, type ToolContext } from "../src/index.ts";
 
 const ctx = { open: () => ({ root: "", view: null as never, issues: [{ level: "error", file: ".hub/config.yaml", message: "The file is missing" }] }), user: () => "olena.k", assistant: "claude", saver: () => null as never, now: () => new Date() } as ToolContext;
 
-async function connect() {
+async function connect(more: Partial<ToolContext> = {}) {
   const [a, b] = InMemoryTransport.createLinkedPair();
-  await createHubMcp(ctx).connect(a);
+  await createHubMcp({ ...ctx, ...more }).connect(a);
   const client = new Client({ name: "test", version: "1" });
   await client.connect(b);
   return client;
@@ -26,5 +26,15 @@ describe("the hub MCP server", () => {
     const r = await client.callTool({ name: "hub_status", arguments: {} });
     expect(r.isError).toBe(true);
     expect((r.content as { text: string }[])[0]!.text).toContain(".hub/config.yaml: The file is missing");
+  });
+  it("takes the newest main before it says where a feature is, and says so when it could not", async () => {
+    const order: string[] = [];
+    const client = await connect({
+      open: () => (order.push("read"), ctx.open()),
+      refresh: async () => (order.push("pull"), "This answer may be old: the git host did not answer."),
+    });
+    const r = await client.callTool({ name: "hub_next", arguments: { slug: "a" } });
+    expect(order).toEqual(["pull", "read"]);
+    expect((r.content as { text: string }[])[0]!.text).toMatch(/The file is missing\n\nThis answer may be old: the git host did not answer\.$/);
   });
 });

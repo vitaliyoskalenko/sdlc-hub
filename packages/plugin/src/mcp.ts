@@ -18,6 +18,12 @@ const releaseItems = [
 
 export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
   const server = new McpServer({ name: "hub", version });
+  /** The answer from the newest main, and a line under it when the checkout could not take it. */
+  const fresh = async (answer: () => ToolResult | Promise<ToolResult>) => {
+    const old = await ctx.refresh?.().catch(() => undefined);
+    const r = await answer();
+    return text(old ? { ...r, text: `${r.text}\n\n${old}` } : r);
+  };
 
   server.registerTool(
     "hub_status",
@@ -27,7 +33,7 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       inputSchema: z.object({ slug: slug.optional() }),
       annotations: { readOnlyHint: true },
     },
-    async ({ slug: s }) => text(hubStatus(ctx, s)),
+    async ({ slug: s }) => fresh(() => hubStatus(ctx, s)),
   );
 
   server.registerTool(
@@ -39,7 +45,7 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       inputSchema: z.object({ slug: slug.optional(), step: step.optional() }),
       annotations: { readOnlyHint: false, destructiveHint: false },
     },
-    async ({ slug: s, step: st }) => text(hubNext(ctx, s, st)),
+    async ({ slug: s, step: st }) => fresh(() => hubNext(ctx, s, st)),
   );
 
   server.registerTool(
@@ -73,7 +79,7 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       inputSchema: z.object({ step, slug }),
       annotations: { destructiveHint: false },
     },
-    async ({ step: st, slug: s }) => text(await hubSignoff(ctx, st, s, "pass")),
+    async ({ step: st, slug: s }) => fresh(() => hubSignoff(ctx, st, s, "pass")),
   );
 
   server.registerTool(
@@ -84,7 +90,7 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       inputSchema: z.object({ step, slug, reason: z.string().min(1).describe("What has to change, in the person's words") }),
       annotations: { destructiveHint: false },
     },
-    async ({ step: st, slug: s, reason }) => text(await hubSignoff(ctx, st, s, "return", reason)),
+    async ({ step: st, slug: s, reason }) => fresh(() => hubSignoff(ctx, st, s, "return", reason)),
   );
 
   server.registerTool(
@@ -96,7 +102,7 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       inputSchema: z.object({ step, slug }),
       annotations: { destructiveHint: false },
     },
-    async ({ step: st, slug: s }) => text(await hubSignoff(ctx, st, s, "confirm")),
+    async ({ step: st, slug: s }) => fresh(() => hubSignoff(ctx, st, s, "confirm")),
   );
 
   server.registerTool(
@@ -126,7 +132,7 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       inputSchema: z.object({ slug }),
       annotations: { readOnlyHint: true },
     },
-    async ({ slug: s }) => text(hubCases(ctx, s)),
+    async ({ slug: s }) => fresh(() => hubCases(ctx, s)),
   );
 
   server.registerTool(
@@ -163,7 +169,7 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       inputSchema: z.object({ slug }),
       annotations: { readOnlyHint: true },
     },
-    async ({ slug: s }) => text(await hubQa(ctx, s)),
+    async ({ slug: s }) => fresh(() => hubQa(ctx, s)),
   );
 
   const verdict = z.object({
@@ -202,7 +208,7 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       inputSchema: z.object({ slug }),
       annotations: { readOnlyHint: true },
     },
-    async ({ slug: s }) => text(await hubRelease(ctx, s)),
+    async ({ slug: s }) => fresh(() => hubRelease(ctx, s)),
   );
 
   server.registerTool(
@@ -269,7 +275,7 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       inputSchema: z.object({ step: z.string(), slug, reason: z.string().min(1).describe("Why nothing had to change, in the person's words") }),
       annotations: { destructiveHint: false },
     },
-    async ({ step: st, slug: s, reason }) => text(await hubSignoff(ctx, st, s, "reply", reason)),
+    async ({ step: st, slug: s, reason }) => fresh(() => hubSignoff(ctx, st, s, "reply", reason)),
   );
 
   server.registerTool(
@@ -389,7 +395,7 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       inputSchema: z.object({ slug }),
       annotations: { readOnlyHint: true },
     },
-    async ({ slug: s }) => text(hubCopyPlan(ctx, s)),
+    async ({ slug: s }) => fresh(() => hubCopyPlan(ctx, s)),
   );
 
   return server;

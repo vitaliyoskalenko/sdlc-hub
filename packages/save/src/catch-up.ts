@@ -68,9 +68,9 @@ export function pullMain(root: string, remote = "origin", target = "main"): Prom
     .then((e) => (e ? { result: "offline" as const, detail: e.split("\n").at(-1) ?? "" } : catchUpMain(root, remote, target)));
 }
 
-/** What a person reads when the checkout could not follow main. */
-export function staleText(r: Awaited<ReturnType<typeof pullMain>>): string | undefined {
-  const old = "This page may be old: ";
+/** What a person reads when the checkout could not follow main; what names the thing they are reading. */
+export function staleText(r: Awaited<ReturnType<typeof pullMain>>, what = "This page"): string | undefined {
+  const old = `${what} may be old: `;
   if (r.result === "offline") return `${old}the git host did not answer. Check your network, then your git sign-in.`;
   if (r.result === "own-changes") return `${old}you changed files that have a newer version. Save or undo your changes, then run hub sync.`;
   if (r.result === "other-branch") return `${old}your checkout is on ${r.branch}, not on main.`;

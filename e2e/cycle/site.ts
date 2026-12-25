@@ -19,8 +19,11 @@ try {
   const cookie = (await fetch(`${base}/`)).headers.get("set-cookie")!.split(";")[0]!;
   const headers = { cookie, origin: base, "content-type": "application/json" };
   const r = await fetch(`${base}/api/actions/${action}`, { method: "POST", headers, body: json ?? "{}" });
-  const out = (await r.json()) as { save?: { branch: string; state: string; mr?: { iid: number } }; error?: string; findings?: { path: string; reason: string }[] };
-  if (!out.save) {
+  const out = (await r.json()) as { save?: { branch: string; state: string; mr?: { iid: number } }; at?: string; text?: string; error?: string; findings?: { path: string; reason: string }[] };
+  if (!out.save && out.at) {
+    // A settled question is a commit on the team's branch, not a merge request in product-specs.
+    console.log(`${user} · ${action}: ${out.text ?? "done"} (${out.at.slice(0, 10)})`);
+  } else if (!out.save) {
     console.log(`${user} · ${action}: refused: ${out.error}${(out.findings ?? []).map((f) => `\n- ${f.path}: ${f.reason}`).join("")}`);
     process.exitCode = 1;
   } else {

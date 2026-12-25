@@ -36,7 +36,7 @@ import { applyFix, readiness, readinessLines, type Readiness } from "./readiness
 import { clonesOf, teamRun } from "./team-run.ts";
 import { report, reportTests } from "./report.ts";
 import { createHubMcp, sessionContext, type ToolContext } from "@sdlc-hub/plugin";
-import { createSaver, flushEvents, puller, queueEvent, tokenEnv, writeHubState } from "@sdlc-hub/save";
+import { createSaver, flushEvents, puller, queueEvent, staleText, tokenEnv, writeHubState } from "@sdlc-hub/save";
 import { gitCredentials, setupHandler } from "./setup.ts";
 import { hostSaves } from "./host-saves.ts";
 import { WEB_ASSETS } from "./web-assets.ts";
@@ -392,10 +392,13 @@ function pluginContext(f: Record<string, string>): ToolContext {
   const root = topLevel(process.env["CLAUDE_PROJECT_DIR"] ?? process.cwd());
   if (!root) throw new Error("The hub plugin runs inside the product-specs checkout.");
   const assistant = f["assistant"] === "codex" || f["assistant"] === "cursor" ? f["assistant"] : "claude";
+  // A checkout without a remote (a demo, a first look) has nothing newer to take.
+  const pulls = spawnSync("git", ["remote", "get-url", "origin"], { cwd: root }).status === 0 ? puller(root) : undefined;
   return {
     open: () => openProject(root),
     user: () => personOf(root, openProject(root).project?.roles),
     assistant,
+    ...(pulls ? { refresh: async () => staleText(await pulls.pull(), "This answer") } : {}),
     record: eventRecorder(root),
     // The person's assistant and its tools, as hub tools reads them.
     tools: async (server) => {
