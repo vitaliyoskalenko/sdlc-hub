@@ -437,7 +437,7 @@ export interface TeamReleaseRow {
 }
 
 export interface ReleasesInfo {
-  releases: { summary: Summary; release: Omit<ReleaseInfo, "now"> }[];
+  releases: { summary: Summary; release: Omit<ReleaseInfo, "now">; /** Released team by team: the teams at 100% (absent in an older sample). */ out?: { live: number; of: number } | null }[];
   now: string;
   /** Absent in an older sample. */
   teamReleases?: TeamReleaseRow[];

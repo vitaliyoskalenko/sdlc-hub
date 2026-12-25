@@ -45,6 +45,7 @@ One feature (`order-notes`, size M, standard route, a backend and a web team) we
 
 ## Releases per team (revision 103)
 
+- **Many people signing one step at once go in one after another.** Each sign-off waits for the pipeline of the one before: about two minutes each on a busy local GitLab, and none is lost. Grouping them into one merge request is not built.
 - **Not built:** release notes in several languages, a feature switch that turns a part on for all teams at once, a rule that the backend goes out before the apps, and a reason for a lower percent.
 - **`/hub:release` in the assistant** reads a feature that is in team releases, but the releases themselves are edited on the site only.
 

@@ -83,9 +83,9 @@ describe("a feature in team releases", () => {
   it("is out when every team is: until then the step says which team is where and waits on its releaser", () => {
     const one = detect({ ...rel("backend", 100, "2026-10-07T09:00:00Z"), ...rel("web", 10, "2026-10-08T09:00:00Z") });
     expect(one.current).toBe("release");
-    expect(step(one)).toMatchObject({ status: "running", reason: "backend is live; web at 10%", waitingOn: ["bohdan.r"] });
+    expect(step(one)).toMatchObject({ status: "running", reason: "Backend is live; Web at 10%", waitingOn: ["bohdan.r"] });
     expect(one.watch).toBeUndefined();
-    expect(step(detect(rel("backend", 100, "2026-10-07T09:00:00Z"))).reason).toBe("backend is live; web in no release yet");
+    expect(step(detect(rel("backend", 100, "2026-10-07T09:00:00Z"))).reason).toBe("Backend is live; Web in no release yet");
   });
   it("is watched from the last team's 100%, and released after it", () => {
     const all = { ...rel("backend", 100, "2026-10-07T09:00:00Z"), ...rel("web", 100, "2026-10-08T09:00:00Z") };

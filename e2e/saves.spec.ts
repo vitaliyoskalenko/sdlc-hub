@@ -534,6 +534,10 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator('[data-feature-team="android"]')).toContainText("2.32.0");
     await expect(page.locator('[data-feature-team="ios"]')).toContainText("in no release yet");
     await expect(page.locator("#rollout")).toHaveCount(0);
+    // One line for the feature: how many of its teams are live, not the percent of the slowest.
+    await page.goto(`${DEMO}/releases?as=bohdan.r`);
+    await expect(page.locator('#releases tr[data-release="tasks-issues"]')).toContainText(/0 of \d teams live/);
+    await expect(page.locator('#releases tr[data-release="tasks-issues"]')).toContainText("Android 2.32.0");
     await page.goto(`${DEMO}/releases/android-2-32-0?as=bohdan.r`);
     await expect(page.locator("#tr-text")).toHaveAttribute("readonly", "");
     await page.goto(`${DEMO}/releases/android-2-32-0?as=andrii.p`);

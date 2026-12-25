@@ -814,8 +814,8 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     if (who.length) s.waitingOn = who;
     if (!inReleases) return;
     delete s.by;
-    const at = (p: (typeof parts)[number]) => (p.release ? (p.release.rollout?.stage ? `${p.team} at ${p.release.rollout.stage}%` : `${p.team} in ${p.release.version}, not out yet`) : `${p.team} in no release yet`);
-    s.reason = [...parts.filter((p) => !left.includes(p)).map((p) => `${p.team} is live`), ...left.map(at)].join("; ");
+    const at = (p: (typeof parts)[number]) => (p.release ? (p.release.rollout?.stage ? `${teamNamed(p.team)} at ${p.release.rollout.stage}%` : `${teamNamed(p.team)} in ${p.release.version}, not out yet`) : `${teamNamed(p.team)} in no release yet`);
+    s.reason = [...parts.filter((p) => !left.includes(p)).map((p) => `${teamNamed(p.team)} is live`), ...left.map(at)].join("; ");
   });
 
   // A step that waits on the tasks (implement): on each owner of an open task, on the lead for the tasks without one

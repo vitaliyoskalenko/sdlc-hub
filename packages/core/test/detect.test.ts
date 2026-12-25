@@ -179,7 +179,7 @@ describe("verify while QA's bugs are being fixed", () => {
   const f = fixtures["demo"]!;
   const slug = "tasks-issues";
   const dir = `docs/features/${slug}`;
-  const at = (bug: string, open: string[] = [], returned = false) => {
+  const at = (bug: string, open: string[] = [], returned: false | "qa-final" | "accept" = false) => {
     const base = detectFeature(loadProject(viewOf(f).specs).value!, viewOf(f), slug);
     const kinds = platformsOf(loadProject(viewOf(f).specs).value!.config, base);
     const criteria = verificationMatrix(viewOf(f).specs, slug, kinds).criteria.map((c) => c.id);
@@ -190,7 +190,7 @@ describe("verify while QA's bugs are being fixed", () => {
     const signed = `${dir}/hub/signoffs.yaml`;
     // The sample feature was returned once: without it unless the test asks.
     main[signed] = (main[signed] ?? "").split(/^(?=- )/m).filter((e) => !/qa-final|step: verify/.test(e)).join("");
-    if (returned) main[signed] = `${main[signed] ?? ""}- { step: qa-final, decision: return, user: iryna.s, at: "2026-10-09T09:00:00Z", reason: "Breaks on a phone", bugs: [BUG-0001], cycle: 1 }\n`;
+    if (returned) main[signed] = `${main[signed] ?? ""}- { step: ${returned}, decision: return, user: ${returned === "accept" ? "olena.k" : "iryna.s"}, at: "2026-10-09T09:00:00Z", reason: "Breaks on a phone", ${returned === "accept" ? "" : "bugs: [BUG-0001], "}cycle: 1 }\n`;
     const view = viewOf({ ...f, main });
     const s = detectFeature(loadProject(view.specs).value!, view, slug);
     return { s, verify: s.steps.find((x) => x.id === "verify")!, first: criteria[0]! };
@@ -203,8 +203,10 @@ describe("verify while QA's bugs are being fixed", () => {
     expect(verify).toMatchObject({ status: "running", waitingOn: ["petro.v"], reason: "BUG-0001 to fix, then QA retests" });
     expect(at("retest").verify.waitingOn).toEqual(["iryna.s"]);
     // Returned from the final check: the same, though the cells QA passed before still say pass.
-    expect(at("open", [first], true).verify).toMatchObject({ status: "returned", waitingOn: ["petro.v"], reason: "Breaks on a phone" });
-    expect(at("retest", [], true).verify).toMatchObject({ status: "returned", waitingOn: ["iryna.s"] });
+    expect(at("open", [first], "qa-final").verify).toMatchObject({ status: "returned", waitingOn: ["petro.v"], reason: "Breaks on a phone" });
+    expect(at("retest", [], "qa-final").verify).toMatchObject({ status: "returned", waitingOn: ["iryna.s"] });
+    // Returned by the PO, who names no bug: QA files it, and from then on the team that fixes has the work.
+    expect(at("open", [first], "accept").verify).toMatchObject({ status: "returned", waitingOn: ["petro.v"], reason: "Breaks on a phone" });
     // A cell without a verdict: QA still has something to check.
     expect(at("open", [first]).verify.waitingOn).toEqual(["iryna.s"]);
   });

@@ -2,7 +2,7 @@
 
 import { ServersPage } from "./servers.tsx";
 import { TeamReleases, useReleases } from "./teamrelease.tsx";
-import { Info, Link, Pill, StatusPill, useApp } from "./ui.tsx";
+import { Info, Link, Pill, StatusPill, teamName, useApp } from "./ui.tsx";
 import { hereQuery } from "./where.ts";
 
 const day = (iso: string) => iso.slice(0, 10);
@@ -28,6 +28,7 @@ export function Releases() {
 }
 
 function Rows() {
+  const { project } = useApp();
   const rows = useReleases();
   if (!rows) return <p class="muted">Loading…</p>;
   return (
@@ -53,7 +54,7 @@ function Rows() {
               </tr>
             </thead>
             <tbody>
-              {rows.releases.map(({ summary: f, release: r }) => {
+              {rows.releases.map(({ summary: f, release: r, out }) => {
                 const left = r.watchEnds ? Math.ceil((Date.parse(r.watchEnds) - Date.parse(rows.now)) / 86_400_000) : null;
                 return (
                   <tr key={f.slug} data-release={f.slug}>
@@ -67,9 +68,9 @@ function Rows() {
                       <Pill kind={r.staging?.smoke === "passed" ? "ok" : r.staging?.smoke === "failed" ? "bad" : "mute"}>{r.staging?.smoke ?? "not run"}</Pill>
                     </td>
                     <td class="nw">{r.go ? <Pill kind={r.go.value === "go" ? "ok" : "bad"}>{r.go.value}</Pill> : <span class="muted">not yet</span>}</td>
-                    <td class="rel-ver">{r.versions && Object.keys(r.versions).length ? Object.entries(r.versions).map(([t, v]) => `${t} ${v}`).join(", ") : <span class="muted">none</span>}</td>
-                    <td class="nw">{r.rollout?.stage ?? 0}%</td>
-                    <td class="nw">{r.watchEnds ? (left !== null && left <= 0 ? <Pill kind="ok">over</Pill> : `until ${day(r.watchEnds)}`) : <span class="muted" title="The watch period starts when the rollout reaches 100%">not started</span>}</td>
+                    <td class="rel-ver">{r.versions && Object.keys(r.versions).length ? Object.entries(r.versions).map(([t, v]) => `${teamName(project, t)} ${v}`).join(", ") : <span class="muted">none</span>}</td>
+                    <td class="nw">{out && out.live < out.of ? `${out.live} of ${out.of} teams live` : `${r.rollout?.stage ?? 0}%`}</td>
+                    <td class="nw">{r.watchEnds ? (left !== null && left <= 0 ? <Pill kind="ok">over</Pill> : `until ${day(r.watchEnds)}`) : <span class="muted" title="The watch period starts when every team is at 100%">not started</span>}</td>
                   </tr>
                 );
               })}

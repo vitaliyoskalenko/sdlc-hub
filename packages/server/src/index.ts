@@ -425,7 +425,10 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         const at = project.flow.steps.findIndex((x) => x.id === st.current);
         const released = st.current === "released";
         if (!(released ? !!watchEnds && watchEnds > opened.view.now : from >= 0 && at >= from)) return [];
-        return [{ summary: summary(slug, st, opened), release: { ...rel, watchEnds } }];
+        // Out team by team: how many of its teams are at 100%.
+        const parts = featureReleases(opened.view.specs, slug);
+        const out = parts ? { live: parts.filter((x) => x.release?.rollout?.stage === 100).length, of: parts.length } : null;
+        return [{ summary: summary(slug, st, opened), release: { ...rel, watchEnds }, out }];
       });
       const specs = opened.view.specs;
       const stand = listFeatures(specs).map((slug) => {

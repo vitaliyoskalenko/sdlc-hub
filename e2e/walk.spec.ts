@@ -436,7 +436,8 @@ test("the flow map shows status colours by default, can show roles or the path i
   await expect(page.locator('svg.flow .node.here[data-step="implement"]')).toHaveCount(1);
   await expect(page.locator("#flow-now")).toContainText("now");
   // The legend names only the marks on this diagram.
-  await expect(page.locator("#flow-legend")).toContainText("Waits for a team");
+  await expect(page.locator("#flow-legend")).toContainText("Running");
+  await expect(page.locator("#flow-legend")).not.toContainText("Waits for a team");
   await expect(page.locator("#flow-legend")).not.toContainText("Blocked");
   await page.click('[data-flowlook="roles"]');
   await expect(page.locator("svg.flow")).toHaveClass(/look-roles/);
@@ -455,7 +456,8 @@ test("several teams at one step each have a row, and the diagram tells who build
   const row = page.locator("svg.flow [data-team-row]");
   await expect(row).toHaveCount(4);
   const marks = page.locator('svg.flow [data-step="implement"] [data-team-mark]');
-  expect(await marks.evaluateAll((els) => els.map((e) => e.getAttribute("data-team-mark")))).toEqual(["backend:running", "web:waits", "android:waits", "ios:waits"]);
+  // Each client has a task that waits for the backend, and others it can go on with: it is at work.
+  expect(await marks.evaluateAll((els) => els.map((e) => e.getAttribute("data-team-mark")))).toEqual(["backend:running", "web:running", "android:running", "ios:running"]);
   await expect(page.locator("#flow-teams")).toContainText("4 teams work at the same time");
   // The step's panel says the same in words.
   await page.click('svg.flow [data-step="implement"]');

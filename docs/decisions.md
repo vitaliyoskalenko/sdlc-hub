@@ -26,6 +26,11 @@ One feature with two teams and the real engine, and one with four teams (backend
 - **Why:** QA was told that the tasks were not signed, a minute after they were.
 - **By:** Proposed.
 
+### A feature released by its teams is counted in teams
+- **Decision:** Releases says "2 of 4 teams live" until every team is at 100%, not the percent of the slowest team.
+- **Why:** Order tracking read "0%, not started" while the backend and the web app were live and Android was at 25%.
+- **By:** Proposed.
+
 ### The server check and the deploy are one job
 - **Decision:** The deploy job extends `.hub-server-check` and starts its script with the check.
 - **Why:** As a job of its own, a manual check that must pass blocks the pipeline, so the hub never hears that the tests passed. One that may fail lets the deploy go on.
