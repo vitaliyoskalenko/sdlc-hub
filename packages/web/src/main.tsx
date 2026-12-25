@@ -14,7 +14,8 @@ import { actionsFor, Home, type Action } from "./home.tsx";
 import { People, SetupScript } from "./people.tsx";
 import { Settings } from "./settings.tsx";
 import { Releases } from "./releases.tsx";
-import { GuideDoc, Help } from "./guides.tsx";
+import { GuideDoc } from "./guides.tsx";
+import { Help } from "./helppage.tsx";
 import { TaskPage } from "./task.tsx";
 import "./styles.css";
 import { PersonPicker, SidePanel } from "./panel.tsx";
@@ -268,7 +269,7 @@ function Root() {
   };
   const actions = acts?.length ?? 0;
   // Which item of the side panel is the page's.
-  const at: Partial<Record<Route["page"], string>> = { feature: "features", adopt: "features", script: "people", "guide-doc": "help" };
+  const at: Partial<Record<Route["page"], string>> = { feature: "features", adopt: "features", script: "people", "guide-doc": "help", guide: "help" };
 
   return (
     <App.Provider value={state}>

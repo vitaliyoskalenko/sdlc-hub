@@ -58,7 +58,6 @@ export function SidePanel({ page, live, actions, setParam }: { page: string; liv
     <a
       class="nb"
       data-page={id}
-      id={id === "guide" ? "guidebtn" : undefined}
       href={href(path)}
       title={small ? label : undefined}
       aria-label={count ? `${label}, ${count}` : label}
@@ -94,7 +93,6 @@ export function SidePanel({ page, live, actions, setParam }: { page: string; liv
         {item("/people", "people", "Team")}
         {item("/settings", "settings", "Settings")}
         <hr />
-        {item("/guide", "guide", "Your guide")}
         {item("/help", "help", "Help")}
       </nav>
       <div class="side-foot">

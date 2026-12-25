@@ -6,18 +6,19 @@ import { api, type DelegatedTask, type FeatureDetail, type FlowStep, type StepSt
 import { FlowMap, LOOKS, useFlowLook } from "./flowmap.tsx";
 import { teamsAt } from "./flowteams.ts";
 import { RunButton } from "./console.tsx";
-import { engineCmd, hubCmd, roleOf, STATUS, STEP } from "./text.ts";
+import { actionsFor } from "./home.tsx";
+import { engineCmd, hubCmd, roleOf, shortStep, STATUS, STEP } from "./text.ts";
 import { Costs } from "./costs.tsx";
 import { ContractCard } from "./contract.tsx";
 import { ConnectCard } from "./connect.tsx";
 import { Documents } from "./documents.tsx";
 import { QA } from "./qa.tsx";
-import { causeText, RecheckCard, recheckDoc, recheckFor, recheckList } from "./recheck.tsx";
+import { causeText, RecheckCard, recheckDoc, recheckList } from "./recheck.tsx";
 import { Release } from "./release.tsx";
 import { SharedFilesCard } from "./shared.tsx";
-import { asksMe, dueBy, DueWarning, QuestionsCard } from "./questions.tsx";
+import { dueBy, DueWarning, QuestionsCard } from "./questions.tsx";
 import { PendingList, SaveNote, SaveState, sentDecision, SignoffBox, useAction, usePending } from "./saves.tsx";
-import { Cmd, CopyButton, hostFileUrl, jiraKey, Link, names, Pill, personName, RoleChip, signersText, StatusPill, teamName, useApp, waitText, WatchText } from "./ui.tsx";
+import { Cmd, CopyButton, hostFileUrl, Info, jiraKey, Link, names, Pill, personName, RoleChip, signersText, StatusPill, teamName, useApp, waitText, WatchText } from "./ui.tsx";
 
 
 /** Steps recorded on the QA or Release screen. */
@@ -107,9 +108,13 @@ export function Feature({ slug, tab, params }: { slug: string; tab: string; para
           <div>
             <h1>{f.title}</h1>
             <p class="sub">
-              <code>{slug}</code> · size {f.size ?? "not set"} · route {f.route}
-              {f.routeDefaulted ? " (no .route: counts as standard)" : ""} · owner {feature ? personName(project, feature.owner) : "unknown"} · {f.progress}% done
-              {feature?.ui === false ? " · no user interface" : ""}
+              <code>{slug}</code> · {f.size ? `size ${f.size}` : "size not set"} · {f.route} · {feature ? personName(project, feature.owner) : "owner unknown"} · {f.progress}% done
+              {feature?.ui === false ? " · no user interface" : ""}{" "}
+              <Info label="About these words" id="feature-info">
+                <span>The size and the route come from the spec. The route decides which steps are skipped.</span>
+                {f.routeDefaulted && <span>There is no .route file: it counts as standard.</span>}
+                <span>The person is the feature's owner, the PO.</span>
+              </Info>
             </p>
           </div>
           <div class="row">
@@ -147,7 +152,7 @@ export function Feature({ slug, tab, params }: { slug: string; tab: string; para
           <FigmaPageForm slug={slug} title={f.title} page={links.figma ?? ""} close={() => setEditing(false)} />
         ))}
         <PendingList saves={detailsPending} />
-        <NowStrip f={f} detail={d} tab={tab} />
+        <NowStrip f={f} detail={d} />
         {notes.length > 0 && (
           <details class="more notes">
             <summary>
@@ -214,31 +219,17 @@ function QuestionsTab({ detail }: { detail: FeatureDetail }) {
   return <QuestionsCard detail={detail} />;
 }
 
-function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: string }) {
-  const { me, project, go, saves } = useApp();
-  if (f.released)
+/** Where the feature is and what the person does: one line, one button; what else is known unfolds. */
+function NowStrip({ f, detail }: { f: Summary; detail: FeatureDetail }) {
+  const { me, project, saves, openTask } = useApp();
+  if (f.released || f.watch)
     return (
-      <div class="now">
+      <div class="now" id={f.released ? undefined : "now-watch"}>
         <div class="now-m">
-          <span class="k">Now</span>
-          <span class="row">
-            <Pill kind="ok">Released</Pill>
-            <span>Nothing is waiting.</span>
-          </span>
+          {f.released ? <Pill kind="ok">Released</Pill> : <Pill kind="info">Watching</Pill>}
+          {f.watch ? <WatchText w={f.watch} /> : <b>Live for everyone</b>}
         </div>
-      </div>
-    );
-  if (f.watch)
-    return (
-      <div class="now" id="now-watch">
-        <div class="now-m">
-          <span class="k">Now</span>
-          <span class="row">
-            <Pill kind="info">Watching</Pill>
-            <WatchText w={f.watch} />
-          </span>
-        </div>
-        <span class="muted">Nothing for you to do here now</span>
+        <span class="muted">Nothing for you</span>
       </div>
     );
   const steps = project.flow.steps;
@@ -249,122 +240,84 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
   const sent = sentDecision(saves, f.slug, f.current);
   // QA is done for now and a team fixes: the step is still QA's, the wait is not.
   const fixing = f.current === "verify" && f.waitingOn.length > 0 && f.waitingOn.every((u) => (f.bugWork ?? []).some((b) => !b.fixed && b.lead === u));
-  const mine = !sent && (f.waitingOn.includes(me.user) || (!fixing && me.roles.includes(role) && !(f.status === "running" && f.waitingOn.length)));
-  // A document of theirs built on an older spec: the person's move even when the current step is someone else's.
-  const myRed = f.redCi.some((x) => x.lead === me.user);
-  const myBugs = (f.bugWork ?? []).some((b) => (b.fixed ? me.roles.includes("qa") : b.lead === me.user));
-  const myRecheck = f.rechecks.find((r) => recheckFor(me, project, r) === "owner");
-  // An earlier step of theirs that came back: a changed document to sign again, or a return to rework.
+  // The same first action as on Home, so both pages ask for the same thing.
+  const act = actionsFor(me, project, [f], saves)[0];
   const cameBack = (f.earlier ?? []).filter((e) => !sentDecision(saves, f.slug, e.step));
-  const myEarlier = cameBack.find((e) => e.waitingOn.includes(me.user));
-  // Questions that name them wait for them too, whoever has the step.
-  const myQuestions = detail.state.questions.filter(asksMe(me)).length;
-  const lead = sent ? "" : fixing ? "Waits for " : f.status === "signoff" ? "Waiting for the sign-off of " : f.status === "returned" ? "Returned to " : "With ";
   // A gate that waits says whether one of the people is enough or each must sign.
   const gateBy = detail.awaiting.includes(f.current) ? (steps[i]?.gate?.by ?? "role") : undefined;
-  const who = f.waitingOn.length ? (gateBy && !fixing ? signersText(project, f.waitingOn, gateBy) : names(project, f.waitingOn)) : f.by ? names(project, [f.by]) : "";
-  return (
-    <div class={`now${mine || myEarlier || myRed || myBugs || myRecheck || myQuestions ? " mine" : ""}`}>
-      <div class="now-m">
-        <span class="k">Now</span>
-        <span class="row">
-          <RoleChip role={role} />
-          <b>
-            step {i + 1} of {steps.length} · {f.current}
-          </b>
-          {f.changesAsked.length ? <Pill kind="bad">Changes asked</Pill> : <StatusPill status={f.status} />}
-        </span>
-        <span class="muted" id={sent ? "now-sent" : undefined}>
-          {sent ? `Your ${sent.meta?.["decision"] === "return" ? "return" : "sign-off"} is waiting to merge` : `${lead}${roleOf(fixing ? "dev" : role).n}${who ? ` (${who})` : ""}`}
-          {f.reason && !sent ? ` · ${f.reason}` : ""}
-          {next && sent?.meta?.["decision"] !== "return" ? ` · then step ${steps.indexOf(next) + 1}, ${next.id}` : ""}
-        </span>
-        {f.redCi.map((x) => (
-          <span key={x.team} class="waitline" data-red-ci={x.team}>
-            {teamName(project, x.team)}'s latest pipeline is red{x.lead ? `: ${personName(project, x.lead)} fixes it` : ""}
-            {x.url && (
-              <>
-                {" · "}
-                <a href={x.url} target="_blank" rel="noopener noreferrer">
-                  read the log ↗
-                </a>
-              </>
-            )}
-          </span>
-        ))}
-        {(f.bugWork ?? []).map((b) => (
-          <span key={b.id} class="waitline" data-bug-work={b.id}>
-            {b.id} {b.fixed ? "is fixed: QA retests it" : `is ${teamName(project, b.team)}'s to fix${b.lead ? `: ${personName(project, b.lead)}` : ""}`}
-          </span>
-        ))}
-        {f.crossWaits.map((w) => (
-          <span key={w.on} class="waitline">
-            {waitText(project, w)}
-          </span>
-        ))}
-        {cameBack.map((e) => (
-          <span class="recheckline" key={e.step} data-came-back={e.step}>
-            {"\u21BB"} {e.step} (step {steps.findIndex((s) => s.id === e.step) + 1}) {e.status === "signoff" ? "changed after its sign-off: it waits for" : "was returned to"} {names(project, e.waitingOn)}
-          </span>
-        ))}
-        {f.rechecks.length > 0 && (
-          <span class="recheckline" id="now-recheck">
+  const people = f.waitingOn.length ? f.waitingOn : f.by ? [f.by] : [];
+  const who = !people.length ? roleOf(fixing ? "dev" : role).n : gateBy && !fixing ? signersText(project, people, gateBy) : people.length > 2 ? `${names(project, people.slice(0, 2))} +${people.length - 2}` : names(project, people);
+  const told = fixing || f.status === "signoff" ? `Waits for ${who}` : f.status === "returned" ? `Returned to ${who}` : f.status === "running" ? `With ${who}` : `${STATUS[f.status][1]}: ${who}`;
+  const lines = [
+    ...f.crossWaits.map((w) => (
+      <span key={w.on} class="waitline">
+        {waitText(project, w)}
+      </span>
+    )),
+    ...f.redCi.map((x) => (
+      <span key={`ci-${x.team}`} class="waitline" data-red-ci={x.team}>
+        {teamName(project, x.team)}'s latest pipeline is red{x.lead ? `: ${personName(project, x.lead)} fixes it` : ""}
+        {x.url && (
+          <>
+            {" · "}
+            <a href={x.url} target="_blank" rel="noopener noreferrer">
+              read the log ↗
+            </a>
+          </>
+        )}
+      </span>
+    )),
+    ...(f.bugWork ?? []).map((b) => (
+      <span key={b.id} class="waitline" data-bug-work={b.id}>
+        {b.id} {b.fixed ? "is fixed: QA retests it" : `is ${teamName(project, b.team)}'s to fix${b.lead ? `: ${personName(project, b.lead)}` : ""}`}
+      </span>
+    )),
+    ...(f.reason && !sent ? [<span key="reason">{f.reason}</span>] : []),
+    ...cameBack.map((e) => (
+      <span class="recheckline" key={e.step} data-came-back={e.step}>
+        {"\u21BB"} {shortStep(e.step)} (step {steps.findIndex((s) => s.id === e.step) + 1}) {e.status === "signoff" ? "changed after its sign-off: it waits for" : "was returned to"} {names(project, e.waitingOn)}
+      </span>
+    )),
+    ...(f.rechecks.length
+      ? [
+          <span class="recheckline" key="recheck" id="now-recheck">
             {"\u21BB"} To recheck: {recheckList(project, f.slug, f.rechecks)} · {causeText(project, f.slug, f.rechecks[0]!).split("; ")[0]}
-          </span>
-        )}
+          </span>,
+        ]
+      : []),
+  ];
+  return (
+    <div class={`now${act ? " mine" : ""}`} data-now-step={f.current}>
+      <div class="now-m">
+        {f.changesAsked.length ? <Pill kind="bad">Changes asked</Pill> : <StatusPill status={f.status} />}
+        <b class="now-h" id={act ? "now-act" : undefined}>
+          {act?.brief ?? (sent ? "Nothing else from you" : told)}
+        </b>
+        <span class="muted">
+          {i + 1} {shortStep(f.current)}
+          {next && sent?.meta?.["decision"] !== "return" ? `, then ${steps.indexOf(next) + 1} ${shortStep(next.id)}` : ""}
+          {act && !sent && !(f.waitingOn.length === 1 && f.waitingOn[0] === me.user) ? ` · ${told}` : ""}
+        </span>
+        {sent && <span id="now-sent">Your {sent.meta?.["decision"] === "return" ? "return" : "sign-off"} is waiting to merge</span>}
       </div>
-      <div class="row">
-        {myEarlier ? (
-          <>
-            <b>Your move</b>
-            <button type="button" class="btn pri sm" id="now-came-back" onClick={() => go(`/features/${f.slug}`, { step: myEarlier.step })}>
-              {myEarlier.status === "signoff" ? `Sign off ${myEarlier.step} again` : `Rework ${myEarlier.step}`}
-            </button>
-          </>
-        ) : mine ? (
-          <>
-            <b>Your move</b>
-            {tab !== "flow" && (
-              <button type="button" class="btn pri sm" onClick={() => go(`/features/${f.slug}`, { step: f.current })}>
-                Open the step
-              </button>
-            )}
-          </>
-        ) : myRed ? (
-          <>
-            <b>Your move</b>
-            <span class="muted">Fix the red pipeline</span>
-          </>
-        ) : myBugs ? (
-          <>
-            <b>Your move</b>
-            <button type="button" class="btn pri sm" id="now-bugs" onClick={() => go(`/features/${f.slug}/qa`)}>
-              {me.roles.includes("qa") ? "Retest" : "Fix"} {(f.bugWork ?? []).filter((b) => (b.fixed ? me.roles.includes("qa") : b.lead === me.user)).map((b) => b.id).join(", ")}
-            </button>
-          </>
-        ) : myRecheck ? (
-          <>
-            <b>Your move</b>
-            <button type="button" class="btn pri sm" id="now-recheck-open" onClick={() => go(`/features/${f.slug}`, { step: myRecheck.step })}>
-              Recheck {recheckDoc(project, f.slug, myRecheck)}
-            </button>
-          </>
-        ) : sent ? (
-          <>
-            <SaveState save={sent} />
-            {sent.state === "queued" ? <SaveNote save={sent} /> : <span class="muted">Nothing else is needed from you</span>}
-          </>
-        ) : myQuestions ? (
-          <>
-            <b>Your move</b>
-            <button type="button" class="btn pri sm" id="now-questions" onClick={() => go(`/features/${f.slug}/questions`)}>
-              Answer {myQuestions} question{myQuestions === 1 ? "" : "s"}
-            </button>
-          </>
-        ) : (
-          <span class="muted">Nothing for you to do here now</span>
-        )}
-      </div>
+      {act ? (
+        <button type="button" class="btn pri" id="now-open" onClick={() => openTask(act)}>
+          Open the task
+        </button>
+      ) : (
+        <span class="muted">Nothing for you</span>
+      )}
+      {lines.length > 0 && (
+        <div class="now-more">
+          {lines[0]}
+          {lines.length > 1 && (
+            <details class="more">
+              <summary>{lines.length - 1} more</summary>
+              <div>{lines.slice(1)}</div>
+            </details>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -532,23 +485,23 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
   return (
     <>
       <div class={`sd role-${roleOf(s.role).css}`}>
-        <div class="row">
-          <RoleChip role={s.role} text={roleOf(s.role).n} />
-          <span class="muted">
-            Step {n} of {steps.length}
+        <div class="row sp">
+          <span class="row">
+            <h3 id="steph">
+              {n}. {text?.title ?? id}
+            </h3>
+            <Info label="About this step" id="step-info">
+              <span>{text?.what ?? ""}</span>
+              {text && <span>Runs in {text.where}.</span>}
+              <span class="muted">{s.kind === "engine" ? "An engine stage, done with the assistant" : "A hub step"}{s.llm ? "." : ", without the LLM."}</span>
+            </Info>
           </span>
-          <span class="tag">{s.kind === "engine" ? "engine stage" : "hub step"}</span>
-          {!s.llm && <span class="tag">no LLM</span>}
-          {watching ? <Pill kind="info">Watching</Pill> : st.changesAsked?.length ? <Pill kind="bad">Changes asked</Pill> : <StatusPill status={st.status} />}
+          <span class="row">
+            <RoleChip role={s.role} text={roleOf(s.role).n} />
+            <code>{id}</code>
+            {watching ? <Pill kind="info">Watching</Pill> : st.changesAsked?.length ? <Pill kind="bad">Changes asked</Pill> : <StatusPill status={st.status} />}
+          </span>
         </div>
-        <h3 id="steph">{text?.title ?? id}</h3>
-        <p>{text?.what ?? ""}</p>
-        {text && (
-          <div class="row">
-            <span class="k">Runs in</span>
-            <span class="rl">{text.where}</span>
-          </div>
-        )}
       </div>
       {decideFirst && decision}
       <SharedFilesCard detail={detail} step={id} />

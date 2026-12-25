@@ -21,7 +21,7 @@ const now = (page: Page) => page.locator(".now");
 test("a feature goes from staging to released on the site", async ({ page }) => {
   test.setTimeout(240_000);
   await open(page, "bohdan.r", "");
-  await expect(now(page)).toContainText("staging");
+  await expect(now(page)).toHaveAttribute("data-now-step", "staging");
 
   // Ops: the smoke check passed on staging.
   await open(page, "bohdan.r", "release");

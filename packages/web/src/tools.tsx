@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import { api, type ReadyCheck } from "./api.ts";
 import { useConsole } from "./console.tsx";
 import { ASSISTANTS } from "./text.ts";
-import { Cmd, Pill, showToast, useApp } from "./ui.tsx";
+import { Cmd, Info, Pill, showToast, useApp } from "./ui.tsx";
 
 const KIND: Record<ReadyCheck["kind"], string> = { assistant: "Assistant", signin: "Sign-in", plugin: "Hub commands", engine: "Engine", mcp: "MCP server" };
 
@@ -40,51 +40,62 @@ export function YourTools() {
     setChecking(false);
   };
 
+  const row = (x: ReadyCheck) => {
+    const [kind, label] = state(x);
+    return (
+      <li key={x.id} data-tool={x.id} data-state={x.ok ? "ok" : x.ok === null ? "unknown" : "todo"}>
+        <Pill kind={kind}>{label}</Pill>
+        <div class="toolbody">
+          <span>
+            <b>{x.label}</b> <span class="muted">· {KIND[x.kind]}</span>
+          </span>
+          <span>{x.text}</span>
+          {x.purpose && <span class="muted">For: {x.purpose}</span>}
+          {!x.ok && x.fix && (
+            <span>
+              <button type="button" class="btn sm pri" data-fix={x.id} disabled={busy !== null} onClick={() => void fix(x)}>
+                {busy === x.id ? "Working…" : x.fix}
+              </button>
+            </span>
+          )}
+          {!x.ok && x.copy && <Cmd text={x.copy} run={false} />}
+          {x.kind === "mcp" && !x.ok && x.connect && !x.fix && (
+            <>
+              <span class="muted">Or let the assistant walk you through it and check that it answers:</span>
+              <Cmd text={x.connect} />
+            </>
+          )}
+        </div>
+      </li>
+    );
+  };
+
   return (
     <div class="card" id="your-tools">
       <div class="row spread">
-        <h3>Your tools in {name}</h3>
+        <h2>
+          Your tools in {name}{" "}
+          <Info label="What these are for">
+            <span>What your assistant needs on this machine, and the tools of your role. Each step is told which of them it can use and the feature's links, so you paste nothing.</span>
+            <span>You sign in to each tool from {name}. The hub keeps no password or token.</span>
+          </Info>
+        </h2>
         {c && (
           <button type="button" class="btn sm" id="tools-recheck" disabled={checking} onClick={() => void again()}>
             {checking ? "Checking…" : "Check again"}
           </button>
         )}
       </div>
-      <p class="muted">
-        What your assistant needs for the hub on this machine, and the MCP servers of your role. Each stage is told which of them it can use and the feature's links, so you never paste a link or an issue key. You sign in to each server from {name}: the hub keeps no password or token.
-      </p>
       {r ? (
-        <ul class="gates tools" id="tools-list">
-          {r.checks.map((x) => {
-            const [kind, label] = state(x);
-            return (
-              <li key={x.id} data-tool={x.id} data-state={x.ok ? "ok" : x.ok === null ? "unknown" : "todo"}>
-                <Pill kind={kind}>{label}</Pill>
-                <div class="toolbody">
-                  <span>
-                    <b>{x.label}</b> <span class="muted">· {KIND[x.kind]}</span>
-                  </span>
-                  <span>{x.text}</span>
-                  {x.purpose && <span class="muted">For: {x.purpose}</span>}
-                  {!x.ok && x.fix && (
-                    <span>
-                      <button type="button" class="btn sm pri" data-fix={x.id} disabled={busy !== null} onClick={() => void fix(x)}>
-                        {busy === x.id ? "Working…" : x.fix}
-                      </button>
-                    </span>
-                  )}
-                  {!x.ok && x.copy && <Cmd text={x.copy} run={false} />}
-                  {x.kind === "mcp" && !x.ok && x.connect && !x.fix && (
-                    <>
-                      <span class="muted">Or let the assistant walk you through it and check that it answers:</span>
-                      <Cmd text={x.connect} />
-                    </>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <div id="tools-list">
+          {r.checks.some((x) => !x.ok) && <ul class="gates tools">{r.checks.filter((x) => !x.ok).map(row)}</ul>}
+          {r.checks.some((x) => x.ok) && (
+            <details class="more" open={r.checks.every((x) => x.ok)}>
+              <summary>{r.checks.filter((x) => x.ok).length} ready</summary>
+              <ul class="gates tools">{r.checks.filter((x) => x.ok).map(row)}</ul>
+            </details>
+          )}
+        </div>
       ) : servers.length ? (
         <>
           <ul class="gates tools" id="tools-list">

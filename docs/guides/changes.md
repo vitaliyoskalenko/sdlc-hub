@@ -74,7 +74,7 @@ flowchart TD
 Where you see it:
 
 - **Home.** Your list has one line per document that is yours to recheck. The whole project, at the bottom, counts all of them and opens the features that have them.
-- **The feature.** The Now box says what is to recheck; when one is yours it says Your move, with a button to the step.
+- **The feature.** The box above the tabs says what is to recheck. When one is yours it is named there, with **Open the task**.
 - **The flow diagram.** A step to recheck has an amber ↻ badge, on the row of each team it concerns, in each of the Status, Roles and Done so far views.
 - **The step.** Its panel says what changed and by whom, with the command to run the step again and **No change needed**.
 - **Documents.** The marked documents show needs validation. The PO and the leads see the validation card there.

@@ -31,6 +31,8 @@ for (const vp of VIEWPORTS) {
     let dialogs = 0;
     let tasks = 0;
     const openHelp = async (where: string) => {
+      // The folded commands too.
+      await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>("#main details").forEach((d) => (d.open = true)));
       const n = await page.locator("#main [data-info]").count();
       for (let k = 0; k < n; k++) {
         await page.locator("#main [data-info]").nth(k).click();
@@ -84,10 +86,13 @@ for (const vp of VIEWPORTS) {
         if (vp.name === "phone") await page.click("#menu-toggle");
         await page.click(`.nb[data-page="${id}"]`);
       };
-      await nav("guide");
+      await nav("help");
+      await expect(page.locator("h1")).toHaveText("Help");
+      await check(`${person} help`);
+      await page.click('a.door[href*="/guide"]');
       await expect(page.locator("h1")).toHaveText("Your guide");
       // Your tools fills in once the server has read the assistant: count the help buttons after that.
-      await expect(page.locator('#your-tools [data-tool="assistant"]')).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('#your-tools [data-tool="assistant"]')).toBeAttached({ timeout: 20_000 });
       await check(`${person} guide`);
       await openHelp(`${person} guide`);
 
@@ -181,9 +186,9 @@ for (const vp of VIEWPORTS) {
 test("the page shows what the files say", async ({ page }) => {
   await page.goto("/features/tasks-issues?as=iryna.s");
   await ready(page);
-  await expect(page.locator(".now")).toContainText("step 16 of 20 · verify");
+  await expect(page.locator(".now")).toContainText("16 Check");
   await expect(page.locator(".now")).toContainText("Returned");
-  await expect(page.locator(".now")).toContainText("Your move");
+  await expect(page.locator("#now-act")).toContainText("Retest BUG-0012");
   await page.goto("/features/order-webhooks?as=taras.m");
   await ready(page);
   await expect(page.locator('svg.flow [data-step="ux-flows"]')).toHaveClass(/st-skipped/);
@@ -252,8 +257,11 @@ test("Help lists the guides by who needs them and each role's work, and opens th
   await ready(page);
   await page.click('.nb[data-page="help"]');
   await expect(page.locator("h1")).toHaveText("Help");
-  await expect(page.locator("#help-roles [data-role-help]").first()).toContainText("QA");
-  await expect(page.locator('#help-roles [data-role-help="qa"]')).toContainText("you");
+  // A search over everything Help holds.
+  await page.fill("#help-find", "refused");
+  await expect(page.locator("#help-found .hit").first()).toContainText("My save was refused");
+  await page.fill("#help-find", "");
+  await page.click('a.door[href*="show=setup"]');
   await page.click('#help-everyone a[href*="/guides/people"]');
   await expect(page.locator("#guide h1")).toHaveText("Add people and set up their machines");
   await expect(page.locator(".crumb")).toContainText("Help");
@@ -261,7 +269,7 @@ test("Help lists the guides by who needs them and each role's work, and opens th
 
 test("Help's links open the guide at their section, as the same person", async ({ page }) => {
   for (const [link, heading] of [["Set up your machine", "the-person-runs-the-script"], ["Every day", "every-day"]] as const) {
-    await page.goto("/help?as=iryna.s");
+    await page.goto("/help?as=iryna.s&show=setup");
     await ready(page);
     await page.locator("#help-everyone a", { hasText: link }).click();
     await expect(page.locator("#guide h1")).toHaveText("Add people and set up their machines");
@@ -274,30 +282,35 @@ test("Your guide opens the guide of any role", async ({ page }) => {
   await page.goto("/guide?as=olena.k");
   await ready(page);
   await expect(page.locator("h1")).toHaveText("Your guide");
-  await page.click('[data-guide-role="qa"]');
+  await page.selectOption("#guide-role", "qa");
   await expect(page.locator("h1")).toHaveText("Guide for QA");
   await expect(page.locator("#main")).toContainText("/hub:verify");
-  await page.click('[data-guide-role="po"]');
+  await page.selectOption("#guide-role", "po");
   await expect(page.locator("h1")).toHaveText("Your guide");
 });
 
 test("Help shows the flow, every command, the statuses, the words and what to do when something goes wrong", async ({ page }) => {
-  await page.goto("/help?as=taras.m");
+  await page.goto("/help?as=taras.m&show=lookup");
   await ready(page);
-  await expect(page.locator("#help-flow [data-flow-step]")).toHaveCount(20);
-  await expect(page.locator('#help-flow [data-flow-step="clarify"]')).toContainText("PO");
   await page.locator('#help-commands [data-command="signoff"] button').click();
   await expect(page.locator("dialog[open], .dialog, [role=dialog]").first()).toBeVisible();
   await page.keyboard.press("Escape");
+  await page.click('[data-htab="flow"]');
+  await expect(page.locator("#help-flow [data-flow-step]")).toHaveCount(20);
+  await expect(page.locator('#help-flow [data-flow-step="clarify"]')).toContainText("PO");
+  await page.click('[data-htab="statuses"]');
   await expect(page.locator("#help-statuses")).toContainText("Waiting for sign-off");
-  await expect(page.locator("#help-trouble")).toContainText("My save was refused");
-  await page.locator('#help-roles [data-role-help="qa"]').click();
-  await expect(page.locator("h1")).toHaveText("Guide for QA");
+  await page.click('[data-htab="words"]');
+  await expect(page.locator("#words")).toContainText("hub-guard");
+  await page.goto("/help?as=taras.m&show=wrong");
+  await ready(page);
+  await page.locator("#help-trouble summary", { hasText: "My save was refused" }).click();
+  await expect(page.locator("#help-trouble")).toContainText("the rule it broke");
 });
 
 test("the guides open from Help, with the tokens and permissions, and link to each other", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/help?as=nazar.t");
+  await page.goto("/help?as=nazar.t&show=setup");
   await ready(page);
   await page.click('#help-admin a[href*="/guides/github"]');
   await expect(page.locator("#guide h1")).toHaveText("Install SDLC Hub on GitHub");
@@ -354,7 +367,7 @@ test("keyboard shortcuts open the pages, the search and the help", async ({ page
   await expect(page.locator("#fsearch")).toHaveValue("gh");
   await page.locator("#fsearch").blur();
   await page.keyboard.press("?");
-  await expect(page.locator("h1")).toHaveText("Help");
+  await expect(page.locator("h1")).toHaveText("Look it up");
   await expect(page.locator("#help-keys")).toContainText("Find a feature");
 });
 
@@ -386,7 +399,7 @@ test("on a phone, the flow is a list of steps that opens each one", async ({ pag
   await expect(page.locator(".flowlist [data-flow-item]")).toHaveCount(20);
   await expect(page.locator('.flowlist [data-flow-item="verify"]')).toHaveAttribute("aria-current", "step");
   await page.click('.flowlist [data-flow-item="specify"]');
-  await expect(page.locator("#steppanel")).toContainText("Step 1 of 20");
+  await expect(page.locator("#steppanel")).toContainText("1. Spec from an interview");
 });
 
 test("a released feature's checklist is a record and no longer changes", async ({ page }) => {
@@ -516,8 +529,9 @@ test("after the spec changed, each owner of a step built on it is told: on Home,
   // The designer's move, though the current step is engineering's.
   await page.goto("/features/bulk-order-export?as=daria.l");
   await ready(page);
-  await page.click("#now-recheck-open");
-  await expect(page.locator("#steph")).toHaveText("Screens in every state");
+  await expect(page.locator("#now-act")).toHaveText("Recheck screens.md");
+  await page.click("#now-open");
+  await expect(page.locator("#sheet")).toContainText("AC-04 changed in spec.md");
   await page.goto("/features/bulk-order-export/documents?as=olena.k");
   await ready(page);
   await expect(page.locator("#validate")).toContainText("The spec changed after 7 documents were built on it");
@@ -533,7 +547,7 @@ test("after the spec changed, each owner of a step built on it is told: on Home,
 });
 
 test("the guide on rechecks opens from Help and from a recheck, with its diagrams drawn", async ({ page }) => {
-  await page.goto("/help?as=petro.v");
+  await page.goto("/help?as=petro.v&show=setup");
   await ready(page);
   await page.click('#help-everyone a[href*="/guides/changes"]');
   await expect(page.locator("#guide h1")).toHaveText("When something changes under your step");
@@ -638,7 +652,7 @@ test("before a step starts, its panel warns about the open questions due before 
 });
 
 test("the guide on usage, keys and hub-state opens from Help, with its diagrams drawn", async ({ page }) => {
-  await page.goto("/help?as=nazar.t");
+  await page.goto("/help?as=nazar.t&show=setup");
   await ready(page);
   await page.click('#help-everyone a[href*="/guides/keys"]');
   await expect(page.locator("#guide h1")).toHaveText("Usage, keys and hub-state");

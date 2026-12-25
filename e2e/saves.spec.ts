@@ -57,7 +57,7 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator('[data-save="pending"]')).toContainText("waiting to merge");
     // While it merges, the Now strip no longer asks her to sign off.
     await expect(page.locator("#now-sent")).toContainText("Your sign-off is waiting to merge");
-    await expect(page.locator(".now")).not.toContainText("Your move");
+    await expect(page.locator(".now")).not.toContainText("Sign off");
     await expect(page.locator(".sd")).toContainText("Done", { timeout: 20_000 });
     await expect(page.locator("#signoff")).toHaveCount(0);
     await expect(page.locator(".kv")).toContainText("Olena K.");
@@ -347,9 +347,11 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator("#workas option")).toHaveText(["Project manager", "QA"]);
     await page.selectOption("#workas", "qa");
     await expect(page.locator("#main")).toContainText("in a second QA cycle");
-    await page.click("#guidebtn");
-    await expect(page.locator("#other-roles")).toContainText("You also work as");
-    await page.locator("#other-roles button").click();
+    await page.click('.nb[data-page="help"]');
+    await page.click('a.door[href*="/guide"]');
+    // The guide of the other role they have: they work as it from then on.
+    await expect(page.locator("#guide-role option", { hasText: ", you" })).toHaveCount(2);
+    await page.selectOption("#guide-role", "pm");
     await expect(page.locator("#workas")).toHaveValue("pm");
   });
 

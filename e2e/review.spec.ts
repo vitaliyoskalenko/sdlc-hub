@@ -72,15 +72,16 @@ test("the Now strip agrees with the map on every feature", async ({ page }) => {
       await expect(page.locator('svg.flow [data-step="release"]')).toHaveClass(/st-done/);
       continue;
     }
-    const m = /step (\d+) of 20 · ([a-z-]+)/.exec(now)!;
-    expect(m, slug).not.toBeNull();
+    const step = (await page.locator(".now").getAttribute("data-now-step"))!;
+    const place = /(\d+) \w+.*, then \d+/.exec(now)!;
+    expect(place, slug).not.toBeNull();
     const label = await page.locator(".now .pill").first().innerText();
     const status = LABEL_TO_STATUS[label.trim()];
-    const node = page.locator(`svg.flow [data-step="${m[2]}"]`);
+    const node = page.locator(`svg.flow [data-step="${step}"]`);
     await expect(node, slug).toHaveClass(new RegExp(`st-${status}`));
     // The step's place on the map is the number in the strip.
     const ids = await page.locator("svg.flow [data-step]").evaluateAll((els) => els.map((e) => e.getAttribute("data-step")));
-    expect(ids.indexOf(m[2]!) + 1, slug).toBe(Number(m[1]));
+    expect(ids.indexOf(step) + 1, slug).toBe(Number(place[1]));
     // The step panel opens on the same step with the same status.
     await expect(page.locator("#steppanel h3")).toBeVisible();
     await expect(page.locator("#steppanel .pill").first()).toHaveText(label.trim());
@@ -186,7 +187,7 @@ test.describe("the task page opens over Home", () => {
     await expect(sheet.locator("#steph")).toHaveCount(0);
     await expect(sheet).not.toContainText("Waiting on");
     await sheet.locator('[data-go="/features/returns-portal"]').click();
-    await expect(page.locator("#steppanel h3")).toHaveText("Closing ambiguities");
+    await expect(page.locator("#steppanel h3")).toHaveText("2. Closing ambiguities");
   });
 
   test("a hint does not open by itself when the task page appears under the resting pointer", async ({ page }) => {
