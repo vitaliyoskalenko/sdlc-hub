@@ -206,6 +206,27 @@ describe("saving from the site", () => {
       expect(`${git(remote, "show", `main:${signoffs}`)}\n`).toBe(`${first}${people.map((p) => entry(p.user)).join("")}`);
     });
 
+    it("is merged when the host merged it in the second the hub moved it onto a newer main", async () => {
+      const { remote, clone } = setup();
+      const a = createSaver({ root: clone, identity: { name: "Petro V.", email: "petro.v@example.com" }, now: () => new Date("2026-10-09T12:00:00Z") });
+      const b = other(remote);
+      const sa = await a.save({ user: "petro.v", label: "a", title: "A", build: () => [{ path: signoffs, next: "- step: review\n  user: petro.v\n" }] });
+      const sb = await b.save({ user: "taras.m", label: "b", title: "B", build: () => [{ path: signoffs, next: "- step: review\n  user: taras.m\n" }] });
+      git(remote, "update-ref", "refs/heads/kept", sa.branch); // the version the host is merging
+      mergeOnRemote(remote, sb.branch);
+      expect(a.refresh()[0]).toMatchObject({ state: "pending", rebased: true });
+      // Now main gets the entry from the earlier version, after Taras's.
+      const w = tmp("hub-late-");
+      git(w, "clone", "-q", remote, ".");
+      const file = join(w, signoffs);
+      writeFileSync(file, `${readFileSync(file, "utf8")}- step: review\n  user: petro.v\n- step: ship\n  user: taras.m\n`);
+      git(w, "commit", "-qam", "late");
+      git(w, "push", "-q", "origin", "main");
+      expect(a.refresh()[0]!.state).toBe("merged");
+      expect(git(remote, "show", `main:${signoffs}`).match(/petro\.v/g)).toHaveLength(1);
+      expect(git(remote, "branch", "--list", sa.branch)).toBe("");
+    });
+
     it("adds the first verdicts of two testers under one heading", () => {
       expect(addedTo("verdicts:\n  - { ac: AC-01 }\n", "", "verdicts:\n  - { ac: AC-02 }\n")).toBe("verdicts:\n  - { ac: AC-01 }\n  - { ac: AC-02 }\n");
       expect(addedTo("- a\n- b\n", "- a\n", "- c\n")).toBeUndefined();

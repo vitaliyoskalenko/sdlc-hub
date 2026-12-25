@@ -257,6 +257,13 @@ export function createSaver(o: SaverOptions) {
         }
         if (s.state !== "pending") continue;
         // main changed the same lines since the save: move it onto main once; after that the person decides.
+        // The host may have merged an earlier version of the save in the second the hub moved it: its records are there.
+        if (s.paths.every(appendOnly) && s.paths.every((p) => landed(s, p))) {
+          s.state = "merged";
+          tryRun(o.root, ["push", "-q", remote, "--delete", s.branch]);
+          void o.close?.(s).catch(() => undefined);
+          continue;
+        }
         const clash = conflicts(s.sha);
         if (!clash?.length) continue;
         // Records that only grow never need a person's decision, however many people sign at once.
@@ -316,6 +323,15 @@ export function createSaver(o: SaverOptions) {
     s.state = "pending";
     delete s.waits;
     return "sent";
+  }
+
+  /** Whether main already has the records this save adds to a file that only grows. */
+  function landed(s: Save, path: string): boolean {
+    const at = (ref: string) => tryRun(o.root, ["show", `${ref}:${path}`]);
+    const ours = at(s.sha), base = at(`${s.sha}^`) ?? "", main = at(mainRef);
+    if (ours === undefined || main === undefined || !ours.startsWith(base)) return false;
+    const added = addedTo("x\n", base, ours)!.slice(2);
+    return added.trim() !== "" && main.includes(added);
   }
 
   /** The paths a save conflicts on with main now: empty when it merges cleanly, undefined when git cannot tell. */

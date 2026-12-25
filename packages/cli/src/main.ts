@@ -179,7 +179,14 @@ async function serve(f: Record<string, string>) {
   const every = Number(f["sync-every"] ?? 2);
   if (!Number.isFinite(every) || every < 0) throw new Error("--sync-every takes minutes: 0 or more");
   const pulls = hasRemote ? puller(root) : undefined;
-  if (pulls && every > 0) setInterval(() => void pulls.pull(), every * 60_000).unref();
+  // A save that waits to merge moves on with a newer main also while nobody looks at the page.
+  const moveSaves = () => {
+    const config = openProject(root).project?.config;
+    if (!config || hubBehind(root)) return;
+    const s = createSaver({ root, identity: gitIdentity(root), ...hostSaves(config) });
+    if (s.list().some((x) => x.state === "pending")) s.refresh();
+  };
+  if (pulls && every > 0) setInterval(() => void pulls.pull().then(moveSaves).catch(() => undefined), every * 60_000).unref();
   // Headless validation starts the person's own Claude Code, read-only; only when the admin turned it on.
   const actions = hasRemote ? actionHandler({ root, ...(pulls ? { pull: () => pulls.pull(), stale: () => pulls.stale() } : {}), identity: () => gitIdentity(root), headless: claudeHeadless(), hubBehind: () => hubBehind(root), members: membersOf(first.project.config), checklist: checklistOf(first.project.config), ...hostSaves(first.project.config) }) : undefined;
   // The per-person costs the admin and the PM may see are decrypted with this machine's usage key.
