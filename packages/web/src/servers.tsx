@@ -359,14 +359,19 @@ export function ServerSettings({ waiting, host }: { waiting: boolean; host: { cr
   );
 }
 
-const GITLAB_CHECK = `check-dev-1:
+// One job, not a check job and a deploy job that needs it: a manual check job that must pass holds up the pipeline, so
+// the hub never hears that the tests passed, and one that may fail no longer stops the deploy.
+const GITLAB_CHECK = `deploy-dev-1:
   extends: .hub-server-check
   stage: deploy
   variables: { HUB_SERVER: dev-1 }
-
-deploy-dev-1:
-  stage: deploy
-  needs: [check-dev-1]`;
+  script:
+    - !reference [.hub-server-check, script]
+    - ./your-deploy.sh
+  rules:
+    - if: $CI_COMMIT_BRANCH =~ /^feat\\//
+      when: manual
+      allow_failure: true`;
 const GITHUB_CHECK = (repo: string) => `- uses: actions/setup-node@v4
   with: { node-version: 22 }
 - name: Is dev-1 free for this feature?

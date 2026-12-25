@@ -110,7 +110,7 @@ Where people test and where the product runs. Only addresses: no password goes h
 
 1. Add each server: its name, address, kind (dev, staging, production) and team.
 2. Tick **One feature at a time** for a dev server. Leave it off for a shared one, such as staging.
-3. Ask each team to add the check to its deploy job. The page shows the lines to copy, under **How a held server refuses a deploy**.
+3. Ask each team to add the check to its deploy job. The page shows the lines to copy, under **How a held server refuses a deploy**. On GitLab the check and the deploy are one job: it asks the hub first, then deploys.
 
 On **Releases, Servers** everyone sees which servers are free and who holds the others. QA, a developer, Ops or the PM holds a free one for a feature. It is free again when QA signs the check, or the final check if you choose that. Until then the holder, the tester, the lead of the server's team or the admin can free it. Whoever needs a held server presses **Wait for it**: the first in line gets it by itself.
 
