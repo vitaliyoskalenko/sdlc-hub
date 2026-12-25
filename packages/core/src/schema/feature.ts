@@ -133,6 +133,25 @@ export const releaseSchema = z.strictObject({
 });
 export type Release = z.output<typeof releaseSchema>;
 
+/** docs/releases/<team>-<version>.yaml: what one team ships together. */
+export const teamReleaseSchema = z.strictObject({
+  schema_version: schemaVersion,
+  team: kebab,
+  version: z.string().min(1).max(60).regex(/^[^\r\n]+$/, "Write the version on one line"),
+  created: z.strictObject({ by: z.string().min(1), at: isoTime }),
+  /** The slugs of the features in it. */
+  features: z.array(kebab),
+  /** The fixes in it, as slug/BUG-0001. */
+  bugs: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*\/BUG-\d{4,}$/, "Write a fix as <slug>/BUG-0001")),
+  /** What people read about it. */
+  notes: z.string().max(4000),
+  /** When it went to the store for review. */
+  sent: isoTime.optional(),
+  /** Recorded, not run: the person rolls out in their own tool. */
+  rollout: z.strictObject({ stage: z.number().min(0).max(100), at: isoTime, by: z.string().min(1) }).optional(),
+});
+export type TeamRelease = z.output<typeof teamReleaseSchema>;
+
 /** docs/servers/<id>.yaml: the feature a test server is held by. */
 export const holdSchema = z.strictObject({ schema_version: schemaVersion, feature: kebab, by: z.string().min(1), /** Who tests there. */ tester: z.string().min(1).optional(), at: isoTime });
 export type Hold = z.output<typeof holdSchema>;

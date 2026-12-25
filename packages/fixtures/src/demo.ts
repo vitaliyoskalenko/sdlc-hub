@@ -422,6 +422,11 @@ export function demoFixture(): Fixture {
         "hub/release.yaml": "staging: { smoke: passed }\ngo: { value: go, user: maksym.d, at: 2026-09-05T09:00:00Z }\nversions: { backend: v2.29.0, web: admin build 861 }\nrollout: { stage: 100, at: 2026-09-05T15:00:00Z }\nwatch: { started: 2026-09-05, days: 7 }\n",
       }),
     );
+    // Two fixes found after it went out: one is in a release of the web team, one waits for a release.
+    const fix = (id: string, title: string) => `---\nid: ${id}\ntitle: ${title}\nteam: web\nseverity: low\nstatus: closed\nfound_by: iryna.s\nfound_at: 2026-09-20T09:00:00Z\n---\n`;
+    Object.assign(main, prefixed(slug, { "hub/bugs/BUG-0004.md": fix("BUG-0004", "The menu jumps on a small screen"), "hub/bugs/BUG-0005.md": fix("BUG-0005", "The search forgets the filter") }));
+    main["docs/releases/web-v2-31-1.yaml"] =
+      `schema_version: 1\nteam: web\nversion: v2.31.1\ncreated: { by: bohdan.r, at: 2026-10-05T09:00:00Z }\nfeatures: []\nbugs: [${slug}/BUG-0004]\nnotes: |-\n  Fixed:\n  • The menu no longer jumps on small screens\nrollout: { stage: 10, at: 2026-10-06T09:00:00Z, by: bohdan.r }\n`;
     Object.assign(main, signoffs(slug, sign([...THROUGH_SHIP, "verify", "qa-final", "accept"], leads, "backend", "2026-08-10T09:00:00Z"), main));
     Object.assign(hubState, shippedSnapshots(slug, leads, "backend", tasks));
     hubState[`features/${slug}/tests/run-1.json`] = testRun("backend", "ci", 0, "2026-09-01T10:00:00Z", 188, "pipeline #8512");

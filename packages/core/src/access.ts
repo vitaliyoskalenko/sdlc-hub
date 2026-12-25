@@ -51,6 +51,8 @@ export type AccessResult = { ok: true; rule: string } | { ok: false; reason: str
 const F = "docs/features/*";
 /** Whoever tests or deploys holds a server and frees it; guard.ts checks whose hold it is. */
 const HOLDS = "docs/servers/*.yaml";
+/** Ops and every lead; guard.ts checks whose team the release is. */
+const RELEASES = "docs/releases/*.yaml";
 
 /** The path rules init writes for each built-in role. A `roles:` entry in roles.yaml replaces the role's list. */
 export const DEFAULT_ROLE_RULES: Record<BuiltinRole, string[]> = {
@@ -75,11 +77,11 @@ export const DEFAULT_ROLE_RULES: Record<BuiltinRole, string[]> = {
   // task-checks.yaml: the lead's check of a task a developer did, and the developer's "check it again".
   dev: [`${F}/hub/bugs/*.md#front:status`, `${F}/hub/signoffs.yaml`, `${F}/hub/task-checks.yaml`, `${F}/hub/assignments.yaml`, `${F}/hub/builds.yaml`, HOLDS],
   qa: [`${F}/test-plan.md`, `${F}/spec.md#Test plan`, `${F}/hub/bugs/**`, `${F}/hub/verification.yaml`, `${F}/hub/signoffs.yaml`, HOLDS],
-  ops: [`${F}/hub/release.yaml#keys:!go`, `${F}/hub/signoffs.yaml`, `${F}/hub/builds.yaml`, HOLDS],
+  ops: [`${F}/hub/release.yaml#keys:!go`, `${F}/hub/signoffs.yaml`, `${F}/hub/builds.yaml`, HOLDS, RELEASES],
 };
 
 /** Every lead: validation reports, and what /hub:adopt read from the team repositories. */
-export const LEAD_RULES = [`${F}/hub/validation/**`, "docs/adopt/repos.*"];
+export const LEAD_RULES = [`${F}/hub/validation/**`, "docs/adopt/repos.*", RELEASES];
 /** The contract team's lead: the only files of steps 5 to 7 that live in product-specs. */
 export const CONTRACT_LEAD_RULES = [`${F}/sad.md`, `${F}/data-model.md`, `${F}/contracts/**`];
 

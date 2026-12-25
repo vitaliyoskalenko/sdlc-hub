@@ -49,6 +49,8 @@ export interface Team {
   repo: string;
   kind: string;
   api_contract?: boolean;
+  /** Who releases it: Ops or its lead. */
+  released_by?: "ops" | "lead";
   /** The command for the team's autotests, for a local run. */
   test?: string;
 }
@@ -375,8 +377,42 @@ export interface FeatureDetail {
   contractStep?: string | null;
   qa: { matrix: Matrix; decisions: SignoffEntry[] };
   release: ReleaseInfo;
+  /** Which release takes it out in each team; null until a team release names it. */
+  teamReleases?: { team: string; releasers: string[]; release?: { id: string; version: string; stage: number; sent?: string } }[] | null;
   /** The test builds of the apps, newest last (absent in an older sample). */
   builds?: { team: string; version: string; url: string; by: string; at: string; fixes?: string[] }[];
+}
+
+/** A feature (its slug) or a fix (slug/BUG-0001) of a team release. */
+export interface ReleaseItem {
+  id: string;
+  title: string;
+  feature?: string;
+  ready: boolean;
+}
+
+export interface TeamReleaseRow {
+  id: string;
+  team: string;
+  version: string;
+  created: { by: string; at: string };
+  features: string[];
+  bugs: string[];
+  notes: string;
+  sent?: string;
+  rollout?: { stage: number; at: string; by: string };
+  items: ReleaseItem[];
+  /** The notes the list alone gives. */
+  draft: string;
+  watchEnds: string | null;
+}
+
+export interface ReleasesInfo {
+  releases: { summary: Summary; release: Omit<ReleaseInfo, "now"> }[];
+  now: string;
+  /** Absent in an older sample. */
+  teamReleases?: TeamReleaseRow[];
+  waiting?: { team: string; releasers: string[]; items: ReleaseItem[] }[];
 }
 
 export interface VerdictRecord {
@@ -573,7 +609,7 @@ export const api = {
   /** Who is in the group or organization on the host; an error when this machine cannot ask. */
   members: (as?: string) => get<{ users: string[] } | { error: string }>(`/api/members${asQuery(as)}`),
   /** Any other save: verdicts, bug, bug-edit, release. */
-  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "limits" | "server" | "build" | "details" | "design-system" | "task-check" | "assign" | "answer" | "edit" | "contract", as: string | undefined, body: unknown) => action(name, as, body),
+  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "limits" | "server" | "build" | "team-release" | "details" | "design-system" | "task-check" | "assign" | "answer" | "edit" | "contract", as: string | undefined, body: unknown) => action(name, as, body),
   /** Settles an open item of a team's sad.md: one row, pushed to feat/<slug> of the team's repository. */
   async settle(as: string | undefined, body: { slug: string; team: string; text: string; outcome: string; remove?: boolean; work?: boolean }): Promise<{ ok: true; text: string; at: string } | { ok: false; error: string }> {
     if (SAMPLE) return { ok: false, error: SAMPLE_WHY };
@@ -622,7 +658,7 @@ export const api = {
   session: (as?: string) => get<Session>(`/api/session${as ? `?as=${encodeURIComponent(as)}` : ""}`),
   project: () => get<ProjectInfo>("/api/project"),
   features: () => get<{ features: Summary[]; now: string }>("/api/features"),
-  releases: () => get<{ releases: { summary: Summary; release: Omit<ReleaseInfo, "now"> }[]; now: string }>("/api/releases"),
+  releases: () => get<ReleasesInfo>("/api/releases"),
   /** as: in the demo, the person viewed as, for what they may edit; the static sample has one recording per feature. */
   feature: (slug: string, as?: string) => get<FeatureDetail>(`/api/features/${encodeURIComponent(slug)}${SAMPLE ? "" : asQuery(as)}`),
   async file(slug: string, path: string): Promise<string | null> {

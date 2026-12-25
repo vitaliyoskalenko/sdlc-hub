@@ -117,7 +117,7 @@ function Teams() {
   const { me, project, savesEnabled } = useApp();
   const { run, busy, problem } = useAction();
   const admin = me.roles.includes("admin");
-  const [editing, setEditing] = useState<{ id: string; name: string; repo: string; kind: string; test: string; api_contract: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; name: string; repo: string; kind: string; test: string; api_contract: boolean; released_by: "ops" | "lead" } | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const ns = `${project.project.namespace}/`;
   const save = (edit: Record<string, unknown>) => void run("settings", { edit }).then((ok) => ok && (setEditing(null), setRemoving(null)));
@@ -130,6 +130,7 @@ function Teams() {
               <th>Team</th>
               <th>Repository</th>
               <th>Kind</th>
+              <th>Released by</th>
               <th>Tests</th>
               {admin && <th />}
             </tr>
@@ -157,6 +158,12 @@ function Teams() {
                     </select>
                   </td>
                   <td>
+                    <select aria-label="Released by" value={editing.released_by} onChange={(e) => setEditing({ ...editing, released_by: e.currentTarget.value as "ops" | "lead" })}>
+                      <option value="ops">Ops</option>
+                      <option value="lead">the team's lead</option>
+                    </select>
+                  </td>
+                  <td>
                     <input type="text" aria-label="Test command" value={editing.test} placeholder="npm test" onInput={(e) => setEditing({ ...editing, test: (e.target as HTMLInputElement).value })} />
                   </td>
                   <td class="nw">
@@ -171,13 +178,14 @@ function Teams() {
               ) : (
                 <tr key={t.id} data-team-row={t.id}>
                   <td class="nw">
-                    {t.name}
+                    {t.name}{" "}
                     {t.api_contract ? <Pill kind="info">API contract</Pill> : null}
                   </td>
                   <td class="nw">
                     <code>{t.repo}</code>
                   </td>
                   <td class="nw">{t.kind}</td>
+                  <td class="nw">{t.released_by === "lead" ? "its lead" : "Ops"}</td>
                   <td class="nw">{t.test ? <code>{t.test}</code> : <span class="muted">not set</span>}</td>
                   {admin && (
                     <td class="nw">
@@ -193,7 +201,7 @@ function Teams() {
                         </>
                       ) : (
                         <>
-                          <button type="button" class="btn sm" data-edit-team={t.id} disabled={!savesEnabled || busy} onClick={() => setEditing({ id: t.id, name: t.name, repo: t.repo.startsWith(ns) ? t.repo.slice(ns.length) : t.repo, kind: t.kind, test: t.test ?? "", api_contract: !!t.api_contract })}>
+                          <button type="button" class="btn sm" data-edit-team={t.id} disabled={!savesEnabled || busy} onClick={() => setEditing({ id: t.id, name: t.name, repo: t.repo.startsWith(ns) ? t.repo.slice(ns.length) : t.repo, kind: t.kind, test: t.test ?? "", api_contract: !!t.api_contract, released_by: t.released_by ?? "ops" })}>
                             Edit
                           </button>{" "}
                           <button type="button" class="btn sm" data-remove-team={t.id} disabled={!savesEnabled || busy || project.teams.length === 1} title={project.teams.length === 1 ? "A project needs at least one team" : undefined} onClick={() => setRemoving(t.id)}>

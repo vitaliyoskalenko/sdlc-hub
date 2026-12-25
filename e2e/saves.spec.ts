@@ -493,6 +493,49 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator('[data-where="build-ios"]')).toContainText("2.31.0 (520)", { timeout: 20_000 });
   });
 
+  test("releases by team: Ops ships a fix with its notes, a mobile lead prepares an app, and the feature shows each team", async ({ page }) => {
+    await page.goto(`${DEMO}/releases?as=bohdan.r`);
+    // The web release is going out already, so the waiting fix starts a new one.
+    await page.click('[data-waiting="staff-permissions/BUG-0005"] button');
+    await expect(page.locator('[data-pick="staff-permissions/BUG-0005"]')).toBeChecked();
+    await page.fill("#rn-version", "v2.31.2");
+    await page.click("#rn-save");
+    await expect(page.locator('[data-team-release="web-v2-31-2"]')).toContainText("1 fix", { timeout: 20_000 });
+    await expect(page.locator("#release-waiting")).toHaveCount(0);
+    await page.click('[data-team-release="web-v2-31-2"] a');
+    await expect(page.locator("#tr-text")).toHaveValue("Fixed:\n• The search forgets the filter");
+    await page.fill("#tr-text", "Search now remembers your filter.");
+    await page.click("#tr-save");
+    await expect(page.locator("#tr-save")).toBeDisabled({ timeout: 20_000 });
+    await expect(page.locator('#tr-stages [data-stage="10"]')).toBeEnabled({ timeout: 20_000 });
+    await page.click('#tr-stages [data-stage="10"]');
+    await expect(page.locator("#tr-items")).toContainText("already going out", { timeout: 20_000 });
+    await page.reload();
+    await expect(page.locator("#tr-text")).toHaveValue("Search now remembers your filter.");
+    await expect(page.locator("[data-out]")).toHaveCount(0);
+
+    // The lead of Android releases the app; Ops only reads.
+    await page.goto(`${DEMO}/releases?as=andrii.p`);
+    await page.click("#release-new");
+    await expect(page.locator("#rn-team option")).toHaveText(["Android"]);
+    await page.fill("#rn-version", "2.32.0");
+    await page.check('[data-pick="tasks-issues"]');
+    await page.click("#rn-save");
+    await page.click('[data-team-release="android-2-32-0"] a', { timeout: 20_000 });
+    await expect(page.locator('#tr-stages [data-stage="10"]')).toBeDisabled();
+    await expect(page.locator("#tr-out")).toContainText("not ready");
+    await page.goto(`${DEMO}/features/tasks-issues/release?as=bohdan.r`);
+    await expect(page.locator('[data-feature-team="android"]')).toContainText("2.32.0");
+    await expect(page.locator('[data-feature-team="ios"]')).toContainText("in no release yet");
+    await expect(page.locator("#rollout")).toHaveCount(0);
+    await page.goto(`${DEMO}/releases/android-2-32-0?as=bohdan.r`);
+    await expect(page.locator("#tr-text")).toHaveAttribute("readonly", "");
+    await page.goto(`${DEMO}/releases/android-2-32-0?as=andrii.p`);
+    await page.click("text=Remove this release");
+    await page.click("#tr-remove");
+    await expect(page).toHaveURL(/\/releases\?/, { timeout: 20_000 });
+  });
+
   test("the admin moves the messages to Discord: the page names the variable, asks for no address, and saves", async ({ page }) => {
     await page.goto(`${DEMO}/settings?as=nazar.t`);
     const row = page.locator('[data-tool-kind="notify"]');

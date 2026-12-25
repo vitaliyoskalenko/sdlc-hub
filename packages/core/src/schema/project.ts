@@ -13,6 +13,8 @@ const team = z.strictObject({
   repo: z.string().regex(/^[^/\s]+(\/[^/\s]+)+$/, "Write the repository as group/name"),
   kind: z.enum(TEAM_KINDS),
   api_contract: z.boolean().optional(),
+  /** Who releases it: Ops, or the team's lead. Left out, the lead for android and ios, Ops for the rest. */
+  released_by: z.enum(["ops", "lead"]).optional(),
   /** The command that runs the team's autotests in its repository, for a local run (hub test). */
   test: z.string().min(1).optional(),
 });

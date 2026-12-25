@@ -758,3 +758,9 @@ p.limit-row{display:block} .limit-rules{display:flex;flex-direction:column;gap:8
 @media (max-width:720px){.srv{grid-template-columns:minmax(0,1fr) auto} .srv-who{grid-column:1/-1;grid-row:2} .srv-do{grid-column:1/-1;justify-self:start;text-align:left}}
 .card.flush>.scroll,.card.flush>.scroll table{border:0;border-radius:0}
 #set-hold .fld{align-self:flex-start}
+/* Releases per team. */
+.rel-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;padding:10px 16px;border-top:1px solid var(--line)}
+.cardhead+.rel-item{border-top:0}
+.rel-pick{display:flex;flex-direction:column;gap:6px} .rel-pick label{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+#tr-text{width:100%;box-sizing:border-box}
+.rel-ver{min-width:14em}

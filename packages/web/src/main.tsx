@@ -14,6 +14,7 @@ import { actionsFor, Home, type Action } from "./home.tsx";
 import { People, SetupScript } from "./people.tsx";
 import { Settings } from "./settings.tsx";
 import { Releases } from "./releases.tsx";
+import { TeamReleasePage } from "./teamrelease.tsx";
 import { GuideDoc } from "./guides.tsx";
 import { Help } from "./helppage.tsx";
 import { TaskPage } from "./task.tsx";
@@ -30,6 +31,7 @@ type Route =
   | { page: "people" }
   | { page: "settings" }
   | { page: "releases" }
+  | { page: "team-release"; id: string }
   | { page: "help" }
   | { page: "adopt" }
   | { page: "guide-doc"; name: string }
@@ -43,6 +45,8 @@ function route(path: string): Route {
   if (path === "/people") return { page: "people" };
   if (path === "/settings") return { page: "settings" };
   if (path === "/releases") return { page: "releases" };
+  const tr = /^\/releases\/([a-z0-9][a-z0-9-]*)\/?$/.exec(path);
+  if (tr) return { page: "team-release", id: tr[1]! };
   if (path === "/help") return { page: "help" };
   if (path === "/adopt") return { page: "adopt" };
   const gd = /^\/guides\/([a-z]+)\/?$/.exec(path);
@@ -57,13 +61,13 @@ function route(path: string): Route {
 /** Which page an address shows: a feature's tabs are one page, and the query (step, doc, filter, view) does not change it. */
 export function pageKey(url: string): string {
   const r = route(url.split("?")[0]!.split("#")[0]!);
-  return r.page === "feature" ? `feature:${r.slug}` : r.page === "guide-doc" ? `guide-doc:${r.name}` : r.page === "script" ? `script:${r.user}` : r.page;
+  return r.page === "feature" ? `feature:${r.slug}` : r.page === "guide-doc" ? `guide-doc:${r.name}` : r.page === "team-release" ? `team-release:${r.id}` : r.page === "script" ? `script:${r.user}` : r.page;
 }
 
 /** g then a letter: the page it opens. */
 export const SHORTCUT_PAGES: Record<string, string> = { h: "/", f: "/features", r: "/releases", t: "/people", s: "/settings", g: "/guide" };
 
-const TITLE: Record<Route["page"], string> = { home: "Home", features: "Features", feature: "Feature", guide: "Your guide", people: "Team", settings: "Settings", releases: "Releases", help: "Help", adopt: "Import existing work", "guide-doc": "Help", script: "Setup script", missing: "Not found" };
+const TITLE: Record<Route["page"], string> = { home: "Home", features: "Features", feature: "Feature", guide: "Your guide", people: "Team", settings: "Settings", releases: "Releases", "team-release": "Release", help: "Help", adopt: "Import existing work", "guide-doc": "Help", script: "Setup script", missing: "Not found" };
 
 function Root() {
   const [loc, setLoc] = useState(here());
@@ -299,6 +303,7 @@ function Root() {
             {r.page === "people" && <People />}
             {r.page === "settings" && <Settings />}
             {r.page === "releases" && <Releases />}
+            {r.page === "team-release" && <TeamReleasePage key={r.id} id={r.id} />}
             {r.page === "help" && <Help />}
             {r.page === "adopt" && <Adopt />}
             {r.page === "guide-doc" && <GuideDoc name={r.name} />}

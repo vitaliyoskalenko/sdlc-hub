@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Dec 25, 2026 · @Vitaliy · revision 102
+Dec 25, 2026 · @Vitaliy · revision 103
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -856,6 +856,30 @@ rules:
 - **Where they work.** The hub writes them into the assistants' own files: Claude Code's `permissions` (`deny`, `ask`, `disableBypassPermissionsMode`) in `.claude/settings.json`, and Codex's `.codex/rules/hub.rules` for commands. The project's rules go there with the save; `hub-fanout` writes the project's and the team's into each team repository.
 - **What is not the hub's stays.** `.claude/hub-limits.json` lists the rules the hub wrote, so it changes and removes only those. A settings file that is not valid JSON is left alone. A limits file that does not load changes nothing.
 - **Strength.** They are the assistant's own rules, not a sandbox. The page says so, and gives the same rules as Claude Code's managed settings for the company's computers.
+
+### Releases per team
+
+```yaml
+# docs/releases/web-v1-1-0.yaml
+schema_version: 1
+team: web
+version: v1.1.0
+created: { by: bohdan.r, at: 2026-12-25T10:00:00Z }
+features: [order-notes]
+bugs: [saved-carts/BUG-0009]
+notes: |-
+  New: notes on an order
+  Fixed:
+  • The menu jumped on small screens
+sent: 2026-12-25T12:00:00Z      # an app: when it went to the store
+rollout: { stage: 10, at: 2026-12-26T09:00:00Z, by: bohdan.r }
+```
+
+- **Who.** `teams[].released_by` in `config.yaml`: `ops` or `lead`. The default is the lead for `android` and `ios`, and Ops for the rest. The admin may do both.
+- **What goes in.** A feature from staging on, and a closed bug found after its feature went out. Each is in one release of a team. A bug fixed before that goes out with its feature.
+- **Notes** are written from the list, then edited. A thing added later puts its line at the end.
+- **Rules in `hub-guard`.** The rollout rises only when every feature has the go and every bug is closed. After the first rollout the features and fixes stay, and the file is not deleted.
+- **The feature.** When a team release names it, its rollout is the lowest stage among its teams, its versions come from the releases, and its watch of `watch_days` starts when the last team reaches 100%. Until then the release step waits on whoever releases the remaining teams. A feature in no team release uses the rollout in its own `release.yaml`.
 
 ### Test servers and builds
 

@@ -5,6 +5,7 @@ import picomatch from "picomatch";
 import { contentHash } from "./content/hash.ts";
 import { parseStructure } from "./content/structure.ts";
 import type { Atom, Requirement } from "./evidence.ts";
+import { featureReleases, releasersOf, withTeamReleases } from "./team-releases.ts";
 import { parseBugFile, parseConfig, parseEngine, parseEventsJsonl, parseFeature, parseFlow, parseRelease, parseRoles, parseAssignments, parseSignoffs, parseTaskChecks, parseTeamSnapshot, parseTestRun } from "./files.ts";
 import { featureTime, stepTimes, type StepTime } from "./times.ts";
 import { waitedFor } from "./waits.ts";
@@ -291,7 +292,10 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
   if (routeText !== undefined && !routeRead) issues.push({ level: "error", file: `${dir}/.route`, line: 1, message: "Write one of quick, standard, full" });
   const route: Route = routeRead ?? "standard";
   const signoffs: Signoff[] = parse(view.specs, `${dir}/hub/signoffs.yaml`, parseSignoffs) ?? [];
-  const release: Release | undefined = parse(view.specs, `${dir}/hub/release.yaml`, parseRelease);
+  const ownRelease: Release | undefined = parse(view.specs, `${dir}/hub/release.yaml`, parseRelease);
+  // The rollout comes from the teams' releases once one names the feature.
+  const inReleases = featureReleases(view.specs, slug);
+  const release: Release | undefined = inReleases ? withTeamReleases(view.specs, flow, slug, ownRelease ?? {}) : ownRelease;
   const bugs: BugFile[] = view.specs
     .list(`${dir}/hub/bugs`)
     .filter((p) => p.endsWith(".md"))
@@ -576,7 +580,8 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
         return release?.go?.value === "go" ? { level: "full", source: "specs", by: release.go.user } : { level: "none", humanMissing: ["pm"] };
       case "rolled-out": {
         const stage = release?.rollout?.stage ?? 0;
-        return { level: stage >= 100 ? "full" : stage > 0 ? "partial" : "none", source: "specs" };
+        const started = stage > 0 || !!inReleases?.some((p) => p.release?.rollout?.stage);
+        return { level: stage >= 100 ? "full" : started ? "partial" : "none", source: "specs" };
       }
       case "watch-over": {
         const w = release?.watch;
@@ -777,6 +782,21 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     s.status = "ready";
     s.waitingOn = stepPeople(flow.steps[firstOpen]!);
   }
+
+  // The rollout waits on whoever releases each team that is not out yet: Ops, or the lead of a mobile app.
+  flow.steps.forEach((step, i) => {
+    const s = states[i]!;
+    if (!(step.evidence ?? []).some((r) => r.anyOf.some((a) => a.kind === "release" && a.what === "rolled-out")) || !["ready", "running"].includes(s.status)) return;
+    const parts = inReleases ?? (ownRelease?.rollout ? [] : Object.keys(feature?.teams ?? {}).map((team) => ({ team, release: undefined })));
+    const left = parts.filter((p) => (p.release?.rollout?.stage ?? 0) < 100);
+    if (!left.length) return;
+    const who = [...new Set(left.flatMap((p) => releasersOf(config, roles, p.team)))];
+    if (who.length) s.waitingOn = who;
+    if (!inReleases) return;
+    delete s.by;
+    const at = (p: (typeof parts)[number]) => (p.release ? (p.release.rollout?.stage ? `${p.team} at ${p.release.rollout.stage}%` : `${p.team} in ${p.release.version}, not out yet`) : `${p.team} in no release yet`);
+    s.reason = [...parts.filter((p) => !left.includes(p)).map((p) => `${p.team} is live`), ...left.map(at)].join("; ");
+  });
 
   // A step that waits on the tasks (implement): on each owner of an open task, on the lead for the tasks without one
   // and for each task that waits for the lead's check.

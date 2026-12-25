@@ -96,6 +96,12 @@ Saving the project's rules writes them, in the same merge request, into the file
 
 The rules are kept in `.hub/limits.yaml` and `docs/limits/<team>.yaml`.
 
+## Who releases a team
+
+On **Teams**, press Edit and choose **Released by**: Ops, or the team's lead. By default the lead releases an Android or iOS team, and Ops the others.
+
+That person makes releases on the **Releases** page. A release holds a few features and fixes, a version and release notes. The notes are written from the list, and every word can be changed. Nothing goes out until each feature has the PM's go and QA closed each bug. The hub records how many people have it; the person rolls out in their own tool.
+
 ## Servers
 
 Where people test and where the product runs. Only addresses: no password goes here.

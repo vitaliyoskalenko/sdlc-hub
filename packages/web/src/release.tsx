@@ -5,7 +5,8 @@
 import { useEffect, useState } from "preact/hooks";
 import type { FeatureDetail } from "./api.ts";
 import { PendingList, SignoffBox, useAction, usePending } from "./saves.tsx";
-import { personName, Pill, StatusPill, teamName, useApp } from "./ui.tsx";
+import { FeatureTeams } from "./teamrelease.tsx";
+import { Info, Link, personName, Pill, StatusPill, teamName, useApp } from "./ui.tsx";
 
 const STAGES = [0, 10, 25, 50, 100];
 const day = (iso: string) => iso.slice(0, 10);
@@ -52,6 +53,7 @@ export function Release({ detail }: { detail: FeatureDetail }) {
   // A new item that is ticked already is one change to the person.
   const count = changes.length - added.filter((x) => x in want).length;
   const tick = (k: string, done: boolean) => setWant(({ [k]: _was, ...rest }) => ((r.checklist.find((c) => c.item === k)?.done ?? false) === done ? rest : { ...rest, [k]: done }));
+  const byTeam = !!detail.teamReleases;
   const undo = () => (setWant({}), setAdded([]), setVersions({}));
 
   return (
@@ -129,7 +131,7 @@ export function Release({ detail }: { detail: FeatureDetail }) {
       </div>
 
       <section>
-        <h2>Checklist and versions</h2>
+        <h2>{byTeam ? "Checklist" : "Checklist and versions"}</h2>
         <ol class="checklist" id="checklist">
           {items.map((c) => (
             <li key={c.item}>
@@ -162,7 +164,7 @@ export function Release({ detail }: { detail: FeatureDetail }) {
         ) : (
           <p class="reason">Ops ticks the checklist.</p>
         )}
-        <div id="versions">
+        {!byTeam && <div id="versions">
           <h3>Versions shipped</h3>
           <table>
             <tbody>
@@ -176,7 +178,7 @@ export function Release({ detail }: { detail: FeatureDetail }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
         {ops ? (
           <div class="card verdict-bar" id="release-bar">
             <div class="row">
@@ -196,8 +198,12 @@ export function Release({ detail }: { detail: FeatureDetail }) {
         )}
       </section>
 
-      <section>
+      {byTeam ? <FeatureTeams detail={detail} /> : <section>
         <h2>Rollout</h2>
+        <p class="muted" id="by-team">
+          Ships with other features and fixes? <Link to="/releases">Put it in a release of each team</Link>{" "}
+          <Info label="The two ways">In a team's release it has a version, release notes and its own rollout for each team. Without one, Ops records one rollout for the whole feature here.</Info>
+        </p>
         <div class="row" id="rollout">
           <span>
             Stage: <b>{r.rollout?.stage ?? 0}%</b>
@@ -227,7 +233,7 @@ export function Release({ detail }: { detail: FeatureDetail }) {
           )}
         </p>
         <p class="muted">The hub never starts a production job itself; it records what Ops did.</p>
-      </section>
+      </section>}
     </div>
   );
 }

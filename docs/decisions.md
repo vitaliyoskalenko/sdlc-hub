@@ -2,6 +2,28 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-12-25: Revision 103, releases per team
+
+### Each team ships its own release
+- **Decision:** `docs/releases/<team>-<version>.yaml` holds one team's release: features, fixes, release notes and the rollout. A feature named in such a release is out when every one of its teams is at 100%; the watch then starts.
+- **Why:** The owner's company ships a few features and fixes together, and each team at its own time. One rollout per feature could not show the web app live while the apps wait in store review.
+- **By:** Owner (the need); proposed (the form).
+
+### The team's setting says who releases it
+- **Decision:** `released_by` of a team is `ops` or `lead`. Left out, the lead releases Android and iOS, and Ops releases the rest.
+- **Why:** In the owner's company a release manager ships backend and web, and the team leads ship the apps.
+- **By:** Owner.
+
+### Nothing unready goes out
+- **Decision:** `hub-guard` refuses to raise the rollout while a feature lacks the PM's go or a bug is not closed. Once it is going out, its list no longer changes.
+- **Why:** The go is per feature, and the release must not get around it. The list is the record of what people received.
+- **By:** Proposed.
+
+### The feature's own rollout stays for those who want it
+- **Decision:** A feature in no team release keeps the rollout in its own `release.yaml`.
+- **Why:** Released features stay as they were, and a project with one team needs no second file.
+- **By:** Proposed.
+
 ## 2026-12-25: Revision 102, test servers with a hold, and test builds
 
 ### One feature holds a server while it is tested

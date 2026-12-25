@@ -6,6 +6,7 @@ import { checkChange, type AccessContext, type Change } from "./access.ts";
 import type { FileSource } from "./source.ts";
 import { invalidFiles } from "./validate.ts";
 import { holdFinding } from "./servers.ts";
+import { teamReleaseFinding } from "./team-releases.ts";
 import { parseBuilds, parseAssignments, parseFeature, parseSignoffs, parseTaskChecks } from "./files.ts";
 import type { FeatureState } from "./detect.ts";
 import { platformsOf, verificationMatrix } from "./verification.ts";
@@ -78,7 +79,7 @@ export function guard(input: GuardInput, given: GuardContext): { ok: boolean; fi
   }
   for (const change of input.changes) {
     if (findings.some((f) => f.path === change.path) || invalid.some((f) => f.path === change.path)) continue;
-    const why = ctx.main ? holdFinding(change, input.author, ctx.config, ctx.roles, ctx.main) : undefined;
+    const why = ctx.main ? (holdFinding(change, input.author, ctx.config, ctx.roles, ctx.main) ?? teamReleaseFinding(change, input.author, ctx.config, ctx.roles, ctx.main, checks.files)) : undefined;
     if (why) findings.push({ user: input.author, path: change.path, reason: why });
     if (BUILDS.test(change.path) && change.next !== undefined) findings.push(...buildEntries(change, input.author, ctx, checks.files));
   }

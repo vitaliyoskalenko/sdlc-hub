@@ -1,7 +1,7 @@
 // A sign-off or a return of a gate, saved: checked with the same guard that runs at merge, on main as it is on the
 // remote, and only then pushed. The site's action and the plugin's hub_signoff and hub_return both use this.
 
-import { fileBytes, isBinaryPath, adoptChanges, answerQuestionChange, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, buildChange, holdChange, limitFiles, limitsChange, LIMIT_DO, type LimitRule, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
+import { fileBytes, isBinaryPath, adoptChanges, answerQuestionChange, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, teamReleaseChange, teamReleaseId, type TeamReleaseEdit, buildChange, holdChange, limitFiles, limitsChange, LIMIT_DO, type LimitRule, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
 import { Pending, Unchanged, type Save, type Saver } from "./index.ts";
 
 export type SaveOutcome =
@@ -403,6 +403,32 @@ export async function saveRelease(i: FeatureSaveInput & { edit: unknown }): Prom
     title: `Release of ${f.slug}: ${what}`,
     meta: { kind: "release", slug: f.slug, field: edit.kind },
     build: (main, p) => releaseChange(main, p.flow, f.slug, edit, i.user, i.at),
+    fallback: i.project,
+  });
+}
+
+/** A release of one team: what is in it, its notes, and how far it is out. */
+export async function saveTeamRelease(i: { saver: Saver; project: Project; user: string; id: unknown; edit: unknown; at: string }): Promise<SaveOutcome> {
+  const e = (i.edit ?? {}) as Record<string, unknown>;
+  const list = (x: unknown) => Array.isArray(x) && x.every((y) => typeof y === "string");
+  const text = (x: unknown) => typeof x === "string";
+  const known =
+    (e["kind"] === "create" && text(e["team"]) && text(e["version"]) && list(e["features"]) && list(e["bugs"])) ||
+    (e["kind"] === "add" && list(e["features"]) && list(e["bugs"])) ||
+    (e["kind"] === "take-out" && text(e["item"])) ||
+    (e["kind"] === "text" && (e["notes"] === undefined || text(e["notes"])) && (e["version"] === undefined || text(e["version"]))) ||
+    e["kind"] === "sent" ||
+    (e["kind"] === "rollout" && typeof e["stage"] === "number") ||
+    e["kind"] === "remove";
+  if (!known || (e["kind"] !== "create" && typeof i.id !== "string")) return { ok: false, code: "bad-input", error: "Not a release change the site knows" };
+  const edit = e as TeamReleaseEdit;
+  const id = edit.kind === "create" ? teamReleaseId(edit.team, edit.version) : (i.id as string);
+  const what = { create: "new release", add: "add to it", "take-out": "take out of it", text: "notes and version", sent: "sent to the store", rollout: edit.kind === "rollout" ? `rollout ${edit.stage}%` : "", remove: "remove" }[edit.kind];
+  return checkedSave(i.saver, i.user, {
+    label: `release-${edit.kind}-${id}`,
+    title: `Release ${id}: ${what}`,
+    meta: { kind: "team-release", release: id },
+    build: (main, p) => teamReleaseChange(main, p.config, p.roles, edit.kind === "create" ? null : id, edit, i.user, i.at),
     fallback: i.project,
   });
 }

@@ -5,6 +5,7 @@
 import { isMap, isSeq, parseDocument, type Document } from "yaml";
 import type { Change } from "./access.ts";
 import { parseFeature, parseRelease } from "./files.ts";
+import { featureReleases, withTeamReleases } from "./team-releases.ts";
 import type { Release } from "./schema/feature.ts";
 import type { Flow } from "./schema/project.ts";
 import type { FileSource } from "./source.ts";
@@ -29,7 +30,7 @@ export const releasePath = (slug: string) => `docs/features/${slug}/hub/release.
 export function releaseView(specs: FileSource, flow: Flow, slug: string): Release & { checklist: { item: string; done: boolean; user?: string; at?: string }[] } {
   const text = specs.read(releasePath(slug));
   const r = text ? (parseRelease(text, releasePath(slug)).value ?? {}) : {};
-  return { ...r, checklist: r.checklist ?? (flow.release.checklist ?? []).map((item) => ({ item, done: false })) };
+  return { ...withTeamReleases(specs, flow, slug, r), checklist: r.checklist ?? (flow.release.checklist ?? []).map((item) => ({ item, done: false })) };
 }
 
 export function releaseChange(specs: FileSource, flow: Flow, slug: string, edit: ReleaseEdit, user: string, at: string): Change {
@@ -80,6 +81,7 @@ export function releaseChange(specs: FileSource, flow: Flow, slug: string, edit:
       break;
     }
     case "version": {
+      if (featureReleases(specs, slug)?.some((p) => p.team === edit.team && p.release)) throw new Error(`The version of ${edit.team} is in its release, on the Releases page`);
       if (!/^[a-z0-9][a-z0-9-]*$/.test(edit.team)) throw new Error("Name the team by its id, such as backend");
       const value = edit.value.trim();
       if (/[\r\n]/.test(value) || value.length > 100) throw new Error("Write the version on one line, up to 100 characters");
@@ -98,6 +100,7 @@ export function releaseChange(specs: FileSource, flow: Flow, slug: string, edit:
       break;
     }
     case "rollout":
+      if (featureReleases(specs, slug)) throw new Error("This feature goes out in its teams' releases: record the rollout there, on the Releases page");
       if (!Number.isFinite(edit.stage) || edit.stage < 0 || edit.stage > 100) throw new Error("The rollout stage is 0 to 100 percent");
       doc.set("rollout", doc.createNode({ stage: edit.stage, at }));
       if (edit.stage >= 100 && !current.watch) doc.set("watch", doc.createNode({ started: at, days: flow.release.watch_days }));

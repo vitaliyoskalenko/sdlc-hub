@@ -36,6 +36,11 @@ One feature (`order-notes`, size M, standard route, a backend and a web team) we
 - **Cursor.** Its CLI reads `.cursor/cli.json`; whether deny wins over allow, and whether the file replaces a person's own list, is to check first.
 - **Projects that never open the page have no restrictions.** Setup does not offer them yet.
 
+## Releases per team (revision 103)
+
+- **Not built:** release notes in several languages, a feature switch that turns a part on for all teams at once, a rule that the backend goes out before the apps, and a reason for a lower percent.
+- **`/hub:release` in the assistant** reads a feature that is in team releases, but the releases themselves are edited on the site only.
+
 ## Test servers and builds (revision 102)
 
 - **`hub server-check` did not run in a real pipeline yet**, on GitLab (`.hub-server-check` in the team's `ci/hub-report.gitlab-ci.yml`) or on GitHub.

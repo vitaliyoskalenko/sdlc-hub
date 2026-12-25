@@ -8,7 +8,7 @@ import { costOf, decryptWith, DEFAULT_PRICES, PRICES_AS_OF, usageRecordSchema, t
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, resolve, sep } from "node:path";
-import { holdOf, holdUntil, readBuilds, type Config, loadLimits, MESSENGER, NOTIFY_STATE, parseNotifyState, adoptReportPath, contentHash, designOf, type FeatureDesign, type Signoff, editScope, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
+import { featureReleases, itemOf, notesFrom, releasable, releasedBy, releasersOf, teamReleases, watchEndOf, holdOf, holdUntil, readBuilds, type Config, loadLimits, MESSENGER, NOTIFY_STATE, parseNotifyState, adoptReportPath, contentHash, designOf, type FeatureDesign, type Signoff, editScope, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
 
 export interface OpenedProject {
   root: string;
@@ -332,7 +332,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
       return send(res, 200, {
         project: { name: config.project.name, provider: config.git.provider, host: config.git.host, namespace: config.git.namespace, repo: config.git.repo },
         flow: { lanes: flow.lanes, watchDays: flow.release.watch_days, steps: flow.steps.map((s) => ({ id: s.id, role: s.role, kind: s.kind, llm: s.llm !== false, gate: s.gate ?? null, stages: engine.steps[s.id]?.stages ?? [], in: engine.steps[s.id]?.in ?? null })) },
-        teams: config.teams,
+        teams: config.teams.map((t) => ({ ...t, released_by: releasedBy(t) })),
         people: roles.people.map(({ user, name, roles: r, team, lead, assistant }) => ({ user, name, roles: r, team: team ?? null, lead: !!lead, assistant: assistant ?? "claude" })),
         engine: { id: engine.id, source: engine.source, version: engine.version, invoke: engine.invoke, requires: engine.requires ?? {} },
         // The MCP servers of the project, and the ones the hub knows for Settings.
@@ -424,7 +424,21 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         if (!(released ? !!watchEnds && watchEnds > opened.view.now : from >= 0 && at >= from)) return [];
         return [{ summary: summary(slug, st, opened), release: { ...rel, watchEnds } }];
       });
-      return send(res, 200, { releases: rows, now: opened.view.now });
+      const specs = opened.view.specs;
+      const stand = listFeatures(specs).map((slug) => {
+        const st = state(slug)!;
+        const at = project.flow.steps.findIndex((x) => x.id === st.current);
+        return { slug, atStaging: from >= 0 && at >= from, released: st.current === "released" };
+      });
+      return send(res, 200, {
+        releases: rows,
+        now: opened.view.now,
+        // Each team's own releases, newest first, and what waits for one.
+        teamReleases: teamReleases(specs)
+          .sort((a, b) => Date.parse(b.created.at) - Date.parse(a.created.at))
+          .map(({ schema_version: _v, ...r }) => ({ ...r, items: [...r.features, ...r.bugs].map((id) => itemOf(specs, id) ?? { id, title: id, ready: false }), draft: notesFrom(specs, r), watchEnds: watchEndOf(r, project.flow) })),
+        waiting: project.config.teams.map((t) => ({ team: t.id, releasers: releasersOf(project.config, project.roles, t.id), items: releasable(specs, t.id, stand) })),
+      });
     }
 
     if (parts[0] === "features" && parts.length === 1) {
@@ -459,6 +473,8 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
           qa: { matrix: verificationMatrix(opened.view.specs, slug, platforms), decisions: signoffs.filter((e) => ["verify", "qa-final", "accept"].includes(e.step)) },
           release: { ...rel, watchEnds, now: opened.view.now },
           builds: readBuilds(opened.view.specs, slug),
+          // Which release takes it out in each team; null until a team release names it.
+          teamReleases: featureReleases(opened.view.specs, slug)?.map((p) => ({ team: p.team, releasers: releasersOf(project.config, project.roles, p.team), ...(p.release ? { release: { id: p.release.id, version: p.release.version, stage: p.release.rollout?.stage ?? 0, ...(p.release.sent ? { sent: p.release.sent } : {}) } } : {}) })) ?? null,
         });
       }
       if (parts.length === 3 && parts[2] === "costs") {

@@ -21,7 +21,7 @@ export interface SettingsEdit {
   /** A team repository added after install, in the same group or organization. */
   addTeam?: { name: string; repo: string; kind: string };
   /** A team's name, repository, kind, test command or API contract; its id stays, as features refer to it. */
-  editTeam?: { id: string; name?: string; repo?: string; kind?: string; test?: string; api_contract?: boolean };
+  editTeam?: { id: string; name?: string; repo?: string; kind?: string; test?: string; api_contract?: boolean; released_by?: "ops" | "lead" };
   /** A team removed by its id. */
   removeTeam?: string;
   /** MCP servers by id: set one (the whole entry), or null to remove it. */
@@ -99,7 +99,8 @@ export function settingsEdit(x: unknown): SettingsEdit | string {
     const t = x["editTeam"];
     if (!isObj(t) || typeof t["id"] !== "string") return "Name the team to change by its id";
     for (const [k, v] of Object.entries(t)) {
-      if (!["id", "name", "repo", "kind", "test", "api_contract"].includes(k)) return `A team has no ${k}`;
+      if (!["id", "name", "repo", "kind", "test", "api_contract", "released_by"].includes(k)) return `A team has no ${k}`;
+      if (k === "released_by" && v !== "ops" && v !== "lead") return "A team is released by Ops or by its lead";
       if (k === "api_contract" ? typeof v !== "boolean" : typeof v !== "string") return `The team's ${k} is not valid`;
     }
     if (typeof t["kind"] === "string" && !(TEAM_KINDS as readonly string[]).includes(t["kind"])) return `A team's kind is one of ${TEAM_KINDS.join(", ")}`;
@@ -236,6 +237,7 @@ export function settingsChange(base: string, edit: SettingsEdit): Change | strin
       if (e.repo !== undefined) item.set("repo", `${before.git.namespace}/${e.repo.trim()}`);
       if (e.kind !== undefined) item.set("kind", e.kind);
       if (e.test !== undefined) e.test.trim() ? item.set("test", e.test.trim()) : item.delete("test");
+      if (e.released_by !== undefined) item.set("released_by", e.released_by);
       if (e.api_contract !== undefined) {
         // One team publishes the API contract.
         if (e.api_contract) for (const other of teams.items) if (isMap(other)) other.delete("api_contract");
