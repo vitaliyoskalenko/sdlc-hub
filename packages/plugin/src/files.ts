@@ -244,7 +244,7 @@ const SKILLS: Skill[] = [
       "1. Call `hub_adopt_plan` with the source and follow it. Read the source only through its MCP server or the clones it names; change nothing there: no rename, no move, no comment.",
       "2. Match what you read to the hub's features, and propose items in the form it gives. Say how you matched each one; when unsure, say so rather than guess.",
       `3. Show the person the report and the items. ${CONFIRM} "save this proposal".`,
-      "4. Call `hub_adopt_save` with the source, the items and the report, and show the answer as it is. Each item is then taken on the site's Adopt page by the role it belongs to.",
+      "4. Call `hub_adopt_save` with the source, the items and the report, and show the answer as it is. Each item is then taken on the site's page Import existing work by the role it belongs to.",
     ].join("\n"),
   },
   {

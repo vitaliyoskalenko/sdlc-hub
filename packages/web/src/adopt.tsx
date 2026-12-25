@@ -40,7 +40,7 @@ export function Adopt() {
     <>
       <div class="ph">
         <div>
-          <h1>Adopt what already exists</h1>
+          <h1>Import existing work</h1>
           <p class="sub">When the hub joins a project under way: what Figma, the issue tracker, Confluence and the team repositories already have, mapped onto the features here. Nothing in them is renamed or moved.</p>
         </div>
       </div>

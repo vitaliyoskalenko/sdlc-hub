@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-const DEMO = "http://127.0.0.1:4188";
+const DEMO = "http://127.0.0.1:4193";
 
 async function doc(page: Page, who: string, slug: string, path: string) {
   await page.goto(`${DEMO}/features/${slug}/documents?as=${who}&doc=${encodeURIComponent(path)}`);

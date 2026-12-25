@@ -68,7 +68,7 @@ test.describe.serial("saves from the site", () => {
 
   test("the PO answers an open question of the spec from Home; it merges, the question closes, and clarify stays done", async ({ page }) => {
     await page.goto(`${DEMO}/?as=olena.k`);
-    await page.locator("[data-task]", { hasText: "2 open questions in returns-portal are yours" }).click();
+    await page.locator("[data-task]", { hasText: "Answer 2 questions" }).click();
     const sheet = page.locator("#sheet .sheet");
     await expect(sheet.locator('[data-question="spec:1"]')).toContainText("Who pays for return shipping");
     await expect(sheet.locator('[data-question="spec:1"]')).toContainText("before tech-design");
@@ -88,7 +88,7 @@ test.describe.serial("saves from the site", () => {
   test("the PM's epic task: name the teams first, then sign off; the sign-off is not listed twice", async ({ page }) => {
     // returns-portal is at epic now: the test above signed off clarify.
     await page.goto(`${DEMO}/?as=maksym.d`);
-    await page.locator("[data-task]", { hasText: "epic is ready for you" }).first().click();
+    await page.locator("[data-task]", { hasText: "Start Size" }).first().click();
     const sheet = page.locator("#sheet .sheet");
     await expect(sheet.locator("#todo-run")).toHaveCount(0);
     await expect(sheet.locator("#todo-teams")).toContainText("No team is named yet.");
@@ -113,10 +113,10 @@ test.describe.serial("saves from the site", () => {
   test("a lead returns a task a developer did, the developer asks for the check again, and the lead accepts it", async ({ page }) => {
     // Oleh sees the tasks Taras gave him.
     await page.goto(`${DEMO}/?as=oleh.b`);
-    await expect(page.locator("[data-task]", { hasText: "T2 in bulk-order-export is yours" })).toBeVisible();
+    await expect(page.locator("[data-task]", { hasText: "Build T2" })).toBeVisible();
     // Taras: T1 waits for his check. He returns it with the reason.
     await page.goto(`${DEMO}/?as=taras.m`);
-    await page.locator("[data-task]", { hasText: "T1 by Oleh B. waits for your check" }).click();
+    await page.locator("[data-task]", { hasText: "Check T1" }).click();
     const sheet = page.locator("#sheet .sheet");
     await sheet.locator('[data-return="backend:T1"]').click();
     await expect(sheet.locator('[data-send-return="backend:T1"]')).toBeDisabled();
@@ -127,7 +127,7 @@ test.describe.serial("saves from the site", () => {
     await page.goto(`${DEMO}/features/bulk-order-export/tasks?as=oleh.b`);
     await expect(page.locator('[data-check="backend:T1"]')).toContainText("Add a test for an empty export", { timeout: 20_000 });
     await page.goto(`${DEMO}/?as=oleh.b`);
-    await expect(page.locator("[data-task]", { hasText: "T1 came back to you" })).toBeVisible();
+    await expect(page.locator("[data-task]", { hasText: "Fix T1" })).toBeVisible();
     await page.goto(`${DEMO}/features/bulk-order-export/tasks?as=oleh.b`);
     await page.locator('[data-ready="backend:T1"]').click();
     // Taras accepts it.
@@ -152,7 +152,7 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator("[data-assign]")).toHaveCount(0);
     await expect(page.locator('[data-owner="backend:T3"]')).toContainText("Oleh B.");
     await page.goto(`${DEMO}/?as=oleh.b`);
-    await expect(page.locator("[data-task]", { hasText: "T2 and T3 in bulk-order-export are yours" })).toBeVisible();
+    await expect(page.locator("[data-task]", { hasText: "Build T2 and T3" })).toBeVisible();
   });
 
   test("the lead gives tech-design to a developer of the team on the step's panel; the developer runs it", async ({ page }) => {
@@ -346,7 +346,7 @@ test.describe.serial("saves from the site", () => {
     await page.waitForSelector("#workas");
     await expect(page.locator("#workas option")).toHaveText(["Project manager", "QA"]);
     await page.selectOption("#workas", "qa");
-    await expect(page.locator("#main")).toContainText("In a second QA cycle");
+    await expect(page.locator("#main")).toContainText("in a second QA cycle");
     await page.click("#guidebtn");
     await expect(page.locator("#other-roles")).toContainText("You also work as");
     await page.locator("#other-roles button").click();

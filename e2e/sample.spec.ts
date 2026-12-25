@@ -14,14 +14,14 @@ test("the static sample opens from a file, moves between pages and people, and s
   await expect(page.locator("h1")).toHaveText("Home");
   await expect(page.locator("#hub-behind")).toContainText("nothing is saved here");
   await page.click('.nb[data-page="features"]');
-  await expect(page.locator("h1")).toHaveText("Features");
+  await expect(page.locator("h1")).toContainText("Features");
   expect(page.url()).toContain("#/features");
   await page.locator("a", { hasText: "Tasks & issues in the Marketplace admin" }).first().click();
   await page.click('.tab[data-ftab="qa"]');
   await expect(page.locator("#matrix")).toContainText("AC-04");
   await page.selectOption("#persona", "nazar.t");
   await page.click('.nb[data-page="people"]');
-  await expect(page.locator("#people tr")).toHaveCount(11);
+  await expect(page.locator("#people tbody tr")).toHaveCount(11);
   await page.goBack();
   await expect(page.locator("#matrix")).toBeVisible();
   // A save is refused with the reason.

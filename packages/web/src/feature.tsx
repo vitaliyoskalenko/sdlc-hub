@@ -2,10 +2,11 @@
 
 import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { api, type DelegatedTask, type FeatureDetail, type FlowStep, type StepState, type StepStatus, type Summary } from "./api.ts";
-import { layout, Loop } from "./features.tsx";
+import { api, type DelegatedTask, type FeatureDetail, type FlowStep, type StepState, type Summary } from "./api.ts";
+import { FlowMap, LOOKS, useFlowLook } from "./flowmap.tsx";
+import { teamsAt } from "./flowteams.ts";
 import { RunButton } from "./console.tsx";
-import { engineCmd, hubCmd, ROLE_DOES, roleOf, STATUS, STEP } from "./text.ts";
+import { engineCmd, hubCmd, roleOf, STATUS, STEP } from "./text.ts";
 import { Costs } from "./costs.tsx";
 import { ContractCard } from "./contract.tsx";
 import { ConnectCard } from "./connect.tsx";
@@ -370,221 +371,29 @@ function NowStrip({ f, detail, tab }: { f: Summary; detail: FeatureDetail; tab: 
 
 // --- Flow
 
-/** How the flow map uses colour: by status (the default), by role with an icon per status, or as the path walked so far. */
-export type FlowLook = "status" | "roles" | "path";
-const LOOKS: [FlowLook, string, string][] = [
-  ["status", "Status", "Each step's status in colour: grey is done, the strong colour is the step in progress, amber and red need someone"],
-  ["roles", "Roles", "Each lane in its role's colour; an icon in each step shows its status"],
-  ["path", "Path", "A thick line shows the path walked so far, a dashed one the steps ahead"],
-];
-const LOOK_KEY = "hub.flowlook";
-/** An icon per status, for the Roles look (and done in the Status look). FE0E keeps them text, not emoji. */
-/** Done, but built on an older version of what it depends on. */
-const RECHECK_ICON = "\u21BB";
-const ICON: Partial<Record<StepStatus, string>> = { done: "\u2713", running: "\u25B6\uFE0E", ready: "\u25B7\uFE0E", signoff: "\u2016", returned: "\u21A9\uFE0E", blocked: "\u2715", missed: "!", skipped: "\u2013" };
-
-function FlowMap({ detail, selected, pick, look }: { detail: FeatureDetail; selected: string; pick: (id: string) => void; look: FlowLook }) {
+/** In a step every team does: how far each team is, and what it waits for. */
+function EachTeam({ detail, step }: { detail: FeatureDetail; step: FlowStep }) {
   const { project } = useApp();
-  const steps = project.flow.steps;
-  const lanes = project.flow.lanes;
-  const W = 540, rowH = 30, top = 26, numW = 20;
-  const laneW = (W - numW - 6) / lanes.length;
-  const H = top + steps.length * rowH + 8;
-  // Room for the status icon in each step, in the looks that show one.
-  const pad = look === "path" ? 0 : 12;
-  const P = Object.fromEntries(Object.entries(layout(steps, lanes, numW, laneW, top, rowH)).map(([k, v]) => [k, k === "fix" ? v : { ...v, w: v.w + pad }]));
-  const status = (id: string) => detail.state.steps.find((s) => s.id === id)?.status ?? "todo";
-  const flowed = ["done", "running", "signoff", "blocked", "ready", "returned"];
-  const icon = (st: StepStatus, recheck?: boolean) => (recheck && look !== "path" ? RECHECK_ICON : look === "roles" ? ICON[st] : look === "status" && st === "done" ? ICON.done : undefined);
-  const rechecked = (id: string) => detail.state.steps.find((s) => s.id === id)?.recheck;
-  const current = steps.find((s) => s.id === detail.state.current);
-  // The lane whose role the popup explains, and where, in the map's own box.
-  const [lane, setLane] = useState<{ r: string; x: number; y: number } | null>(null);
-  const tip = (r: string, el: Element) => {
-    const box = el.closest(".mapwrap");
-    if (!box) return;
-    const a = el.getBoundingClientRect(), b = box.getBoundingClientRect();
-    // Kept inside the box: the popup is up to 250px wide and centred on the lane.
-    const x = Math.min(Math.max(a.left + a.width / 2 - b.left + box.scrollLeft, 129), box.scrollWidth - 129);
-    setLane({ r, x, y: a.bottom - b.top + 4 });
-  };
+  if (step.in !== "teams" || detail.state.teams.length < 2) return null;
+  const st = detail.state.steps.find((x) => x.id === step.id);
+  if (!st || st.status === "todo" || st.status === "skipped") return null;
+  const rows = teamsAt(step, project.flow.steps.map((s) => s.id), detail.state, project.people, detail.feature?.teams);
   return (
-    <>
-    {lane && (
-      <div class="lanetip" id="lane-tip" role="tooltip" style={{ left: `${lane.x}px`, top: `${lane.y}px` }}>
-        <b>{roleOf(lane.r).n}</b>
-        <span>{ROLE_DOES[lane.r] ?? ""}</span>
-        <span class="muted">
-          Steps: {steps.filter((s) => s.role === lane.r).map((s) => s.id).join(", ")}
-        </span>
-      </div>
-    )}
-    <svg class={`flow look-${look}`} viewBox={`0 0 ${W} ${H}`} role="group" aria-label={`Flow of ${detail.state.slug}: ${steps.length} steps in ${lanes.length} role lanes`}>
-      <defs>
-        <marker id="fa" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto" markerUnits="userSpaceOnUse">
-          <path d="M0 1L7.5 4L0 7Z" fill="var(--wire)" />
-        </marker>
-        <marker id="fd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto" markerUnits="userSpaceOnUse">
-          <path d="M0 1L7.5 4L0 7Z" fill={look === "path" ? "var(--accent)" : "var(--ink)"} />
-        </marker>
-        <marker id="fb" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto" markerUnits="userSpaceOnUse">
-          <path d="M0 1L7.5 4L0 7Z" fill="var(--bad)" />
-        </marker>
-      </defs>
-      {lanes.map((r, i) => (
-        <g key={r}>
-          <rect class={`band role-${roleOf(r).css}`} x={numW + i * laneW + 2} y="18" width={laneW - 4} height={H - 20} rx="7" />
-          <g
-            class="lanehd"
-            data-lane={r}
-            tabIndex={0}
-            aria-label={`${roleOf(r).n}: ${ROLE_DOES[r] ?? ""}`}
-            onMouseEnter={(e) => tip(r, e.currentTarget)}
-            onFocus={(e) => tip(r, e.currentTarget)}
-            onMouseLeave={() => setLane(null)}
-            onBlur={() => setLane(null)}
-          >
-            <rect x={numW + i * laneW + 2} y="0" width={laneW - 4} height="17" fill="transparent" />
-            <text class={`lanehead role-${roleOf(r).css}`} x={numW + (i + 0.5) * laneW} y="12" text-anchor="middle">
-              {roleOf(r).s}
-            </text>
-          </g>
-        </g>
-      ))}
-      {steps.map((s, i) => (
-        <text key={`n${s.id}`} class="rownum" x={numW / 2} y={P[s.id]!.cy + 3} text-anchor="middle">
-          {i + 1}
-        </text>
-      ))}
-      {steps.slice(0, -1).map((s, i) => {
-        const nx = steps[i + 1]!;
-        const a = P[s.id]!, b = P[nx.id]!, y1 = a.cy + 11, y2 = b.cy - 12, my = (y1 + y2) / 2;
-        // A step the route skipped is passed through, so the path walked does not break at it.
-        const passed = (x: string) => status(x) === "done" || (status(x) === "skipped" && steps.slice(steps.indexOf(steps.find((y) => y.id === x)!) + 1).some((y) => status(y.id) !== "todo" && status(y.id) !== "skipped"));
-        const done = passed(s.id) && (flowed.includes(status(nx.id)) || passed(nx.id));
-        return <path key={`w${s.id}`} class={`wire${done ? " done" : ""}`} d={Math.abs(a.cx - b.cx) < 1 ? `M${a.cx} ${y1}V${y2}` : `M${a.cx} ${y1}V${my}H${b.cx}V${y2}`} marker-end={`url(#${done ? "fd" : "fa"})`} />;
-      })}
-      {P["fix"] && P["verify"] && <Loop v={P["verify"]} fx={P["fix"]} marker="fb" />}
-      {steps.map((s, i) => {
-        const p = P[s.id]!;
-        const st = status(s.id);
-        const ic = icon(st, rechecked(s.id));
-        const x0 = p.cx - p.w / 2;
-        return (
-          <g
-            key={s.id}
-            class={`node st-${st} role-${roleOf(s.role).css}${s.id === current?.id ? " here" : ""}${rechecked(s.id) ? " recheck" : ""}`}
-            data-step={s.id}
-            tabIndex={0}
-            role="button"
-            aria-label={`Step ${i + 1}, ${STEP[s.id]?.title ?? s.id}, ${STATUS[st][1]}${rechecked(s.id) ? ", to recheck: something it is built on changed" : ""}`}
-            onClick={() => pick(s.id)}
-            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick(s.id))}
-          >
-            {selected === s.id && <rect class="sel" x={x0 - 3.5} y={p.cy - 14.5} width={p.w + 7} height="29" rx="9" />}
-            {s.id === current?.id && <rect class="pulse" x={x0 - 1} y={p.cy - 12} width={p.w + 2} height="24" rx={s.kind === "engine" ? 7 : 12} />}
-            <rect class="b" x={x0} y={p.cy - 11} width={p.w} height="22" rx={s.kind === "engine" ? 6 : 11} />
-            {ic && (
-              <text class="ic" x={x0 + 10} y={p.cy + 3.8} text-anchor="middle">
-                {ic}
-              </text>
-            )}
-            <text x={p.cx + (ic ? pad / 2 : 0)} y={p.cy + 3.8} text-anchor="middle">
-              {s.id}
-            </text>
-          </g>
-        );
-      })}
-      {P["fix"] && (
-        <g class="node st-todo role-dev">
-          <rect class="b" x={P["fix"].cx - 20} y={P["fix"].cy - 11} width="40" height="22" rx="6" />
-          <text x={P["fix"].cx} y={P["fix"].cy + 3.8} text-anchor="middle">
-            fix
-          </text>
-        </g>
-      )}
-      {current && <NowMark detail={detail} at={P[current.id]!} lane={lanes.indexOf(current.role)} fixRow={current.id === "verify" && !!P["fix"]} look={look} width0={W} />}
-    </svg>
-    </>
-  );
-}
-
-/** "now" beside the step in progress, pointing at it; on the free side of the row (the fix loop sits left of verify). */
-function NowMark({ detail, at, lane, fixRow, look, width0 }: { detail: FeatureDetail; at: { cx: number; cy: number; w: number }; lane: number; fixRow: boolean; look: FlowLook; width0: number }) {
-  const { project } = useApp();
-  const st = detail.state.steps.find((x) => x.id === detail.state.current);
-  const who = st?.waitingOn?.[0] ?? st?.by;
-  const right = lane === 0 || fixRow;
-  const edge = right ? at.cx + at.w / 2 + 5 : at.cx - at.w / 2 - 5;
-  const width = (t: string) => t.length * 6.2 + 16;
-  // The first name, when it fits beside the step.
-  const named = look === "path" && who ? `now \u00B7 ${personName(project, who).split(" ")[0]}` : "now";
-  const label = (right ? edge + 2 + width(named) <= width0 : edge - 2 - width(named) >= 0) ? named : "now";
-  const w = width(label);
-  const x = right ? edge + 2 : edge - 2 - w;
-  return (
-    <g class="nowmark" id="flow-now" aria-hidden="true">
-      <rect x={x} y={at.cy - 9} width={w} height="18" rx="9" />
-      <path d={right ? `M${edge + 3} ${at.cy - 4}L${edge - 2} ${at.cy}L${edge + 3} ${at.cy + 4}Z` : `M${edge - 3} ${at.cy - 4}L${edge + 2} ${at.cy}L${edge - 3} ${at.cy + 4}Z`} />
-      <text x={x + w / 2} y={at.cy + 3.6} text-anchor="middle">
-        {label}
-      </text>
-    </g>
-  );
-}
-
-/** What the colours, lines and icons of the map mean, in the chosen look. */
-function FlowLegend({ look, recheck }: { look: FlowLook; recheck: boolean }) {
-  const items: [string, string][] =
-    look === "status"
-      ? [["done", "\u2713 done"], ["running", "in progress"], ["signoff", "waiting for sign-off"], ["bad", "blocked, returned or missed"], ["todo", "not started"], ["skipped", "skipped"]]
-      : look === "roles"
-        ? [["i", "\u2713 done"], ["i", "\u25B6\uFE0E running"], ["i", "\u2016 waiting for sign-off"], ["i", "\u21A9\uFE0E returned"], ["i", "\u2715 blocked"], ["i", "! missed"], ["i", "\u2013 skipped"]]
-        : [["donepath", "the path so far"], ["ahead", "steps ahead"], ["signoff", "waiting for sign-off"], ["bad", "blocked, returned or missed"]];
-  return (
-    <div class={`legend look-${look}`} id="flow-legend">
-      {items.map(([c, l]) =>
-        c === "i" ? (
-          <span key={l} class="lgi">
-            {l}
-          </span>
-        ) : (
-          <span key={l}>
-            <i class={`lg ${c}`} />
-            {l}
-          </span>
-        ),
-      )}
-      <span>
-        <i class="lg nowlg">now</i>the step in progress
-      </span>
-      {recheck && (
-        <span class="lgrecheck">
-          <b>{"\u21BB"}</b> to recheck: something it is built on changed
-        </span>
-      )}
+    <div class="eachteam" id="each-team">
+      <h4>Each team</h4>
+      <ul>
+        {rows.map((t) => (
+          <li key={t.team} data-team-at={t.team}>
+            <span>
+              <b>{teamName(project, t.team)}</b> {t.lead && <span class="muted">{personName(project, t.lead)}</span>}
+            </span>
+            {t.status === "waits" ? <Pill kind="warn">Waits</Pill> : <StatusPill status={t.status} />}
+            <span>{[t.note, t.recheck ? "to recheck" : ""].filter(Boolean).join(", ")}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
-}
-
-function useFlowLook(): [FlowLook, (l: FlowLook) => void] {
-  const [look, setLook] = useState<FlowLook>(() => {
-    try {
-      const v = localStorage.getItem(LOOK_KEY);
-      return LOOKS.some(([k]) => k === v) ? (v as FlowLook) : "status";
-    } catch {
-      return "status";
-    }
-  });
-  const set = (l: FlowLook) => {
-    setLook(l);
-    try {
-      localStorage.setItem(LOOK_KEY, l);
-    } catch {
-      /* kept for this visit only */
-    }
-  };
-  return [look, set];
 }
 
 /** A step's rechecks: a developer sees their own team's, and the other teams' in one line. */
@@ -747,6 +556,7 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
       <QuestionsCard detail={detail} only={(q) => dueBy(detail, steps, id).includes(q)} title="Open before this step" fold />
       <ContractCard detail={detail} step={id} />
       {me.roles.includes(s.role) && st.status !== "done" && st.status !== "skipped" && <ConnectCard step={id} compact />}
+      <EachTeam detail={detail} step={s} />
       <div class="kv">
         {time && (
           <>
@@ -982,25 +792,38 @@ function Flow({ detail, params }: { detail: FeatureDetail; params: URLSearchPara
   const asked = params.get("step");
   const id = asked && ids.includes(asked) ? asked : detail.state.current === "released" ? ids[ids.length - 1]! : detail.state.current;
   const [look, setLook] = useFlowLook();
+  const many = detail.state.teams.length;
+  const busy = project.flow.steps.find((s) => s.id === detail.state.current)?.in === "teams" && many > 1;
+  const waiting = detail.state.waits.filter((w) => !w.done).length;
   return (
-    <div class="flowgrid">
-      <div class="card">
+    <div class="flowstack">
+      <div class="card" id="flowcard">
         <div class="lookbar">
-          <span class="k">Highlight</span>
-          <div class="seg sm" role="group" aria-label="What the map highlights">
+          <h2>Flow</h2>
+          <div class="seg sm" role="group" aria-label="What the colours show">
             {LOOKS.map(([k, l, t]) => (
               <button type="button" key={k} data-flowlook={k} aria-pressed={look === k} title={t} onClick={() => setLook(k)}>
                 {l}
               </button>
             ))}
           </div>
+          {busy && (
+            <span class="flownote" id="flow-teams">
+              <b>{many} teams work at the same time</b>
+              {waiting > 0 && (
+                <Link to={`/features/${detail.state.slug}/tasks`}>
+                  {waiting} task{waiting === 1 ? " waits" : "s wait"} for another team
+                </Link>
+              )}
+            </span>
+          )}
         </div>
-        <div class="mapwrap">
-          <FlowMap detail={detail} selected={id} look={look} pick={(x) => go(`/features/${detail.state.slug}`, { step: x })} />
-        </div>
+        <FlowMap detail={detail} selected={id} look={look} pick={(x) => go(`/features/${detail.state.slug}`, { step: x })} />
         <FlowList detail={detail} selected={id} />
-        <FlowLegend look={look} recheck={detail.state.rechecks.length > 0} />
-        <LeadTime detail={detail} />
+        <details class="fold" id="time-fold">
+          <summary>Time per step{detail.state.leadTime ? ` · ${detail.state.leadTime.days} days in all` : ""}</summary>
+          <LeadTime detail={detail} />
+        </details>
       </div>
       <div class="card" id="steppanel">
         <StepPanel detail={detail} id={id} />

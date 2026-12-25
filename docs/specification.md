@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Dec 24, 2026 · @Vitaliy · revision 98
+Dec 25, 2026 · @Vitaliy · revision 99
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -378,7 +378,7 @@ mcp:
 
 **Adopting a project under way.** When the hub joins a project that already has a Figma file, a Jira project, TaskMe lists, a Confluence space or code, `/hub:adopt <source>` has the assistant read it through its server, read only, and propose how it maps onto the hub's features. It renames and moves nothing in the source. The proposal is `docs/adopt/<source>.yaml`, with one item per thing found:
 
-| Item | Means | Taken by, on the Adopt page |
+| Item | Means | Taken by, on the page Import existing work |
 | --- | --- | --- |
 | `link` | A feature the hub has, found in the source (a Figma page, a Jira epic, a TaskMe list, a Confluence page) | Saving the link in `feature.yaml`: the designer for a Figma link, the PO or the PM |
 | `feature` | Work under way that the hub has no feature for | The PO, with `/hub:new <slug>`, which takes the title and links from the proposal |
@@ -518,9 +518,9 @@ There is one site for everyone; the role decides the home page and which buttons
 
 | Screen | Shows | Actions on the site |
 | --- | --- | --- |
-| Home | The next actions for your role first, beside the role's numbers, then the project statistics and the features in progress | Open an action as a task page over the screen, copy a command, sign off, open a feature |
+| Home | Your first action, large, then the others in a few words each; your features with their step, progress and who is next; the numbers of the whole project folded at the bottom | Open an action as a task page over the screen, copy a command, sign off, open a feature |
 | Features | Every feature in two views. List: stage, progress, what it waits on, cost. Graph: the role-lane flow with one track per feature | Switch between list and graph, open a feature at a chosen step |
-| Feature: Flow | The role-lane map with a live status per step: done, running, waiting for sign-off, returned, blocked, skipped, missed (with a warning) | Open a step for its files, the prompt for your assistant and the sign-off |
+| Feature: Flow | The flow as a diagram from left to right: a lane per role and, in Engineering, a row per team when several teams build the feature. Each mark has its live status: done, running, waiting for sign-off, returned, blocked, waiting for another team, skipped, missed. The column of the current step is marked now; the bugs to fix draw the way back from Check to the team that has them; under the steps, the time each took. On a phone, a list | Open a step for its files, the prompt for your assistant and the sign-off |
 | Feature: Documents | Rendered documents with "needs validation" and "changed since sign-off" badges | Light edits by whoever keeps the document, checked as they are typed (see "Light edits of a document"); start a validation |
 | Feature: Questions | The spec's open questions and the open items of each team's `sad.md`, grouped by where they are settled, each with its owner and the step it must be settled before; the answered ones folded. The tab's label counts the open ones, red once one is overdue | The PO answers a spec question; a developer of the team settles one of its `sad.md` items, pushed to `feat/<slug>` |
 | Feature: Tasks | Dependency graph and list per team, with cross-team waits from the `<team-id>:<task-id>` references. An unknown reference shows as a warning | Filter by team, open the task file |
@@ -530,15 +530,15 @@ There is one site for everyone; the role decides the home page and which buttons
 | Team | Users, roles, teams, setup state | Add or change a person, generate a setup script, download or copy it (admin) |
 | Settings | How strict `hub-guard` is, assistants, headless switch, links, the issue tracker and what is copied to it, the MCP servers of each role, prices, adding a team, and the host checklist (what install set up, read on the host with the admin's credential); the project and engine read only | Admin only |
 | Your guide | What your role does in the assistant and on the site, how to start next time, and Your tools: the assistant, its sign-in, the hub's commands, the engine and the MCP servers of your role on this machine | Fix what the hub can fix (the hub's plugin, the engine, a server), copy what only you can run (installing the CLI, signing in), run `/hub:connect` in the console |
-| Adopt | For a project the hub joins mid-way: which source each role reads with `/hub:adopt`, and what each proposal found, item by item, done or not by what main has | Save a link, start a feature in the console, save the design system: each by the role it belongs to |
+| Import existing work | Opened from Features. For a project the hub joins mid-way: which source each role reads with `/hub:adopt`, and what each proposal found, item by item, done or not by what main has | Save a link, start a feature in the console, save the design system: each by the role it belongs to |
 
-A wait on another team (a `<team-id>:<task-id>` reference to a task that is not done) is the cost the hub exists to show, so it is never only on the Tasks screen. A red marker with the number of waiting teams ("3 teams wait") stands beside the current step in the Features list, on the feature's track in the Features graph and in the Now strip. On Home, the waits are actions for the lead whose task is waited for, for the leads who wait and for the PM, and the tile "Blocked by another team" counts the waiting teams. The step itself stays running while the waiting teams still have work, for example on the mock, and turns blocked only when a team has nothing else it can do.
+A wait on another team (a `<team-id>:<task-id>` reference to a task that is not done) is the cost the hub exists to show, so it is never only on the Tasks screen. A red marker with the number of waiting teams ("3 teams wait") stands beside the current step in the Features list, on the feature's track in the Features graph and in the Now strip. On Home, the waits are actions for the lead whose task is waited for, for the leads who wait and for the PM, and the tile "Wait for another team" counts the waiting teams. The step itself stays running while the waiting teams still have work, for example on the mock, and turns blocked only when a team has nothing else it can do.
 
 The actions on Home are derived from the detected state of every feature: what waits for the person, what is returned to them, what their role runs and what blocks it. Nobody writes them by hand.
 
 Every feature header carries buttons to its Jira epic or TaskMe list, Confluence page, Figma file, merge requests and staging address. A button appears only when its address is configured.
 
-The side menu has Home, Features and Releases for everyone, an Admin group with Team and Settings, which other roles see as read only, and Help: the guides by who needs them, what each role does, the flow of twenty steps, every command, what each status means, the words of the site and what to do when something goes wrong. Your guide shows the guide of any role, the person's own first. The top bar shows the project, a live dot, Working as for a person with several roles, and Your guide at its end. Your guide is a button in the top bar. The first install is the separate setup site and has no menu item in the hub. A feature opens from Features and a setup script from Team, and both show a breadcrumb back.
+The side panel shows the project with a live dot, then Home, Features, Releases, Team and Settings (the last two read only for other roles than the admin), Your guide and Help, and the person at its foot, with Working as for a person with several roles. It folds to icons and stays as the person left it; on a phone it opens from a menu button. Help has: the guides by who needs them, what each role does, the flow of twenty steps, every command, what each status means, the words of the site and what to do when something goes wrong. Your guide shows the guide of any role, the person's own first. The console's icon and the bell are at the top right of every page. The first install is the separate setup site and has no menu item in the hub. A feature opens from Features and a setup script from Team, and both show a breadcrumb back.
 
 An action on Home opens as a task page over the current screen. Under the action's title come the buttons to the step's screen and to the feature, then the feature in one line, then the detail the action needs: open bugs and test runs, team tasks, a recheck, or, for a step, what to do in order (run it in the assistant, then sign it off or return it, with what each answer does) and the command for the assistant.
 

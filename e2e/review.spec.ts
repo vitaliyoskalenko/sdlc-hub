@@ -17,32 +17,32 @@ async function open(page: Page, url: string) {
   await page.waitForFunction(() => !document.body.innerText.includes("Loading"));
 }
 
-const actions = (page: Page) => page.locator(".arow").allInnerTexts();
+const actions = (page: Page) => page.locator("[data-task]").allInnerTexts();
 
 test.describe("Home tells each role what is expected", () => {
   test("QA sees first that the bug of the returned feature is fixed and waits for the retest", async ({ page }) => {
     await open(page, `${DEMO}/?as=iryna.s`);
-    expect((await actions(page))[0]).toMatch(/Retest BUG-0012 in tasks-issues/);
+    expect((await actions(page))[0]).toMatch(/Retest BUG-0012\nTasks & issues/);
   });
 
   test("the PM sees that client teams wait for backend", async ({ page }) => {
     await open(page, `${DEMO}/?as=maksym.d`);
     const a = (await actions(page)).join("\n");
-    expect(a).toMatch(/bulk-order-export/);
+    expect(a).toMatch(/Bulk order export/);
     expect(a).toMatch(/Web, Android and iOS wait for Backend T2/);
   });
 
   test("the backend lead sees that three teams wait for his task, and the sign-off he owes", async ({ page }) => {
     await open(page, `${DEMO}/?as=taras.m`);
     const a = await actions(page);
-    expect(a[0]).toMatch(/Web, Android and iOS wait for your T2/);
-    expect(a.join("\n")).toMatch(/Sign off tech-design for order-webhooks/);
+    expect(a[0]).toMatch(/Finish T2\nBulk order export · Web, Android and iOS wait for it/);
+    expect(a.join("\n")).toMatch(/Sign off Tech design\nWebhooks for order status/);
     expect(a.join("\n")).not.toMatch(/\.\./);
   });
 
   test("a client lead sees which of his tasks waits for backend", async ({ page }) => {
     await open(page, `${DEMO}/?as=petro.v`);
-    expect((await actions(page)).join("\n")).toMatch(/Your T3 waits for Backend T2/);
+    expect((await actions(page)).join("\n")).toMatch(/T3 waits for Backend T2/);
   });
 
   test("an admin who is the PM too sees the PM's work, and chooses which role Home is about", async ({ page }) => {
@@ -50,15 +50,16 @@ test.describe("Home tells each role what is expected", () => {
     await expect(page.locator("#workas option")).toHaveText(["Admin", "Project manager"]);
     expect((await actions(page)).join("\n")).toMatch(/Web, Android and iOS wait for Backend T2/);
     await page.selectOption("#workas", "pm");
-    await expect(page.locator("#main")).toContainText("At epic or sprint");
+    await expect(page.locator("#main")).toContainText("at epic or sprint");
   });
 
   test("project statistics count the teams blocked by another team", async ({ page }) => {
     await open(page, `${DEMO}/?as=maksym.d`);
-    const kpi = page.locator(".kpi", { hasText: "Blocked by another team" });
+    const kpi = page.locator(".kpi", { hasText: "Wait for another team" });
+    await page.click("#whole-project summary");
     await expect(kpi.locator("b")).toHaveText("3");
     await kpi.click();
-    await expect(page.locator("h1")).toHaveText("Features");
+    await expect(page.locator("h1")).toContainText("Features");
     await expect(page.locator("tbody tr")).toHaveCount(1);
   });
 });

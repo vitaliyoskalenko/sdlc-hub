@@ -30,7 +30,7 @@ test("Your guide shows QA's tools: the assistant, the engine, a server waiting f
   await expect(page.locator('#your-tools [data-tool="mcp:playwright"]')).toHaveCount(0);
 });
 
-test("the Adopt page tells each role which source to read, and why not for the others", async ({ page }) => {
+test("the page Import existing work tells each role which source to read, and why not for the others", async ({ page }) => {
   await page.goto("/adopt?as=daria.l");
   await ready(page);
   await expect(page.locator('#adopt-sources [data-source="figma"] code')).toHaveText("/hub:adopt figma");

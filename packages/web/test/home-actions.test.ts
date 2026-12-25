@@ -10,7 +10,7 @@ const feature = (earlier: Summary["earlier"]) =>
 describe("Home, when an earlier step came back while the feature went on", () => {
   it("asks for the sign-off again, on that step, though the current step is someone else's", () => {
     const f = feature([{ step: "screens", status: "signoff", waitingOn: ["olena.k"], reason: "Changed since sign-off" }]);
-    expect(actionsFor(olena, project, [f])).toMatchObject([{ slug: "low-stock", step: "screens", kind: "step", tag: "Sign off again", bad: true, title: "Sign off screens again for low-stock" }]);
+    expect(actionsFor(olena, project, [f])).toMatchObject([{ slug: "low-stock", step: "screens", kind: "step", tag: "Sign off again", bad: true, title: "Sign off screens again for low-stock", brief: "Sign off Screens again", why: "it changed after the sign-off" }]);
     expect(actionsFor({ ...olena, user: "x" }, project, [f])).toEqual([]);
     // Her sign-off on its way to main: nothing more waits for her.
     const sent = [{ state: "pending", meta: { kind: "signoff", slug: "low-stock", step: "screens", decision: "pass" } }] as unknown as Save[];
@@ -19,7 +19,7 @@ describe("Home, when an earlier step came back while the feature went on", () =>
 
   it("tells whoever reworks a step that was sent back", () => {
     const f = feature([{ step: "screens", status: "returned", waitingOn: ["olena.k"], reason: "The empty state is missing" }]);
-    expect(actionsFor(olena, project, [f])).toMatchObject([{ step: "screens", tag: "Returned", bad: true, title: "screens came back to you", text: expect.stringContaining("The empty state is missing") }]);
+    expect(actionsFor(olena, project, [f])).toMatchObject([{ step: "screens", tag: "Returned", bad: true, title: "screens came back to you", brief: "Rework Screens", why: "The empty state is missing", text: expect.stringContaining("The empty state is missing") }]);
   });
 });
 
@@ -37,9 +37,9 @@ describe("Home, when QA found a bug", () => {
   const iryna = { user: "iryna.s", name: "Iryna S.", roles: ["qa"], team: null, lead: false } as unknown as Person;
   const at = (fixed: boolean) => ({ ...feature([]), current: "verify", role: "qa", waitingOn: fixed ? ["iryna.s"] : ["petro.v"], bugWork: [{ id: "BUG-0002", title: "Printed twice", team: "web", lead: "petro.v", fixed }] }) as unknown as Summary;
   it("is the lead's of the team that owns it, then QA's to retest", () => {
-    expect(actionsFor(petro, project, [at(false)])).toMatchObject([{ kind: "bugs", bad: true, title: "Fix BUG-0002 in low-stock", text: "Printed twice" }]);
+    expect(actionsFor(petro, project, [at(false)])).toMatchObject([{ kind: "bugs", bad: true, title: "Fix BUG-0002 in low-stock", text: "Printed twice", brief: "Fix BUG-0002", why: "Printed twice" }]);
     expect(actionsFor(iryna, project, [at(false)]).filter((a) => a.tag === "Retest")).toEqual([]);
-    expect(actionsFor(iryna, project, [at(true)])).toContainEqual(expect.objectContaining({ tag: "Retest", title: "Retest BUG-0002 in low-stock" }));
+    expect(actionsFor(iryna, project, [at(true)])).toContainEqual(expect.objectContaining({ tag: "Retest", title: "Retest BUG-0002 in low-stock", brief: "Retest BUG-0002" }));
     expect(actionsFor(petro, project, [at(true)])).toEqual([]);
   });
 });

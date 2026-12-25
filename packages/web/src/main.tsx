@@ -1,4 +1,4 @@
-// The app shell: top bar, side menu, routes, live updates and the demo controls.
+// The app shell: the side panel, routes, live updates and the demo controls.
 
 import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -17,8 +17,8 @@ import { Releases } from "./releases.tsx";
 import { GuideDoc, Help } from "./guides.tsx";
 import { TaskPage } from "./task.tsx";
 import "./styles.css";
-import { ASSISTANTS, roleOf } from "./text.ts";
-import { App, href, pageUrl, roleLabel, type AppState } from "./ui.tsx";
+import { PersonPicker, SidePanel } from "./panel.tsx";
+import { App, href, pageUrl, type AppState } from "./ui.tsx";
 import { here, hereQuery, SAMPLE, toAddress } from "./where.ts";
 
 type Route =
@@ -62,7 +62,7 @@ export function pageKey(url: string): string {
 /** g then a letter: the page it opens. */
 export const SHORTCUT_PAGES: Record<string, string> = { h: "/", f: "/features", r: "/releases", t: "/people", s: "/settings", g: "/guide" };
 
-const TITLE: Record<Route["page"], string> = { home: "Home", features: "Features", feature: "Feature", guide: "Your guide", people: "Team", settings: "Settings", releases: "Releases", help: "Help", adopt: "Adopt", "guide-doc": "Help", script: "Setup script", missing: "Not found" };
+const TITLE: Record<Route["page"], string> = { home: "Home", features: "Features", feature: "Feature", guide: "Your guide", people: "Team", settings: "Settings", releases: "Releases", help: "Help", adopt: "Import existing work", "guide-doc": "Help", script: "Setup script", missing: "Not found" };
 
 function Root() {
   const [loc, setLoc] = useState(here());
@@ -267,90 +267,19 @@ function Root() {
     seen,
   };
   const actions = acts?.length ?? 0;
-  const nav: [string, string, number | null][] = [
-    ["/", "Home", actions],
-    ["/features", "Features", features.length],
-    ["/releases", "Releases", null],
-  ];
-  const current = r.page === "feature" || r.page === "features" ? "/features" : r.page === "home" ? "/" : r.page === "releases" ? "/releases" : "";
-  const host = project.project.provider === "github" ? "GitHub" : "GitLab";
+  // Which item of the side panel is the page's.
+  const at: Partial<Record<Route["page"], string>> = { feature: "features", adopt: "features", script: "people", "guide-doc": "help" };
 
   return (
     <App.Provider value={state}>
       <ConsoleProvider user={me.user} assistant={assistant} as={session.demo ? me.user : undefined} servers={JSON.stringify(project.mcp ?? {})}>
       <div class="app" inert={help !== null || task !== null}>
-        <header class="top">
-          <div class="brand">
-            <span class="live" role="status" title={SAMPLE ? "A static sample: recorded data, no server" : live ? "Live: the site updates when main or hub-state changes" : "Reconnecting to the local server"} aria-label={SAMPLE ? "Sample" : live ? "Live" : "Reconnecting"}>
-              <i class={`dot${live || SAMPLE ? "" : " off"}`} />
-            </span>
-            <b>SDLC Hub</b>
-            <span class="proj" title={`${project.project.namespace}/${project.project.repo} on ${host}`}>
-              {project.project.name}
-            </span>
-          </div>
-          <div class="ctl">
-            {session.demo && (
-              <span class="protoctl" title="Demo: a sample project. Choose who you are and which assistant you use.">
-                <span class="pk">Demo</span>
-                <PersonPicker session={session} current={me.user} pick={(u) => setParam("as", u)} />
-                <select id="asst" aria-label="Assistant" value={assistant} onChange={(e) => setParam("asst", e.currentTarget.value)}>
-                  {ASSISTANTS.map(([a, n]) => (
-                    <option key={a} value={a}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </span>
-            )}
-            {!session.demo && (
-              <span class="me" id="me" title={saves.enabled ? "Your saves reach main through merge requests that merge by themselves when hub-guard passes." : undefined}>
-                {me.name} · {roleLabel(me)}
-              </span>
-            )}
-            {me.roles.length > 1 && (
-              <label class="workas">
-                <span>Working as</span>
-                <select id="workas" value={role} onChange={(e) => setRole(e.currentTarget.value)}>
-                  {me.roles.map((x) => (
-                    <option key={x} value={x}>
-                      {roleOf(x).n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+        <SidePanel page={at[r.page] ?? r.page} live={live} actions={actions} setParam={setParam} />
+        <div class="page">
+          <header class="pagetools">
             <ConsoleIcon />
             <NotifyToggle key={me.user} user={me.user} />
-            <button type="button" class="btn sm guide" id="guidebtn" aria-current={r.page === "guide" ? "page" : undefined} onClick={() => go("/guide")}>
-              <span class="q" aria-hidden="true">
-                ?
-              </span>{" "}
-              Your guide
-            </button>
-          </div>
-        </header>
-        <div class="shell">
-          <nav class="side" id="nav" aria-label="Screens">
-            {nav.map(([path, label, n]) => (
-              <a key={path} class="nb" data-page={path === "/" ? "home" : path.slice(1)} href={href(path)} aria-current={current === path ? "page" : undefined} onClick={(e) => (e.preventDefault(), go(path))}>
-                <span>{label}</span>
-                {n !== null && <span class="cnt">{n}</span>}
-              </a>
-            ))}
-            <a class="nb" data-page="people" href={href("/people")} aria-current={r.page === "people" || r.page === "script" ? "page" : undefined} onClick={(e) => (e.preventDefault(), go("/people"))}>
-              <span>Team</span>
-            </a>
-            <a class="nb" data-page="adopt" href={href("/adopt")} aria-current={r.page === "adopt" ? "page" : undefined} onClick={(e) => (e.preventDefault(), go("/adopt"))}>
-              <span>Adopt</span>
-            </a>
-            <a class="nb" data-page="settings" href={href("/settings")} aria-current={r.page === "settings" ? "page" : undefined} onClick={(e) => (e.preventDefault(), go("/settings"))}>
-              <span>Settings</span>
-            </a>
-            <a class="nb after" data-page="help" href={href("/help")} aria-current={r.page === "help" || r.page === "guide-doc" ? "page" : undefined} onClick={(e) => (e.preventDefault(), go("/help"))}>
-              <span>Help</span>
-            </a>
-          </nav>
+          </header>
           <main id="main">
             {saves.why && (
               <p class="note warn" id="hub-behind">
@@ -394,25 +323,9 @@ function Root() {
   );
 }
 
-function PersonPicker({ session, current, pick }: { session: Session; current: string; pick: (user: string) => void }) {
-  return (
-    <label for="persona" class="persona">
-      <span class="sr">View as</span>
-      <select id="persona" value={current} onChange={(e) => pick(e.currentTarget.value)}>
-        {!current && <option value="">Choose a person</option>}
-        {session.people.map((p) => (
-          <option key={p.user} value={p.user}>
-            {p.name} · {roleLabel(p)}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 function Message({ title, children }: { title: string; children?: preact.ComponentChildren }) {
   return (
-    <div class="app">
+    <div class="app plain">
       <div class="card empty">
         <h1>{title}</h1>
         {children}

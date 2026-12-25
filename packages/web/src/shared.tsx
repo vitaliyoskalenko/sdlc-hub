@@ -21,6 +21,8 @@ export function sharedActions(me: Person, project: ProjectInfo, f: Summary): Act
       bad: true,
       title: `Bring the newest shared files of ${f.slug} to ${teamName(project, b.team)}`,
       text: `${some(b.files)} ${b.files.length === 1 ? "is" : "are"} newer in product-specs than on your team's branch. Merge hub-fanout's ${request(project)} first, then go on.`,
+      brief: "Merge the newest shared files",
+      why: `${teamName(project, b.team)} builds on older ones`,
     }));
 }
 

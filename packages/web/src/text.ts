@@ -86,6 +86,14 @@ export const STEP: Record<string, StepText> = {
   release: { title: "Release and watch", what: "Production deploys in order and a staged rollout, then the watch period.", hint: "Do not start any production job yourself. A person presses every button.", files: ["hub/release.yaml"], where: "product-specs" },
 };
 
+/** A step in a word or two, where the number or the feature stands beside it. The full name is STEP's title. */
+const SHORT_STEP: Record<string, string> = {
+  specify: "Spec", clarify: "Questions", epic: "Size", "ux-flows": "Flows", "tech-design": "Tech design", "data-model": "Schema", api: "API", screens: "Screens",
+  tasks: "Tasks", sprint: "Sprint", "plan-tests": "Test plan", implement: "Build", review: "Review", ship: "Merge", staging: "Staging", verify: "Check",
+  autotests: "Autotests", "qa-final": "Final check", accept: "Accept", release: "Release",
+};
+export const shortStep = (id: string): string => SHORT_STEP[id] ?? id;
+
 /** Commands on Your guide, per role: [command, arguments, what it does]. */
 export const ROLE_CMDS: Record<string, [string, string, string][]> = {
   po: [["new", "<slug>", "start a feature"], ["next", "<slug>", "run your next stage"], ["signoff", "clarify <slug>", "sign off the spec"], ["return", "ux-flows <slug> \"<reason>\"", "send a step back to its owner"], ["validate", "<slug>", "check other documents after you change the spec"], ["adopt", "jira", "map the work already in Jira onto features"], ["copy", "<slug>", "copy the feature's tasks and bugs to the tracker"]],
@@ -163,7 +171,7 @@ export const COMMANDS: Record<string, CommandHelp> = {
     examples: () => ["figma", "jira"],
     llm: true,
     output: () => "Read 14 pages of the product's Figma file.\nMatched 3 to features, found 2 under way, 1 design system.\nSave docs/adopt/figma.yaml and figma.md? (yes/no)",
-    then: "The Adopt page lists each item for the role it belongs to: save a link, start a feature, or save the design system.",
+    then: "The page Import existing work lists each item for the role it belongs to: save a link, start a feature, or save the design system.",
   },
   copy: {
     title: "Copy a feature's tasks and bugs to the tracker",

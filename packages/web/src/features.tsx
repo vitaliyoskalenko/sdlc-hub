@@ -4,7 +4,7 @@ import { useState } from "preact/hooks";
 import type { FlowStep, StepStatus, Summary } from "./api.ts";
 import { ChangedBar, FeatureTable } from "./home.tsx";
 import { LEGEND, roleOf, STATUS } from "./text.ts";
-import { Cmd, names, teamName, useApp, waitingTeams } from "./ui.tsx";
+import { Cmd, Info, Link, names, teamName, useApp, waitingTeams } from "./ui.tsx";
 import { RunButton } from "./console.tsx";
 import { hubCmd } from "./text.ts";
 
@@ -186,11 +186,13 @@ export function Features({ params }: { params: URLSearchParams }) {
   return (
     <>
       <div class="ph">
-        <div>
+        <div class="row">
           <h1>Features</h1>
-          <p class="sub">
-            Every feature in <code>docs/features/</code>, with the step the hub detected from the files.
-          </p>
+          <Info label="Where the step comes from" id="features-info">
+            <span>
+              Every feature in <code>docs/features/</code>. The step is read from the files: documents, the task tracker, reviews, test runs and sign-offs. Nobody types a status.
+            </span>
+          </Info>
         </div>
         <div class="row">
           <div class="seg" role="group" aria-label="How to show the features">
@@ -201,6 +203,9 @@ export function Features({ params }: { params: URLSearchParams }) {
               Graph
             </button>
           </div>
+          <Link class="btn" to="/adopt">
+            Import existing work
+          </Link>
         </div>
       </div>
       {me.roles.includes("po") && <NewFeature />}
@@ -239,7 +244,6 @@ export function Features({ params }: { params: URLSearchParams }) {
           <FeatureTable list={list} />
         </>
       )}
-      <p class="note">The step is derived from evidence: SDD files, the task tracker, review verdicts, test runs and sign-offs. Nobody types a status.</p>
     </>
   );
 }

@@ -60,6 +60,8 @@ export function recheckActions(me: Person, project: ProjectInfo, f: Summary) {
         tag: "Recheck",
         title: who === "owner" ? `Recheck ${doc} in ${f.slug}` : `Your lead rechecks ${doc} in ${f.slug}`,
         text: `${sentence(causeText(project, f.slug, r))} ${who === "owner" ? "Run the step again, or confirm that nothing needs to change." : "Your tasks may change once they did."}`,
+        brief: who === "owner" ? `Recheck ${doc}` : `${doc[0]!.toUpperCase()}${doc.slice(1)} may change`,
+        why: who === "owner" ? "what it is built on changed" : "your lead rechecks it",
       },
     ];
   });

@@ -2,6 +2,28 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-12-25: Revision 99, the new look: side panel, Home and the flow diagram
+
+### The menu is a side panel that folds
+- **Decision:** One side panel replaces the menu and the top bar: the project, the pages, the person. It folds to icons and is remembered per browser. The console and the bell stay at the top right.
+- **Why:** The owner wants the panel kept, and room for wide screens such as the flow.
+- **By:** Owner.
+
+### Home says one thing first
+- **Decision:** The first action is one large button; the others follow in a few words each. The project numbers are folded. The full text of an action stays on its task page and in notifications.
+- **Why:** Home was a wall of sentences. The owner asked for text a person takes in at a glance, with the rest one click away.
+- **By:** Owner.
+
+### The flow is a diagram with a row for each team
+- **Decision:** The steps run from left to right, with a lane per role. When a feature has several teams, Engineering has a row for each: who builds, who is done, who waits for whom. The step's panel lists the same in words. The view "Path" is now "Done so far", and the legend names only the marks on the diagram.
+- **Why:** The old map drew one mark for a step that four teams did at once, so nobody saw which team was behind.
+- **By:** Owner.
+
+### Adopt is called Import existing work
+- **Decision:** The page left the menu and is a button on Features. The command stays `/hub:adopt`.
+- **Why:** The name said nothing to the people who need it, and a project needs it once.
+- **By:** Owner.
+
 ## 2026-12-24: Revision 98, TaskMe can be the issue tracker
 
 ### What a person does comes first on the screen
@@ -375,7 +397,7 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **By:** Owner (a page per feature, named by the feature); proposed (the sections, the field rule).
 
 ### /hub:connect and /hub:adopt
-- **Decision:** Two commands join the fifteen. `/hub:connect [server]` adds the role's servers on the person's word, says how to sign in, calls one read-only tool of each and records with `hub_connected` whether it answered (on this machine, in the git directory). `/hub:adopt <figma|jira|confluence|repos>`, for a project the hub joins mid-way, has the assistant read the source through its server, read only, renaming and moving nothing, and propose items: link a feature, start one (`/hub:new` takes its title and links), the design system (a first `docs/design-system.md`), or something unmatched. The proposal is `docs/adopt/<source>.yaml` and `.md`, written by the role that reads the source (designer: figma; PO or PM: jira, confluence; a lead: repos). The site's Adopt page takes each item by the role it belongs to; an item is done when main has what it proposes. A feature found under way still starts at specify: its step comes from its files.
+- **Decision:** Two commands join the fifteen. `/hub:connect [server]` adds the role's servers on the person's word, says how to sign in, calls one read-only tool of each and records with `hub_connected` whether it answered (on this machine, in the git directory). `/hub:adopt <figma|jira|confluence|repos>`, for a project the hub joins mid-way, has the assistant read the source through its server, read only, renaming and moving nothing, and propose items: link a feature, start one (`/hub:new` takes its title and links), the design system (a first `docs/design-system.md`), or something unmatched. The proposal is `docs/adopt/<source>.yaml` and `.md`, written by the role that reads the source (designer: figma; PO or PM: jira, confluence; a lead: repos). The site's page Import existing work takes each item by the role it belongs to; an item is done when main has what it proposes. A feature found under way still starts at specify: its step comes from its files.
 - **Why:** The owner asked that the assistant survey what exists (the design system, the page structure in Figma) when the hub starts mid-project, and build the hub's hierarchy to match. Mapping what exists, instead of moving it, keeps people's files where they know them.
 - **By:** Owner ("Імплементуй все" on the plan with both commands); proposed (the items, the paths).
 

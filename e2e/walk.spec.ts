@@ -79,7 +79,12 @@ for (const vp of VIEWPORTS) {
         await expect(page.locator("#sheet")).toHaveCount(0);
       }
 
-      await page.click("#guidebtn");
+      // On a phone the pages are behind the menu button.
+      const nav = async (id: string) => {
+        if (vp.name === "phone") await page.click("#menu-toggle");
+        await page.click(`.nb[data-page="${id}"]`);
+      };
+      await nav("guide");
       await expect(page.locator("h1")).toHaveText("Your guide");
       // Your tools fills in once the server has read the assistant: count the help buttons after that.
       await expect(page.locator('#your-tools [data-tool="assistant"]')).toBeVisible({ timeout: 20_000 });
@@ -87,7 +92,7 @@ for (const vp of VIEWPORTS) {
       await openHelp(`${person} guide`);
 
       // Team, and a setup script in both shells.
-      await page.click('.nb[data-page="people"]');
+      await nav("people");
       await expect(page.locator("h1")).toHaveText("Team");
       await expect(page.locator("#people tbody tr")).toHaveCount(11);
       await check(`${person} people`);
@@ -105,13 +110,14 @@ for (const vp of VIEWPORTS) {
       await expect(page.locator("#sc-text")).toContainText('$HubUser      = "iryna.s"');
       await check(`${person} script powershell`);
 
-      // Adopt: which source each role reads, mid-project.
-      await page.click('.nb[data-page="adopt"]');
-      await expect(page.locator("h1")).toHaveText("Adopt what already exists");
-      await check(`${person} adopt`);
-
-      await page.click('.nb[data-page="features"]');
-      await expect(page.locator("h1")).toHaveText("Features");
+      await nav("features");
+      await expect(page.locator("h1")).toContainText("Features");
+      // Import existing work, from Features: which source each role reads, mid-project.
+      await page.click('#main a[href*="/adopt"]');
+      await expect(page.locator("h1")).toHaveText("Import existing work");
+      await check(`${person} import`);
+      await nav("features");
+      await expect(page.locator("h1")).toContainText("Features");
       await check(`${person} features`);
       await page.click('[data-fview="graph"]');
       await expect(page.locator("svg.fgraph")).toBeVisible();
@@ -317,14 +323,15 @@ test("a feature whose step moved since you last looked is marked, until you open
     delete seen["returns-portal"];
     localStorage.setItem(key, JSON.stringify(seen));
   });
-  await page.reload();
+  // Home marks the person's own features; the Features page marks every one.
+  await page.goto("/features?as=maksym.d");
   await ready(page);
   await expect(page.locator('[data-changed="order-notes-fix"]')).toHaveText("moved to review");
   await expect(page.locator('[data-changed="returns-portal"]')).toHaveText("new");
   await expect(page.locator("#changedbar")).toContainText("2 changed");
   await page.locator("a", { hasText: "Order notes lose line breaks" }).first().click();
   await expect(page.locator("h1")).toHaveText("Order notes lose line breaks");
-  await page.click('.nb[data-page="home"]');
+  await page.click('.nb[data-page="features"]');
   await expect(page.locator('[data-changed="order-notes-fix"]')).toHaveCount(0);
   await page.click("#mark-seen");
   await expect(page.locator("#changedbar")).toHaveCount(0);
@@ -415,18 +422,46 @@ test("the flow map shows status colours by default, can show roles or the path i
   await expect(page.locator("svg.flow")).toHaveClass(/look-status/);
   await expect(page.locator('svg.flow .node.here[data-step="implement"]')).toHaveCount(1);
   await expect(page.locator("#flow-now")).toContainText("now");
-  await expect(page.locator("#flow-legend")).toContainText("blocked, returned or missed");
+  // The legend names only the marks on this diagram.
+  await expect(page.locator("#flow-legend")).toContainText("Waits for a team");
+  await expect(page.locator("#flow-legend")).not.toContainText("Blocked");
   await page.click('[data-flowlook="roles"]');
   await expect(page.locator("svg.flow")).toHaveClass(/look-roles/);
-  await expect(page.locator("#flow-legend")).toContainText("waiting for sign-off");
   // Kept in this browser.
   await page.reload();
   await ready(page);
   await expect(page.locator('[data-flowlook="roles"]')).toHaveAttribute("aria-pressed", "true");
   await page.click('[data-flowlook="path"]');
   await expect(page.locator("svg.flow")).toHaveClass(/look-path/);
-  await expect(page.locator("#flow-legend")).toContainText("the path so far");
   expect(await page.locator("svg.flow .wire.done").count()).toBeGreaterThan(5);
+});
+
+test("several teams at one step each have a row, and the diagram tells who builds and who waits", async ({ page }) => {
+  await page.goto("/features/bulk-order-export?as=maksym.d");
+  await ready(page);
+  const row = page.locator("svg.flow [data-team-row]");
+  await expect(row).toHaveCount(4);
+  const marks = page.locator('svg.flow [data-step="implement"] [data-team-mark]');
+  expect(await marks.evaluateAll((els) => els.map((e) => e.getAttribute("data-team-mark")))).toEqual(["backend:running", "web:waits", "android:waits", "ios:waits"]);
+  await expect(page.locator("#flow-teams")).toContainText("4 teams work at the same time");
+  // The step's panel says the same in words.
+  await page.click('svg.flow [data-step="implement"]');
+  await expect(page.locator('#each-team [data-team-at="web"]')).toContainText("T3 waits for backend T2");
+  await expect(page.locator("#each-team li")).toHaveCount(4);
+  // A step before the teams split has one mark.
+  await expect(page.locator('svg.flow [data-step="specify"] [data-team-mark]')).toHaveCount(0);
+});
+
+test("open bugs draw the way back from Check to the team that fixes them", async ({ page }) => {
+  await page.goto("/features/tasks-issues?as=iryna.s");
+  await ready(page);
+  // BUG-0012 is fixed and waits for QA: only the web team still has one.
+  await expect(page.locator("#flow-fix")).toContainText("1 bug to fix");
+  await expect(page.locator("#flow-fix [data-fix-team]")).toHaveCount(1);
+  await expect(page.locator('#flow-fix [data-fix-team="web"]')).toHaveCount(1);
+  await page.goto("/features/bulk-order-export?as=iryna.s");
+  await ready(page);
+  await expect(page.locator("#flow-fix")).toHaveCount(0);
 });
 
 test("a lane's role is explained when pointed at", async ({ page }) => {
@@ -464,10 +499,11 @@ test("after the spec changed, each owner of a step built on it is told: on Home,
   // The web lead: an action on Home, and the task page with the command and No change needed.
   await page.goto("/?as=petro.v");
   await ready(page);
-  await expect(page.locator("#stats-attention")).toContainText("Documents to recheck after a change");
-  const act = page.locator("[data-task]", { hasText: "Recheck Web's tasks in bulk-order-export" });
-  await expect(act).toContainText("AC-04 changed in spec.md on 2026-10-06 by Olena K. Run the step again");
+  await expect(page.locator("#stats-attention")).toContainText("To recheck");
+  const act = page.locator("[data-task]", { hasText: "Recheck Web's tasks" });
+  await expect(act).toContainText("Bulk order export");
   await act.click();
+  await expect(page.locator("#sheet")).toContainText("AC-04 changed in spec.md on 2026-10-06 by Olena K. Run the step again");
   await expect(page.locator("#recheck-tasks-web")).toContainText("/hub:run tasks bulk-order-export");
   await expect(page.locator('#recheck-tasks-web [data-confirm="tasks"]')).toBeVisible();
   // The map marks every step built on the old spec, and the step's panel shows the lead their own team's.
@@ -753,9 +789,7 @@ test("a designer is asked to connect Figma where she works, and one button adds 
   await ready(page);
   await noConsoles(page);
   const card = page.locator("#connect-tools");
-  await expect(card).toContainText("Connect Figma");
-  // Her own steps only, not QA's or a developer's.
-  await expect(card).toContainText("used at ux-flows and screens");
+  await expect(card.getByRole("button", { name: "Connect Figma" })).toBeVisible();
   // What it is for and what happens unfold; the button is always in sight.
   await card.locator("summary").click();
   await expect(card).not.toContainText("verify");
@@ -763,7 +797,8 @@ test("a designer is asked to connect Figma where she works, and one button adds 
   // The same card on the panel of her step that uses it, and none on a step that does not.
   await page.goto("/features/returns-portal?as=daria.l&step=screens");
   await ready(page);
-  await expect(page.locator("#connect-screens")).toBeVisible();
+  // Her own steps only, not QA's or a developer's.
+  await expect(page.locator("#connect-screens")).toContainText("used at ux-flows and screens");
   await page.goto("/features/returns-portal?as=daria.l&step=epic");
   await ready(page);
   await expect(page.locator("#connect-epic")).toHaveCount(0);

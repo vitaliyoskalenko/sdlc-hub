@@ -37,7 +37,7 @@ const SIGN_IN: Record<string, (id: string, label: string) => string> = {
 };
 
 /** One server: why, then the button that connects it, and what happens after the click. */
-function Server({ check, id, steps }: { check: ReadyCheck; id: string; steps: string[] }) {
+function Server({ check, id, steps, brief }: { check: ReadyCheck; id: string; steps: string[]; brief?: boolean }) {
   const c = useConsole();
   const { me, session, assistant } = useApp();
   const [busy, setBusy] = useState(false);
@@ -65,11 +65,11 @@ function Server({ check, id, steps }: { check: ReadyCheck; id: string; steps: st
         <span class="row">
           <b>{check.label}</b>
           <Pill kind={kind}>{label}</Pill>
-          {steps.length > 0 && <span class="muted">used at {listOf(steps)}</span>}
+          {!brief && steps.length > 0 && <span class="muted">used at {listOf(steps)}</span>}
         </span>
         {canRun ? (
-          <button type="button" class="btn sm" data-connect-run={id} disabled={busy} onClick={() => void connect()}>
-            {busy ? "Adding…" : `Connect ${check.label}`}
+          <button type="button" class="btn sm" data-connect-run={id} aria-label={`Connect ${check.label}`} disabled={busy} onClick={() => void connect()}>
+            {busy ? "Adding…" : brief ? "Connect" : `Connect ${check.label}`}
           </button>
         ) : command ? (
           <span>
@@ -78,7 +78,7 @@ function Server({ check, id, steps }: { check: ReadyCheck; id: string; steps: st
         ) : null}
       </div>
       <details class="more">
-        <summary>What it is for and what happens</summary>
+        <summary>{brief ? "How" : "What it is for and what happens"}</summary>
       <span class="muted">
         Your role uses it
         {check.purpose ? `: ${check.purpose.replace(/^./, (x) => x.toLowerCase())}` : ""}. You connect it once on this machine, with your own {check.label} account; the hub keeps no password or token.
@@ -126,14 +126,14 @@ export function ConnectCard({ step, compact = false }: { step?: string; compact?
   return (
     <div class={compact ? "connect compact" : "card connect"} id={step ? `connect-${step}` : "connect-tools"}>
       <div class="row sp">
-        <span class="k">{step ? `This step uses ${listOf(list.map((x) => x.check.label))}` : "Connect your tools"}</span>
+        {step ? <span class="k">This step uses {listOf(list.map((x) => x.check.label))}</span> : <h2>Connect</h2>}
         <button type="button" class="btn sm" disabled={checking} onClick={() => void again()}>
           {checking ? "Checking…" : "Check again"}
         </button>
       </div>
       <ul class="connect-list">
         {list.map((x) => (
-          <Server key={x.id} {...x} />
+          <Server key={x.id} {...x} brief={!step} />
         ))}
       </ul>
     </div>
