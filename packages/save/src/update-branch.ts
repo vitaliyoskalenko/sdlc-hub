@@ -1,6 +1,6 @@
 // Bringing a person's feat/<slug> of a team repository up to date before a stage: what their teammates pushed to the
 // branch, then main, where hub-fanout puts the shared files. It works in the person's own clone, because the stage runs
-// there: only on that branch, only with nothing uncommitted, never with a push. Two conflicts have one right answer and
+// there: it moves the clone to that branch, or starts it, only with nothing uncommitted, and never pushes. Two conflicts have one right answer and
 // are settled here: a shared file (main has the newer copy of product-specs) and tasks/tracker.md (a row per task). Any
 // other conflict is the person's: the merge is undone and the files are named.
 
@@ -20,14 +20,22 @@ export function updateFeatureBranch(dir: string, slug: string): UpdateResult {
 
   if (!existsSync(join(dir, ".git"))) return { ok: false, error: `There is no clone of ${name} beside product-specs` };
   const on = git("symbolic-ref", "--short", "-q", "HEAD").stdout.trim();
-  if (on !== branch) return { ok: false, error: `Your clone of ${name} is on ${on || "no branch"}, not on ${branch}: switch to it first (git switch ${branch})` };
+  if (!on) return { ok: false, error: `Your clone of ${name} is on no branch: go back to one first (git switch main)` };
   if (has("MERGE_HEAD")) return { ok: false, error: `Your clone of ${name} is in the middle of a merge: finish it or undo it (git merge --abort) first` };
-  if (git("status", "--porcelain", "--untracked-files=no").stdout.trim()) return { ok: false, error: `Your clone of ${name} has uncommitted changes: commit them first, then call this again` };
+  if (git("status", "--porcelain", "--untracked-files=no").stdout.trim()) return { ok: false, error: `Your clone of ${name} has uncommitted changes${on === branch ? "" : ` on ${on}`}: commit them first, then call this again` };
   const fetched = git("fetch", "-q", "origin");
   if (fetched.status !== 0) return { ok: false, error: `Could not fetch ${name}: ${last(fetched.stderr)}` };
 
   const main = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD").stdout.trim() || "origin/main";
   if (!has(`refs/remotes/${main}`)) return { ok: false, error: `The remote of ${name} has no ${main.replace(/^origin\//, "")}` };
+  // With nothing uncommitted, moving to the feature's branch loses nothing; a new feature has none yet.
+  let moved = "";
+  if (on !== branch) {
+    const known = has(`refs/heads/${branch}`) || has(`refs/remotes/origin/${branch}`);
+    const s = known ? git("switch", "-q", branch) : git("switch", "-q", "--no-track", "-c", branch, main);
+    if (s.status !== 0) return { ok: false, error: `Could not move ${name} from ${on} to ${branch}: ${last(s.stderr)}` };
+    moved = known ? `Moved your clone of ${name} from ${on} to ${branch}. ` : `Started ${branch} in your clone of ${name} from main (it was on ${on}). `;
+  }
   const feature = `docs/features/${slug}`;
   // Each feature's note lists its shared files, one "- `path`" a line, as main has them. Every feature's, not only this
   // one's: a fan-out brings them all, and another feature's copy conflicts on this branch too.
@@ -68,5 +76,5 @@ export function updateFeatureBranch(dir: string, slug: string): UpdateResult {
     merged.push(ref);
   }
   const about = settled.length ? ` Settled on the way: ${[...new Set(settled)].map((p) => (shared.has(p) ? `${p} (main's copy, the newer one from product-specs)` : `${p} (both sides' rows)`)).join(", ")}.` : "";
-  return { ok: true, merged, settled: [...new Set(settled)], text: merged.length ? `Merged ${merged.join(" and ")} into ${branch} of ${name}.${about} It is only in your clone until you push.` : `${branch} of ${name} has everything from its remote and from main already.` };
+  return { ok: true, merged, settled: [...new Set(settled)], text: moved + (merged.length ? `Merged ${merged.join(" and ")} into ${branch} of ${name}.${about} It is only in your clone until you push.` : `${branch} of ${name} has everything from its remote and from main already.`) };
 }

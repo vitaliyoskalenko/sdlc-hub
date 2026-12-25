@@ -58,11 +58,14 @@ export function catchUpMain(root: string, remote = "origin", target = "main"): C
 /** Fetches main and hub-state without blocking the server, then catches the checkout up. */
 export function pullMain(root: string, remote = "origin", target = "main"): Promise<CatchUp | { result: "offline"; detail: string }> {
   const refs = [`+refs/heads/${target}:refs/remotes/${remote}/${target}`, `+refs/heads/hub-state:refs/remotes/${remote}/hub-state`];
-  return new Promise((done) =>
-    execFile("git", ["fetch", "-q", remote, ...refs], { cwd: root, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeout: 60_000 }, (e, _out, err) =>
-      done(e ? { result: "offline", detail: (err || e.message).trim().split("\n").at(-1) ?? "" } : catchUpMain(root, remote, target)),
-    ),
-  );
+  const fetched = () =>
+    new Promise<string | undefined>((done) =>
+      execFile("git", ["fetch", "-q", remote, ...refs], { cwd: root, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeout: 60_000 }, (e, _out, err) => done(e ? (err || e.message).trim() : undefined)),
+    );
+  return fetched()
+    // hub sync, or the assistant, fetched at the same moment: the host is there, so once more.
+    .then((e) => (e && /cannot lock ref|unable to update local ref/.test(e) ? fetched() : e))
+    .then((e) => (e ? { result: "offline" as const, detail: e.split("\n").at(-1) ?? "" } : catchUpMain(root, remote, target)));
 }
 
 /** What a person reads when the checkout could not follow main. */

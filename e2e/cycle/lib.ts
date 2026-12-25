@@ -69,7 +69,13 @@ export function clone(user: string, repo: string): string {
   if (!existsSync(join(dir, ".git"))) {
     mkdirSync(join(home(user), "work"), { recursive: true });
     run(user, join(home(user), "work"), "git", ["clone", "-q", `${URL_}/${GROUP}/${repo}.git`, repo]);
-  } else run(user, dir, "git", ["fetch", "-q", "origin"]);
+  } else
+    try {
+      run(user, dir, "git", ["fetch", "-q", "origin"]);
+    } catch {
+      // The person's site fetched at the same moment.
+      run(user, dir, "git", ["fetch", "-q", "origin"]);
+    }
   return dir;
 }
 

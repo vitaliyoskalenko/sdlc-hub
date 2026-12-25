@@ -107,14 +107,20 @@ describe("bringing a feature's branch up to date before a stage", () => {
     expect(updateFeatureBranch(b, "notes")).toMatchObject({ ok: false, conflicts: [`${F}/tasks/tracker.md`] });
   });
 
-  it("does not touch a clone with unsaved work, or on another branch", () => {
+  it("does not touch a clone with unsaved work; one on another branch moves to the feature's, or starts it from main", () => {
     const { a } = team();
     writeFileSync(join(a, "src/app.js"), "unsaved\n");
     expect(updateFeatureBranch(a, "notes")).toMatchObject({ ok: false, error: expect.stringContaining("uncommitted changes") });
     expect(read(a, "src/app.js")).toBe("unsaved\n");
     git(a, "checkout", "-q", "--", ".");
     git(a, "switch", "-q", "main");
-    expect(updateFeatureBranch(a, "notes")).toMatchObject({ ok: false, error: expect.stringContaining("is on main, not on feat/notes") });
+    writeFileSync(join(a, "src/app.js"), "unsaved\n");
+    expect(updateFeatureBranch(a, "notes")).toMatchObject({ ok: false, error: expect.stringContaining("uncommitted changes on main") });
+    git(a, "checkout", "-q", "--", ".");
+    expect(updateFeatureBranch(a, "notes")).toMatchObject({ ok: true, text: expect.stringMatching(/^Moved your clone of .* from main to feat\/notes/) });
+    expect(updateFeatureBranch(a, "fresh")).toMatchObject({ ok: true, text: expect.stringMatching(/^Started feat\/fresh in your clone of .* from main/) });
+    expect(git(a, "symbolic-ref", "--short", "HEAD")).toBe("feat/fresh");
+    expect(git(a, "rev-parse", "HEAD")).toBe(git(a, "rev-parse", "origin/main"));
     expect(updateFeatureBranch(join(a, "nope"), "notes")).toMatchObject({ ok: false, error: expect.stringContaining("no clone") });
   });
 });
