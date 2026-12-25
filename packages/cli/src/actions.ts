@@ -24,6 +24,8 @@ export interface ActionOptions {
   checklist?: () => Promise<{ items: { ok: boolean; text: string }[] } | { error: string }>;
   /** Why this site may not save, when its hub is older than the one on main; saves then wait for a restart. */
   hubBehind?: () => string | undefined;
+  /** Why the checkout may be older than main, after the last pull. */
+  stale?: () => string | undefined;
   /** A read-only run of the person's assistant, for validation; only when the admin enabled headless runs. */
   headless?: HeadlessRun;
   /** Fetches main and hub-state and catches the checkout up; a page asks for it when it opens. */
@@ -134,7 +136,8 @@ export function actionHandler(o: ActionOptions): ActionHandler {
           merged.forEach((x) => waiting.delete(x.branch));
           catchUpMain(o.root);
         }
-        return { status: 200, body: { saves: list.filter((x) => x.user === user), enabled: true } };
+        const stale = o.stale?.();
+        return { status: 200, body: { saves: list.filter((x) => x.user === user), enabled: true, ...(stale ? { stale } : {}) } };
       }
       if (method !== "POST") return { status: 404, body: { error: "No such action" } };
       const b = (body ?? {}) as Record<string, unknown>;

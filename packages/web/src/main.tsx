@@ -81,7 +81,7 @@ function Root() {
   const [help, setHelp] = useState<string | null>(null);
   const [task, setTask] = useState<Action | null>(null);
   // loaded: until the server answers, the site does not know whether it can save, and says nothing about it.
-  const [saves, setSaves] = useState<{ list: Save[]; enabled: boolean; why?: string; loaded?: boolean }>({ list: [], enabled: false });
+  const [saves, setSaves] = useState<{ list: Save[]; enabled: boolean; why?: string; stale?: string; loaded?: boolean }>({ list: [], enabled: false });
   // The latest open layers, for the Escape handler registered once.
   const layers = useRef({ help: false, task: false });
   layers.current = { help: help !== null, task: task !== null };
@@ -128,7 +128,7 @@ function Root() {
     addEventListener("keydown", onKey, true);
     const stop = onChanges(() => setVersion((v) => v + 1), setLive);
     // Opening or reloading the page brings what others merged: the server pulls, and its change event reloads.
-    void api.pull();
+    void api.pull().then((r) => !["current", "moved", "off"].includes(r) && setVersion((v) => v + 1));
     return () => {
       removeEventListener("popstate", onPop);
       removeEventListener("keydown", onKey, true);
@@ -154,7 +154,7 @@ function Root() {
   useEffect(() => {
     if (!viewer) return;
     let live = true;
-    const load = () => api.saves(session?.demo ? viewer : undefined).then((x) => live && setSaves({ list: x.saves, enabled: x.enabled, loaded: true, ...(x.why ? { why: x.why } : {}) }), () => undefined);
+    const load = () => api.saves(session?.demo ? viewer : undefined).then((x) => live && setSaves({ list: x.saves, enabled: x.enabled, loaded: true, ...(x.why ? { why: x.why } : {}), ...(x.stale ? { stale: x.stale } : {}) }), () => undefined);
     void load();
     const waiting = (x: Save) => x.state === "pending" || x.state === "queued";
     const timer = setInterval(() => saves.list.some(waiting) && void load(), 8000);
@@ -289,6 +289,11 @@ function Root() {
             {saves.why && (
               <p class="note warn" id="hub-behind">
                 {saves.why}
+              </p>
+            )}
+            {saves.stale && !saves.why && (
+              <p class="note warn" id="stale">
+                {saves.stale}
               </p>
             )}
             {saves.loaded && !saves.enabled && !saves.why && (

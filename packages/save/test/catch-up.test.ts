@@ -63,6 +63,10 @@ describe("pulling main into the checkout", () => {
     const { clone } = setup();
     git(clone, "remote", "set-url", "origin", join(tmpdir(), "no-such-remote.git"));
     expect(await pullMain(clone)).toMatchObject({ result: "offline" });
+    const p = puller(clone);
+    expect(p.stale()).toBeUndefined();
+    await p.pull();
+    expect(p.stale()).toMatch(/may be old: the git host did not answer/);
   });
 
   it("fetches once for a page and the timer at the same moment, and not again right after", async () => {

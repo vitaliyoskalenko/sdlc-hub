@@ -65,6 +65,16 @@ export function pullMain(root: string, remote = "origin", target = "main"): Prom
   );
 }
 
+/** What a person reads when the checkout could not follow main. */
+export function staleText(r: Awaited<ReturnType<typeof pullMain>>): string | undefined {
+  const old = "This page may be old: ";
+  if (r.result === "offline") return `${old}the git host did not answer. Check your network, then your git sign-in.`;
+  if (r.result === "own-changes") return `${old}you changed files that have a newer version. Save or undo your changes, then run hub sync.`;
+  if (r.result === "other-branch") return `${old}your checkout is on ${r.branch}, not on main.`;
+  if (r.result === "failed") return `${old}your checkout could not take the newer main. Run hub sync to see why.`;
+  return undefined;
+}
+
 /**
  * One pull at a time, and none sooner than gapMs after the last one: a page opened twice, or the timer and a page at
  * once, fetch once.
@@ -73,6 +83,8 @@ export function puller(root: string, gapMs = 10_000, now: () => number = Date.no
   let running: ReturnType<typeof pullMain> | undefined;
   let last: { at: number; r: Awaited<ReturnType<typeof pullMain>> } | undefined;
   return {
+    /** Why the page may show an older main, after the last try; undefined when it is up to date. */
+    stale: () => (last ? staleText(last.r) : undefined),
     pull(): ReturnType<typeof pullMain> {
       if (running) return running;
       if (last && now() - last.at < gapMs) return Promise.resolve(last.r);
