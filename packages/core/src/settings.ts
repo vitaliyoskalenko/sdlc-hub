@@ -27,12 +27,12 @@ export interface SettingsEdit {
   /** MCP servers by id: set one (the whole entry), or null to remove it. */
   mcp?: Record<string, McpEdit | null>;
   /** The whole list of QA groups. */
-  qa?: { id: string; name: string; checks: string[]; repo?: string }[];
+  qa?: { id: string; name: string; checks: string[]; repo?: string; people?: string[] }[];
   /** The whole list of servers, and what frees a held one. */
   servers?: { id: string; url: string; kind: (typeof SERVER_KINDS)[number]; team?: string; hold?: boolean }[];
   hold_until?: "verify" | "qa-final";
   /** The messenger, or null to turn the messages off. Its address never comes through here. */
-  notify?: { to: (typeof MESSENGERS)[number]; channel?: string; send?: (typeof NOTIFY_SEND)[number] } | null;
+  notify?: { to: (typeof MESSENGERS)[number]; channel?: string; send?: (typeof NOTIFY_SEND)[number]; quiet?: { from: string; to: string; zone: string; weekends?: boolean }; remind_days?: number } | null;
 }
 
 export interface McpEdit {
@@ -71,7 +71,8 @@ export function settingsEdit(x: unknown): SettingsEdit | string {
       if (!isObj(g) || typeof g["id"] !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(g["id"]) || typeof g["name"] !== "string" || !g["name"].trim()) return "A QA group needs a name";
       if (!Array.isArray(g["checks"]) || !g["checks"].length || !g["checks"].every((t) => typeof t === "string")) return `Choose what ${g["name"]} checks`;
       if (g["repo"] !== undefined && (typeof g["repo"] !== "string" || !/^[A-Za-z0-9._-]+$/.test(g["repo"].trim()))) return "The repository is its name in the group, such as qa-api";
-      for (const k of Object.keys(g)) if (!["id", "name", "checks", "repo"].includes(k)) return `A QA group has no ${k}`;
+      if (g["people"] !== undefined && (!Array.isArray(g["people"]) || !g["people"].every((u) => typeof u === "string"))) return `The people of ${g["name"]} are a list of names`;
+      for (const k of Object.keys(g)) if (!["id", "name", "checks", "repo", "people"].includes(k)) return `A QA group has no ${k}`;
     }
   }
   if (x["servers"] !== undefined) {
@@ -86,7 +87,7 @@ export function settingsEdit(x: unknown): SettingsEdit | string {
   if (x["notify"] !== undefined && x["notify"] !== null) {
     const n = x["notify"];
     if (!isObj(n) || !(MESSENGERS as readonly unknown[]).includes(n["to"])) return "Choose Slack, Discord or Rocket.Chat";
-    for (const k of Object.keys(n)) if (!["to", "channel", "send"].includes(k)) return `The messenger has no ${k}: its address stays in the host's CI variables`;
+    for (const k of Object.keys(n)) if (!["to", "channel", "send", "quiet", "remind_days"].includes(k)) return `The messenger has no ${k}: its address stays in the host's CI variables`;
     if (n["send"] !== undefined && !(NOTIFY_SEND as readonly unknown[]).includes(n["send"])) return "Send what needs someone, everything or only releases";
     if (n["channel"] !== undefined && (typeof n["channel"] !== "string" || /:\/\//.test(n["channel"]))) return "Write the channel's name, never its webhook address";
   }
@@ -196,7 +197,7 @@ export function settingsChange(base: string, edit: SettingsEdit): Change | strin
   }
   if (edit.qa) {
     if (edit.qa.length) {
-      const node = doc.createNode(edit.qa.map((g) => ({ id: g.id, name: g.name.trim(), checks: g.checks, ...(g.repo?.trim() ? { repo: `${before.git.namespace}/${g.repo.trim()}` } : {}) })));
+      const node = doc.createNode(edit.qa.map((g) => ({ id: g.id, name: g.name.trim(), checks: g.checks, ...(g.repo?.trim() ? { repo: `${before.git.namespace}/${g.repo.trim()}` } : {}), ...(g.people?.length ? { people: g.people } : {}) })));
       if (isSeq(node)) for (const item of node.items) if (isMap(item)) item.flow = true;
       doc.set("qa", node);
     } else doc.delete("qa");
@@ -210,7 +211,7 @@ export function settingsChange(base: string, edit: SettingsEdit): Change | strin
   }
   if (edit.hold_until) edit.hold_until === "verify" ? doc.delete("hold_until") : doc.set("hold_until", edit.hold_until);
   if (edit.notify) {
-    const node = doc.createNode({ to: edit.notify.to, ...(edit.notify.channel?.trim() ? { channel: edit.notify.channel.trim() } : {}), ...(edit.notify.send && edit.notify.send !== "needs" ? { send: edit.notify.send } : {}) });
+    const node = doc.createNode({ to: edit.notify.to, ...(edit.notify.channel?.trim() ? { channel: edit.notify.channel.trim() } : {}), ...(edit.notify.send && edit.notify.send !== "needs" ? { send: edit.notify.send } : {}), ...(edit.notify.quiet ? { quiet: edit.notify.quiet } : {}), ...(edit.notify.remind_days ? { remind_days: edit.notify.remind_days } : {}) });
     if (isMap(node)) node.flow = true;
     doc.set("notify", node);
   } else if (edit.notify === null) doc.delete("notify");

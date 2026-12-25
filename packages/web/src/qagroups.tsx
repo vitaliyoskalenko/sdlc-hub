@@ -3,7 +3,7 @@
 import { useState } from "preact/hooks";
 import type { QaGroup } from "./api.ts";
 import { useAction } from "./saves.tsx";
-import { Dialog, Info, listOf, Pill, teamName, useApp } from "./ui.tsx";
+import { Dialog, Info, listOf, personName, Pill, teamName, useApp } from "./ui.tsx";
 
 const idOf = (name: string) => `qa-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/^qa-/, "")}`;
 
@@ -11,10 +11,11 @@ function GroupDialog({ was, sent, close }: { was?: QaGroup; sent: (repo: boolean
   const { project } = useApp();
   const { run, busy, problem } = useAction();
   const ns = `${project.project.namespace}/`;
-  const short = (g: QaGroup) => ({ id: g.id, name: g.name, checks: g.checks, ...(g.repo ? { repo: g.repo.startsWith(ns) ? g.repo.slice(ns.length) : g.repo } : {}) });
+  const short = (g: QaGroup) => ({ id: g.id, name: g.name, checks: g.checks, ...(g.repo ? { repo: g.repo.startsWith(ns) ? g.repo.slice(ns.length) : g.repo } : {}), ...(g.people?.length ? { people: g.people } : {}) });
+  const testers = project.people.filter((p) => p.roles.includes("qa"));
   const all = (project.qaGroups ?? []).map(short);
-  const [f, setF] = useState(was ? { ...short(was), repo: short(was).repo ?? "", own: !!was.repo } : { id: "", name: "", checks: [] as string[], repo: "", own: false });
-  const row = { id: was?.id ?? idOf(f.name), name: f.name.trim(), checks: f.checks, ...(f.own ? { repo: f.repo.trim() } : {}) };
+  const [f, setF] = useState(was ? { ...short(was), repo: short(was).repo ?? "", people: was.people ?? [], own: !!was.repo } : { id: "", name: "", checks: [] as string[], repo: "", people: [] as string[], own: false });
+  const row = { id: was?.id ?? idOf(f.name), name: f.name.trim(), checks: f.checks, ...(f.own ? { repo: f.repo.trim() } : {}), ...(f.people.length ? { people: f.people } : {}) };
   const why = !f.name.trim() ? "Write the name." : !f.checks.length ? "Choose what it checks." : f.own && !f.repo.trim() ? "Write the repository." : "";
   const save = (qa: typeof all) => void run("settings", { edit: { qa } }).then((ok) => ok && (sent(!!row.repo && row.repo !== was?.repo?.slice(ns.length)), close()));
   return (
@@ -33,6 +34,20 @@ function GroupDialog({ was, sent, close }: { was?: QaGroup; sent: (repo: boolean
           ))}
         </div>
       </fieldset>
+      {testers.length > 0 && (
+        <fieldset class="fld full">
+          <span>
+            People <Info label="What it changes">What these teams need from QA waits for the people you tick. Tick nobody and it waits for every QA. Any QA may still sign.</Info>
+          </span>
+          <div class="checks">
+            {testers.map((p) => (
+              <label key={p.user}>
+                <input type="checkbox" data-member={p.user} checked={f.people.includes(p.user)} onChange={(e) => setF({ ...f, people: e.currentTarget.checked ? [...f.people, p.user] : f.people.filter((x) => x !== p.user) })} /> {p.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <label class="fld full">
         <span>Keeps its tests in</span>
         <select id="qg-where" value={f.own ? "own" : "team"} onChange={(e) => setF({ ...f, own: e.currentTarget.value === "own" })}>
@@ -93,7 +108,7 @@ export function QaGroups({ waiting, host }: { waiting: boolean; host: { cr: stri
       {groups.map((g) => (
         <div class="rel-item" key={g.id} data-qa-group={g.id}>
           <span>
-            <b>{g.name}</b> <span class="muted">checks {listOf(g.checks.map((t) => teamName(project, t)))}</span>
+            <b>{g.name}</b> <span class="muted">checks {listOf(g.checks.map((t) => teamName(project, t)))}{g.people?.length ? ` · ${listOf(g.people.map((u) => personName(project, u)))}` : ""}</span>
           </span>
           <span class="row">
             {g.repo ? <code>{g.repo}</code> : <span class="muted">tests with the code</span>}

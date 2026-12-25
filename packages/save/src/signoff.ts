@@ -288,14 +288,14 @@ export async function saveLimits(i: { saver: Saver; project: Project; user: stri
 }
 
 /** Holds a test server for a feature, or frees it. */
-export async function saveHold(i: { saver: Saver; project: Project; user: string; server: unknown; feature: unknown; tester: unknown; at: string }): Promise<SaveOutcome> {
-  const { server, feature, tester } = i;
-  if (typeof server !== "string" || (feature !== null && typeof feature !== "string") || (tester !== undefined && typeof tester !== "string")) return { ok: false, code: "bad-input", error: "Name the server, and the feature or null to free it" };
+export async function saveHold(i: { saver: Saver; project: Project; user: string; server: unknown; feature: unknown; tester: unknown; line?: unknown; at: string }): Promise<SaveOutcome> {
+  const { server, feature, tester, line } = i;
+  if (typeof server !== "string" || (feature !== null && typeof feature !== "string") || (tester !== undefined && typeof tester !== "string") || (line !== undefined && line !== "wait" && line !== "leave")) return { ok: false, code: "bad-input", error: "Name the server, and the feature or null to free it" };
   return checkedSave(i.saver, i.user, {
     label: `server-${server}`,
-    title: feature === null ? `Free ${server}` : `Hold ${server} for ${feature}`,
+    title: feature === null ? `Free ${server}` : line === "leave" ? `${feature} no longer waits for ${server}` : line ? `${feature} waits for ${server}` : `Hold ${server} for ${feature}`,
     meta: { kind: "server", server },
-    build: (main, p) => holdChange(main, p.config, p.roles, server, feature === null ? "free" : { feature, ...(tester ? { tester } : {}) }, i.user, i.at),
+    build: (main, p) => holdChange(main, p.config, p.roles, server, feature === null ? "free" : line === "leave" ? { leave: feature } : { feature, ...(line ? { wait: true } : {}), ...(tester ? { tester } : {}) }, i.user, i.at),
     fallback: i.project,
   });
 }

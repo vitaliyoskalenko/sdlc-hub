@@ -28,16 +28,20 @@ function useServers() {
   return { me, project, run, busy, problem, pending, waits, mayHold, mayFree, off };
 }
 
+/** Holds a free server, or takes a place in the line for a held one. */
 function HoldDialog({ server, feature, close }: { server?: ServerInfo; feature?: string; close: () => void }) {
   const { features } = useApp();
   const { me, project, run, busy, problem, off } = useServers();
   const free = (project.servers ?? []).filter((s) => s.hold && !s.held);
-  const open = features.filter((f) => !f.released);
+  const wait = !!server?.held;
+  const inLine = server?.held ? [server.held, ...(server.held.next ?? [])].map((x) => x.feature) : [];
+  const open = features.filter((f) => !f.released && !inLine.includes(f.slug));
   const testers = project.people.filter((p) => p.roles.includes("qa") || p.user === me.user);
   const [f, setF] = useState({ server: server?.id ?? free[0]?.id ?? "", feature: feature ?? "", tester: testers.find((p) => p.roles.includes("qa"))?.user ?? me.user });
   const why = !f.server ? "No server is free now." : !f.feature ? "Choose the feature." : off;
   return (
-    <Dialog id="hold-dialog" title={server ? `Hold ${server.id}` : "Hold a server"} close={close}>
+    <Dialog id="hold-dialog" title={wait ? `Wait for ${server!.id}` : server ? `Hold ${server.id}` : "Hold a server"} close={close}>
+      {wait && <p class="muted">When {server!.held!.title} is done with it, it is yours by itself.</p>}
       {!server && (
         <label class="fld full">
           <span>Server</span>
@@ -75,8 +79,8 @@ function HoldDialog({ server, feature, close }: { server?: ServerInfo; feature?:
         </select>
       </label>
       <div class="row">
-        <button type="button" class="btn pri" id="hd-save" disabled={!!why || busy} onClick={() => void run("server", { server: f.server, feature: f.feature, tester: f.tester }).then((ok) => ok && close())}>
-          {busy ? "Saving…" : "Hold it"}
+        <button type="button" class="btn pri" id="hd-save" disabled={!!why || busy} onClick={() => void run("server", { server: f.server, feature: f.feature, tester: f.tester, ...(wait ? { line: "wait" } : {}) }).then((ok) => ok && close())}>
+          {busy ? "Saving…" : wait ? "Take a place" : "Hold it"}
         </button>
         <button type="button" class="btn" onClick={close}>
           Cancel
@@ -109,6 +113,16 @@ function ServerRow({ s }: { s: ServerInfo }) {
               {h.tester ? `${h.tester === me.user ? "You test" : `${personName(project, h.tester)} tests`}, ` : ""}
               {h.by === me.user ? "held by you" : `held by ${personName(project, h.by)}`} since {day(h.at)}
             </span>
+            {h.next?.map((x, i) => (
+              <span class="muted" key={x.feature} data-next={x.feature}>
+                {i ? "Then" : "Next"}: <Link to={`/features/${x.feature}/qa`}>{x.title}</Link>, {x.by === me.user ? "you" : personName(project, x.by)}{" "}
+                {x.by === me.user && (
+                  <button type="button" class="linkish" data-leave={x.feature} disabled={busy || !!off} title={off} onClick={() => void run("server", { server: s.id, feature: x.feature, line: "leave" })}>
+                    Leave the line
+                  </button>
+                )}
+              </span>
+            ))}
           </>
         )}
       </span>
@@ -121,7 +135,11 @@ function ServerRow({ s }: { s: ServerInfo }) {
               Free it
             </button>
           ) : (
-            <span class="muted">Need it? Ask {personName(project, h.by)}</span>
+            mayHold && (
+              <button type="button" class="btn sm" data-wait={s.id} disabled={busy || !!off} title={off} onClick={() => setHolding(true)}>
+                Wait for it
+              </button>
+            )
           )
         ) : s.hold && mayHold ? (
           <button type="button" class="btn sm" data-hold={s.id} disabled={busy || !!off} title={off} onClick={() => setHolding(true)}>
@@ -163,6 +181,7 @@ export function ServersPage() {
               <Info label="How holding works">
                 <span>A held server refuses a deploy of another feature, so nobody loses what they test.</span>
                 <span>It is free again when QA signs the {project.holdUntil === "qa-final" ? "final check" : "check"}, or when somebody frees it: who holds it, who tests, the team's lead or the admin.</span>
+                <span>Who waits for it gets it then, first come first.</span>
               </Info>
             </h2>
             <span class="muted" id="servers-free">

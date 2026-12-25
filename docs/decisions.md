@@ -2,6 +2,28 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-12-25: Revision 105, a line for a busy server, quiet hours, reminders, people of QA groups
+
+### A held server has a line
+- **Decision:** `next` in `docs/servers/<id>.yaml` lists who waits. When the hold ends by a sign-off or is freed, the first in line holds the server, with no action by anyone.
+- **Why:** "Ask Iryna" left two people to agree outside the hub, and a freed server went to whoever looked first.
+- **By:** Owner (go on with what was left out); proposed (the form).
+
+### A deploy does not take a server by itself
+- **Decision:** The hold stays a person's action. The pipeline only asks (`server-check`).
+- **Why:** A hold is a commit on `main` in a person's name. A pipeline that writes there would need a token able to write to `main`.
+- **By:** Proposed.
+
+### Messages have quiet hours and reminders, and no "Send a test"
+- **Decision:** `quiet` and `remind_days` in `notify:`. The first message after a save is the test.
+- **Why:** The address of the channel is only in the host's CI, so the site cannot write to it. A button would need the secret on people's machines.
+- **By:** Owner (go on with what was left out); proposed (the form).
+
+### A QA group may name its people
+- **Decision:** What a feature needs from QA waits for the people of the groups that check its teams. Any QA may still sign.
+- **Why:** A second QA department should not see the first one's work as its own. Making the sign-off strict would stop a feature when one person is away.
+- **By:** Proposed.
+
 ## 2026-12-25: Revision 104, test cases, QA groups and the ways of working
 
 ### Test cases are files QA adds by hand or with the assistant

@@ -297,7 +297,7 @@ export function demoFixture(): Fixture {
     main[`docs/features/${slug}/hub/cases/TC-0001.yaml`] = "schema_version: 1\ntitle: A support agent without access to the order sees no tasks\nac: AC-04\nsteps: |-\n  1. Sign in as a support agent\n  2. Open an order of another department\nexpect: The task block is not on the page\nrun: autotest\ntest: e2e/tasks-access.spec.ts\nfrom: BUG-0012\nby: iryna.s\nat: 2026-10-05T12:00:00Z\n";
     main[`docs/features/${slug}/hub/cases/TC-0002.yaml`] = "schema_version: 1\ntitle: The task stays on the order after the order is edited\nac: AC-01\nexpect: The task is still linked to the order\nrun: person\nby: iryna.s\nat: 2026-10-02T12:00:00Z\n";
     // QA tests it on dev-2, and the apps came as links.
-    main["docs/servers/dev-2.yaml"] = "schema_version: 1\nfeature: tasks-issues\nby: petro.v\ntester: iryna.s\nat: 2026-10-05T11:00:00Z\n";
+    main["docs/servers/dev-2.yaml"] = "schema_version: 1\nfeature: tasks-issues\nby: petro.v\ntester: iryna.s\nat: 2026-10-05T11:00:00Z\nnext:\n  - { feature: bulk-order-export, by: petro.v, tester: iryna.s, at: 2026-10-05T15:00:00Z }\n";
     main[`docs/features/${slug}/hub/builds.yaml`] =
       "- { team: android, version: 2.31.0 (4127), url: 'https://appdistribution.example.com/android/4127', by: andrii.p, at: 2026-10-02T09:00:00Z }\n" +
       "- { team: ios, version: 2.31.0 (513), url: 'https://testflight.apple.com/join/shopadmin', by: sofiia.h, at: 2026-10-02T09:30:00Z }\n" +

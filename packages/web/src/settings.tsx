@@ -27,7 +27,7 @@ const ASSISTANTS: [string, string][] = [
 
 const TRACKER = { none: "None", jira: "Jira", taskme: "TaskMe" };
 
-type Form = { mode: "enforce" | "advisory"; checks: Record<GuardCheck, boolean>; codex: boolean; cursor: boolean; headless: boolean; confluence: string; figma: string; tracker: ProjectInfo["tracker"]["type"]; jiraUrl: string; jiraKey: string; copyTasks: boolean; copyBugs: boolean; docs: boolean; mcp: Servers; messenger: Messenger | "none"; channel: string; send: NotifySend };
+type Form = { mode: "enforce" | "advisory"; checks: Record<GuardCheck, boolean>; codex: boolean; cursor: boolean; headless: boolean; confluence: string; figma: string; tracker: ProjectInfo["tracker"]["type"]; jiraUrl: string; jiraKey: string; copyTasks: boolean; copyBugs: boolean; docs: boolean; mcp: Servers; messenger: Messenger | "none"; channel: string; send: NotifySend; quiet: NonNullable<NonNullable<ProjectInfo["notify"]>["quiet"]> | null; remind: number };
 type Server = NonNullable<ProjectInfo["mcp"]>[string];
 type Servers = Record<string, Server>;
 
@@ -50,9 +50,11 @@ const formOf = (p: ProjectInfo): Form => ({
   messenger: p.notify?.to ?? "none",
   channel: p.notify?.channel ?? "",
   send: p.notify?.send ?? "needs",
+  quiet: p.notify?.quiet ? { ...p.notify.quiet } : null,
+  remind: p.notify?.remind_days ?? 0,
 });
 
-const notifyOf = (f: Form) => (f.messenger === "none" ? null : { to: f.messenger, ...(f.channel.trim() ? { channel: f.channel.trim() } : {}), send: f.send });
+const notifyOf = (f: Form) => (f.messenger === "none" ? null : { to: f.messenger, ...(f.channel.trim() ? { channel: f.channel.trim() } : {}), send: f.send, ...(f.quiet ? { quiet: f.quiet } : {}), ...(f.remind ? { remind_days: f.remind } : {}) });
 
 /** The tracker as config.yaml keeps it: only what this kind of tracker has. */
 const trackerOf = (f: Form) => ({
@@ -430,6 +432,36 @@ function Notifications({ f, setF, disabled }: { f: Form; setF: SetForm; disabled
             ))}
           </select>
         </label>
+        <label class="fld">
+          <span>Remind when nobody moves</span>
+          <select id="set-remind" value={String(f.remind)} disabled={disabled || f.send === "releases"} onChange={(e) => setF({ ...f, remind: Number(e.currentTarget.value) })}>
+            {[...new Set([0, 1, 2, 3, 5, 7, f.remind])].sort((a, b) => a - b).map((d) => (
+              <option key={d} value={d}>
+                {d ? `After ${d} day${d === 1 ? "" : "s"}` : "Never"}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div class="row" id="set-quiet-row">
+        <label class="switch">
+          <input type="checkbox" id="set-quiet" checked={!!f.quiet} disabled={disabled} onChange={(e) => setF({ ...f, quiet: e.currentTarget.checked ? { from: "20:00", to: "08:00", zone: Intl.DateTimeFormat().resolvedOptions().timeZone, weekends: true } : null })} /> Quiet hours
+        </label>
+        {f.quiet && (
+          <>
+            <input type="time" id="set-quiet-from" aria-label="Quiet from" value={f.quiet.from} disabled={disabled} onInput={(e) => e.currentTarget.value && setF({ ...f, quiet: { ...f.quiet!, from: e.currentTarget.value } })} />
+            <span>to</span>
+            <input type="time" id="set-quiet-to" aria-label="Quiet until" value={f.quiet.to} disabled={disabled} onInput={(e) => e.currentTarget.value && setF({ ...f, quiet: { ...f.quiet!, to: e.currentTarget.value } })} />
+            <span class="muted">{f.quiet.zone}</span>
+            <label class="switch">
+              <input type="checkbox" id="set-weekends" checked={!!f.quiet.weekends} disabled={disabled} onChange={(e) => { const { weekends: _w, ...q } = f.quiet!; setF({ ...f, quiet: e.currentTarget.checked ? { ...q, weekends: true } : q }); }} /> Weekends too
+            </label>
+          </>
+        )}
+        <Info label="When messages come">
+          <span>A message goes out with a merge into main. What happens in quiet hours is said by the first run after them.</span>
+          <span>For reminders and for messages on time, add a pipeline schedule on main in {host.n}, for example each hour.</span>
+        </Info>
       </div>
       <span class="muted">{SEND.find(([v]) => v === f.send)![2]}</span>
       {saved && n.last.length > 0 && (

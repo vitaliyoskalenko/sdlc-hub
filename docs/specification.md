@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Dec 25, 2026 · @Vitaliy · revision 104
+Dec 25, 2026 · @Vitaliy · revision 105
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -867,11 +867,11 @@ rules:
 # .hub/config.yaml, the admin's
 qa:
   - { id: qa-clients, name: Clients, checks: [web, android, ios] }
-  - { id: qa-api, name: API, checks: [backend], repo: shop/qa-api }
+  - { id: qa-api, name: API, checks: [backend], repo: shop/qa-api, people: [vira.q] }
 ```
 
 - **Cases.** QA adds, changes and removes them on the QA tab, or picks from what `/hub:cases <slug>` finds missing. `run` is `person` or `autotest`. A case changes no gate: the verdict per criterion does.
-- **Groups.** A group names the teams it checks. A group that checks the backend gives it a column in the matrix. Without groups, a feature with clients is checked on the clients only.
+- **Groups.** A group names the teams it checks. A group that checks the backend gives it a column in the matrix. Without groups, a feature with clients is checked on the clients only. When a group names its people, what its teams need from QA waits for them; any QA may still sign.
 - **A repository of its own.** It gets the `hub-report` job (`--qa`) through `hub connect-teams`, and no shared files. The feature of a run is its branch, `feat/<slug>`, or the variable `HUB_FEATURE` for a run after a deploy. A red latest run blocks the autotests step and waits on QA. A group that did not run yet blocks nothing.
 
 ### Releases per team
@@ -908,7 +908,7 @@ servers:
 hold_until: verify            # or qa-final
 
 # docs/servers/dev-1.yaml: present while a feature holds the server
-{ schema_version: 1, feature: order-notes, by: petro.v, tester: iryna.s, at: 2026-12-25T10:00:00Z }
+{ schema_version: 1, feature: order-notes, by: petro.v, tester: iryna.s, at: 2026-12-25T10:00:00Z, next: [{ feature: saved-carts, by: taras.m, at: 2026-12-25T11:00:00Z }] }
 
 # docs/features/<slug>/hub/builds.yaml: append only
 - { team: ios, version: 2.14.0 (638), url: https://testflight.apple.com/join/x, by: sofiia.h, at: 2026-12-25T10:00:00Z, fixes: [BUG-0020] }
@@ -916,6 +916,7 @@ hold_until: verify            # or qa-final
 
 - **Who.** A developer, QA, Ops, the PM or the admin holds a free server in their own name. The holder, the tester, the lead of the server's team or the admin frees it. `hub-guard` refuses a change of a hold that is still active.
 - **When it ends.** At QA's pass of the step in `hold_until` made after the hold, or when the feature is gone. This is computed, never written.
+- **The line.** Whoever needs a held server takes a place in `next`, in their own name. When the hold ends, or is freed, the first in line holds it. Only the person who asked, or the admin, gives a place up.
 - **The deploy.** `hub server-check <server>` runs at the start of the team's deploy job (`.hub-server-check` on GitLab) and fails when another feature holds the server. The feature is the branch's, `feat/<slug>`; any other branch counts as another feature. A deploy past the pipeline is not stopped.
 - **Builds.** A developer of the team or Ops adds an https link. The QA tab shows the last build of each team, the servers the feature holds and staging.
 
@@ -939,10 +940,13 @@ The hub stores no Jira, TaskMe, Confluence or Figma credential. Those connection
 
 ```yaml
 notify: { to: slack, channel: "#product-hub", send: needs }   # slack, discord or rocketchat; needs, everything or releases
+#   quiet: { from: "20:00", to: "08:00", zone: Europe/Kyiv, weekends: true }, remind_days: 2     # both optional
 ```
 
 - **Who sends.** The job `hub-notify` runs on `main` after each merge, and in a pipeline schedule when the project has one. It reads `main` as it is now, one run at a time.
 - **What is new.** It compares each feature's step, status, bugs, red pipelines, overdue questions, go and rollout with what the last run saw, kept in `hub-state` as `notify/state.json`. One run sends one message. A failed message changes nothing in that state except its error, so the next run says it again.
+- **Quiet hours.** A run inside them sends and writes nothing, so the first run after them says all of it.
+- **Reminders.** With `remind_days`, a step that still waits for its people is said again after so many days. It needs a pipeline schedule when merges are rare.
 - **The first message** is a greeting: old features are not announced one by one. A change of messenger starts with it too.
 - **The address** of the webhook is a secret: the variable `HUB_SLACK_WEBHOOK`, `HUB_DISCORD_WEBHOOK` or `HUB_ROCKETCHAT_WEBHOOK` of `product-specs` on GitLab (masked, protected) or its Actions secret on GitHub. `config.yaml` and the site refuse an address, and no log or error holds it.
 - **Text of documents** (titles, reasons) is escaped, so it can neither mention people nor add links. People are named, not mentioned: the hub does not know their messenger accounts.

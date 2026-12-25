@@ -4,7 +4,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { detectFeature, listFeatures, MESSENGER, NOTIFY_STATE, noteOf, notifyLines, notifyPayload, parseNotifyState, releaseView, type FeatureNote, type NotifyLine, type NotifyState, type Project, type ProjectView } from "@sdlc-hub/core";
+import { detectFeature, listFeatures, MESSENGER, NOTIFY_STATE, noteOf, notifyLines, notifyPayload, parseNotifyState, quietNow, releaseView, reminder, timedNote, type FeatureNote, type NotifyLine, type NotifyState, type Project, type ProjectView } from "@sdlc-hub/core";
 import type { Line } from "@sdlc-hub/save";
 
 const KEEP = 10;
@@ -41,6 +41,9 @@ export async function notify(o: NotifyOptions): Promise<{ ok: boolean; lines: Li
   if (!config.notify) return { ok: true, lines: [{ ok: true, text: "No messenger is chosen on Settings" }] };
   const { to, send = "needs" } = config.notify;
   const m = MESSENGER[to];
+  const time = new Date(o.view.now), at = time.toISOString().replace(/\.\d+Z$/, "Z");
+  // Nothing is written either, so the first run after the quiet hours says all of it.
+  if (quietNow(config.notify.quiet, time)) return { ok: true, lines: [{ ok: true, text: "Quiet hours: the next run after them says what is new" }] };
   const text = o.view.hubState?.read(NOTIFY_STATE);
   const was: NotifyState = (text ? parseNotifyState(text).value : undefined) ?? { schema_version: 1, features: {}, last: [] };
   const hello = was.to !== to;
@@ -49,9 +52,13 @@ export async function notify(o: NotifyOptions): Promise<{ ok: boolean; lines: Li
   const found: NotifyLine[] = [];
   for (const slug of listFeatures(o.view.specs)) {
     const state = detectFeature(o.project, o.view, slug);
-    const now = noteOf(state, releaseView(o.view.specs, flow, slug));
+    const now = timedNote(noteOf(state, releaseView(o.view.specs, flow, slug)), was.features[slug], at);
     features[slug] = now;
-    if (!hello) found.push(...notifyLines({ state, roles, was: was.features[slug], now, send }));
+    if (hello) continue;
+    const news = notifyLines({ state, roles, was: was.features[slug], now, send });
+    const again = config.notify.remind_days && send !== "releases" && !news.length ? reminder({ state, roles, note: now, days: config.notify.remind_days, at }) : undefined;
+    if (again) now.told = at;
+    found.push(...news, ...(again ? [again] : []));
   }
   if (!hello && !found.length) {
     if (JSON.stringify(features) !== JSON.stringify(was.features)) o.write({ ...was, features });
@@ -61,7 +68,6 @@ export async function notify(o: NotifyOptions): Promise<{ ok: boolean; lines: Li
   const url = o.env[m.variable]?.trim();
   const greeting = "SDLC Hub writes here from now on.";
   const error = url ? await post(url, notifyPayload(to, config.project.name, hello ? greeting : found), o.fetcher ?? fetch, m.name) : `The pipeline on main has no variable ${m.variable}`;
-  const at = new Date(o.view.now).toISOString().replace(/\.\d+Z$/, "Z");
   const entry = { at, text: hello ? greeting : `${found[0]!.title} ${found[0]!.text}`, ...(found.length > 1 ? { more: found.length - 1 } : {}), ...(error ? { error } : {}) };
   // A try that failed stands once, however often it is repeated.
   const last = [entry, ...(was.last[0]?.error ? was.last.slice(1) : was.last)].slice(0, KEEP);

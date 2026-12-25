@@ -463,10 +463,16 @@ test.describe.serial("saves from the site", () => {
     await page.click("#hd-save");
     const dev1 = page.locator('[data-server="dev-1"]');
     await expect(dev1).toHaveAttribute("data-state", "held", { timeout: 20_000 });
-    // Another team's developer sees whom to ask, and has no button.
+    // Another team's developer cannot free it, and takes a place in the line.
     await page.goto(`${DEMO}/releases?tab=servers&as=andrii.p`);
-    await expect(dev1).toContainText("Need it? Ask Iryna S.");
-    await expect(dev1.locator("button")).toHaveCount(0);
+    await expect(dev1.locator("[data-free]")).toHaveCount(0);
+    await page.click('[data-wait="dev-1"]');
+    await expect(page.locator('#hd-feature option[value="bulk-order-export"]')).toHaveCount(0);
+    await page.selectOption("#hd-feature", "tasks-issues");
+    await page.click("#hd-save");
+    await expect(dev1.locator('[data-next="tasks-issues"]')).toContainText("Next: Tasks & issues in the Marketplace admin, you", { timeout: 20_000 });
+    await page.click('[data-leave="tasks-issues"]');
+    await expect(dev1.locator("[data-next]")).toHaveCount(0, { timeout: 20_000 });
     await page.goto(`${DEMO}/releases?tab=servers&as=iryna.s`);
     await page.click('[data-free="dev-1"]');
     await expect(dev1).toHaveAttribute("data-state", "free", { timeout: 20_000 });
@@ -567,6 +573,7 @@ test.describe.serial("saves from the site", () => {
     await page.goto(`${DEMO}/settings?tab=teams&as=nazar.t`);
     await page.click("#qa-add");
     await page.fill("#qg-name", "API");
+    await page.check('[data-member="iryna.s"]');
     await page.check('[data-checks="backend"]');
     await page.selectOption("#qg-where", "own");
     await page.fill("#qg-repo", "qa-api");
@@ -595,11 +602,16 @@ test.describe.serial("saves from the site", () => {
     await page.fill("#set-channel", "https://discord.com/api/webhooks/1/x");
     await expect(page.locator("#set-save")).toBeDisabled();
     await page.fill("#set-channel", "#releases");
+    await page.check("#set-quiet");
+    await page.fill("#set-quiet-from", "19:00");
+    await page.selectOption("#set-remind", "2");
+    await expect(page.locator("#set-weekends")).toBeChecked();
     await page.selectOption("#set-send", "releases");
     await page.click("#set-save");
     await expect(page.locator("#set-bar")).toHaveCount(0, { timeout: 20_000 });
     await page.reload();
     await expect(row.locator("#set-notify")).toHaveValue("discord");
+    await expect(page.locator("#set-quiet-from")).toHaveValue("19:00");
     await expect(row.locator(".pill").first()).toHaveText("Needs its address");
   });
 

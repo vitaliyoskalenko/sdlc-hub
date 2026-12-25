@@ -149,8 +149,9 @@ const SECURITY = {
 function heldNow(opened: OpenedProject, config: Config, id: string) {
   const h = holdOf(opened.view.specs, config, id);
   if (!h) return null;
-  const { schema_version: _v, ...rest } = h;
-  return { ...rest, title: parseFeature(opened.view.specs.read(`docs/features/${h.feature}/hub/feature.yaml`) ?? "", "feature.yaml").value?.title ?? h.feature };
+  const { schema_version: _v, next, ...rest } = h;
+  const title = (slug: string) => parseFeature(opened.view.specs.read(`docs/features/${slug}/hub/feature.yaml`) ?? "", "feature.yaml").value?.title ?? slug;
+  return { ...rest, title: title(h.feature), next: (next ?? []).map((x) => ({ ...x, title: title(x.feature) })) };
 }
 
 /** The messenger as config.yaml has it, the variable its address belongs in, and the last messages from hub-state. */

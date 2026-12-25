@@ -44,6 +44,34 @@ describe("holding a test server", () => {
   });
 });
 
+describe("the line for a held server", () => {
+  const asked = put(held, hold(held, { feature: "export", wait: true }, "taras.m"));
+  const view = memorySource(asked);
+  it("gives it to the next when the holder frees it, or when QA signs", () => {
+    expect(holdOf(view, project.config, "dev-1")).toMatchObject({ feature: "alerts", next: [{ feature: "export", by: "taras.m" }] });
+    expect(() => hold(asked, { feature: "export", wait: true }, "taras.m")).toThrow(/waits for dev-1 already/);
+    const freed = put(asked, hold(asked, "free", "petro.v"));
+    expect(holdOf(memorySource(freed), project.config, "dev-1")).toMatchObject({ feature: "export", by: "taras.m" });
+    const signed = memorySource({ ...asked, [`${F}/alerts/hub/signoffs.yaml`]: "- { step: verify, user: iryna.s, at: 2026-12-26T10:00:00Z }\n" });
+    expect(holdOf(signed, project.config, "dev-1")).toMatchObject({ feature: "export" });
+    expect(deployCheck(signed, project.config, "dev-1", "export").ok).toBe(true);
+    expect(holdOf(memorySource(put(asked, hold(asked, { leave: "export" }, "taras.m"))), project.config, "dev-1")!.next).toBeUndefined();
+  });
+  it("hub-guard lets a person add and take back only their own place, and nobody jump the line", () => {
+    const ask = hold(held, { feature: "export", wait: true }, "taras.m");
+    expect(judge(held, "taras.m", ask)).toEqual([]);
+    expect(judge(held, "iryna.s", ask)[0]).toMatch(/Only taras.m/);
+    const leave = hold(asked, { leave: "export" }, "taras.m");
+    expect(judge(asked, "taras.m", leave)).toEqual([]);
+    expect(judge(asked, "iryna.s", leave)[0]).toMatch(/taras.m asked/);
+    const free = hold(asked, "free", "petro.v");
+    expect(judge(asked, "petro.v", free)).toEqual([]);
+    expect(judge(asked, "taras.m", free)[0]).toMatch(/held by alerts/);
+    expect(judge(asked, "petro.v", { path: free.path, base: free.base! })[0]).toMatch(/export is next/);
+    expect(judge(files, "petro.v", { path: free.path, next: asked[free.path]! })[0]).toMatch(/Nobody waits/);
+  });
+});
+
 describe("a test build", () => {
   it("is added at the end by a developer of its team, with a link only", () => {
     const c = buildChange(memorySource(files), project.config, "alerts", { team: "web", version: "2.14.0 (638)", url: "https://testflight.apple.com/join/x", fixes: ["BUG-0020"] }, "petro.v", at);

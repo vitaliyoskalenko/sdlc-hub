@@ -16,14 +16,23 @@ export const buildsPath = (slug: string) => `docs/features/${slug}/hub/builds.ya
 /** The step whose sign-off frees a held server. */
 export const holdUntil = (c: Config): "verify" | "qa-final" => c.hold_until ?? "verify";
 
-/** Who holds a server now; undefined when nobody does, or when the hold ended by itself. */
+type Waiting = NonNullable<Hold["next"]>[number];
+const same = (a: Waiting | undefined, b: Waiting | undefined) => a?.feature === b?.feature && a?.by === b?.by && a?.tester === b?.tester;
+
+/**
+ * Who holds a server now, and who waits for it; undefined when nobody does. A hold that ended by itself (QA signed, or
+ * the feature is gone) gives the server to the next in line.
+ */
 export function holdOf(specs: FileSource, config: Config, server: string): Hold | undefined {
   const text = specs.read(holdPath(server));
   const h = text === undefined ? undefined : parseHold(text, holdPath(server)).value;
-  return h && holds(specs, config, h) ? h : undefined;
+  if (!h) return undefined;
+  const { next = [], schema_version, ...first } = h;
+  const [now, ...rest] = [first, ...next].filter((x) => holds(specs, config, x));
+  return now && { schema_version, ...now, ...(rest.length ? { next: rest } : {}) };
 }
 
-export function holds(specs: FileSource, config: Config, h: Hold): boolean {
+export function holds(specs: FileSource, config: Config, h: Pick<Hold, "feature" | "at">): boolean {
   const dir = `docs/features/${h.feature}`;
   if (specs.read(`${dir}/spec.md`) === undefined && specs.read(`${dir}/hub/feature.yaml`) === undefined) return false;
   const signs = parseSignoffs(specs.read(`${dir}/hub/signoffs.yaml`) ?? "[]", "signoffs.yaml").value ?? [];
@@ -37,7 +46,9 @@ export function freeProblem(roles: Roles, server: ServerConfig | undefined, h: H
   return `${server?.id ?? "The server"} is held by ${h.feature}: ${h.by}${h.tester && h.tester !== h.by ? ` or ${h.tester}` : ""}, the lead of its team or the admin frees it`;
 }
 
-export function holdChange(specs: FileSource, config: Config, roles: Roles, server: string, edit: { feature: string; tester?: string } | "free", user: string, at: string): Change {
+const write = (h: Hold) => stringify(h, { lineWidth: 0 });
+
+export function holdChange(specs: FileSource, config: Config, roles: Roles, server: string, edit: { feature: string; tester?: string; wait?: boolean } | { leave: string } | "free", user: string, at: string): Change {
   const s = config.servers?.find((x) => x.id === server);
   if (!s) throw new Error(`There is no server ${server}`);
   const path = holdPath(server);
@@ -47,14 +58,26 @@ export function holdChange(specs: FileSource, config: Config, roles: Roles, serv
     if (base === undefined || !now) throw new Error(`${server} is free already`);
     const no = freeProblem(roles, s, now, user);
     if (no) throw new Error(no);
-    return { path, base };
+    const [first, ...rest] = now.next ?? [];
+    // The next in line gets it at once.
+    return first ? { path, base, next: write({ schema_version: 1, ...first, at, ...(rest.length ? { next: rest } : {}) }) } : { path, base };
+  }
+  if ("leave" in edit) {
+    const mine = now?.next?.find((x) => x.feature === edit.leave);
+    if (!now || base === undefined || !mine) throw new Error(`${edit.leave} does not wait for ${server}`);
+    if (mine.by !== user && !roles.people.find((p) => p.user === user)?.roles.includes("admin")) throw new Error(`${mine.by} asked for ${server}; they or the admin leave the line`);
+    const { next, ...held } = now;
+    const left = next!.filter((x) => x !== mine);
+    return { path, base, next: write({ ...held, ...(left.length ? { next: left } : {}) }) };
   }
   if (!s.hold) throw new Error(`${server} is shared: no feature holds it`);
-  if (now) throw new Error(`${now.feature} holds ${server}; ask ${now.by} to free it`);
+  if (now && !edit.wait) throw new Error(`${now.feature} holds ${server}; ask ${now.by} to free it`);
+  if (now && [now, ...(now.next ?? [])].some((x) => x.feature === edit.feature)) throw new Error(now.feature === edit.feature ? `${edit.feature} holds ${server} already` : `${edit.feature} waits for ${server} already`);
   const h: Hold = { schema_version: 1, feature: edit.feature, by: user, ...(edit.tester ? { tester: edit.tester } : {}), at };
   if (!holds(specs, config, h)) throw new Error(`There is no feature ${edit.feature}`);
   if (edit.tester && !roles.people.some((p) => p.user === edit.tester)) throw new Error(`${edit.tester} is not in roles.yaml`);
-  return { path, ...(base !== undefined ? { base } : {}), next: stringify(h, { lineWidth: 0 }) };
+  const { schema_version: _v, ...wait } = h;
+  return { path, ...(base !== undefined ? { base } : {}), next: write(now ? { ...now, next: [...(now.next ?? []), wait] } : h) };
 }
 
 /** What hub-guard says of a change of a hold, beyond who may touch the file. */
@@ -63,11 +86,24 @@ export function holdFinding(change: Change, author: string, config: Config, role
   if (!id) return undefined;
   const now = holdOf(main, config, id);
   const server = config.servers?.find((s) => s.id === id);
-  if (change.next === undefined) return now ? freeProblem(roles, server, now, author) : undefined;
+  if (change.next === undefined) return now ? (freeProblem(roles, server, now, author) ?? (now.next ? `${now.next[0]!.feature} is next for ${id}: freeing it gives it to them` : undefined)) : undefined;
   const h = parseHold(change.next, change.path).value;
   if (!h) return undefined; // invalidFiles says why
   if (!server?.hold) return `config.yaml has no server ${id} that a feature may hold`;
-  if (now) return `${now.feature} holds ${id} already; it is freed first`;
+  if (now) {
+    const was = now.next ?? [], will = h.next ?? [];
+    const equal = (a: Waiting[], b: Waiting[]) => a.length === b.length && a.every((x, i) => same(x, b[i]) && x.at === b[i]!.at);
+    if (same(h, now) && h.at === now.at) {
+      const added = will.at(-1), admin = roles.people.find((p) => p.user === author)?.roles.includes("admin");
+      if (will.length === was.length + 1 && equal(was, will.slice(0, -1))) return added!.by === author ? undefined : `Only ${added!.by} may ask for ${id} in their name`;
+      const gone = was.filter((x) => !will.some((y) => same(x, y)));
+      if (gone.length === 1 && equal(was.filter((x) => x !== gone[0]), will)) return gone[0]!.by === author || admin ? undefined : `${gone[0]!.by} asked for ${id}; they or the admin leave the line`;
+      return equal(was, will) ? undefined : `The line for ${id} changes by one request at a time`;
+    }
+    if (same(h, was[0]) && equal(was.slice(1), will)) return freeProblem(roles, server, now, author);
+    return `${now.feature} holds ${id} already; it is freed first`;
+  }
+  if (h.next) return `Nobody waits for ${id}: it is free`;
   if (h.by !== author) return `A hold names the merge request author (${author}), not ${h.by}`;
   return undefined;
 }

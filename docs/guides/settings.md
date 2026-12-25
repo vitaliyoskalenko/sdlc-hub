@@ -72,6 +72,8 @@ The pipeline on `main` writes to one channel of Slack, Discord or Rocket.Chat, s
 | Everything | All of that, every step, every bug's status, and releases |
 | Only releases | The go or no-go, each stage of the rollout, and the release |
 
+**Quiet hours** hold the messages back, in the time zone the page shows, and on weekends if you tick it. The first run after them says everything at once. **Remind when nobody moves** says a waiting step again after the days you choose. Both work on time only with a pipeline schedule on `main`.
+
 One run sends one message with all that changed. If a message does not arrive, Settings shows why under **Last messages**, and the next run sends it again. On GitLab, what comes from the team repositories (a red pipeline, a finished build) is told at the next merge into `product-specs`; to hear of it sooner, add a pipeline schedule on `main`, such as every hour.
 
 A project installed before this version gets the `hub-notify` job by running setup again on GitLab, or `hub upgrade` on GitHub.
@@ -110,7 +112,7 @@ Where people test and where the product runs. Only addresses: no password goes h
 2. Tick **One feature at a time** for a dev server. Leave it off for a shared one, such as staging.
 3. Ask each team to add the check to its deploy job. The page shows the lines to copy, under **How a held server refuses a deploy**.
 
-On **Releases, Servers** everyone sees which servers are free and who holds the others. QA, a developer, Ops or the PM holds a free one for a feature. It is free again when QA signs the check, or the final check if you choose that. Until then the holder, the tester, the lead of the server's team or the admin can free it.
+On **Releases, Servers** everyone sees which servers are free and who holds the others. QA, a developer, Ops or the PM holds a free one for a feature. It is free again when QA signs the check, or the final check if you choose that. Until then the holder, the tester, the lead of the server's team or the admin can free it. Whoever needs a held server presses **Wait for it**: the first in line gets it by itself.
 
 The check knows the feature from the branch, `feat/<slug>`. A deploy by hand, past the pipeline, is not stopped.
 
@@ -165,6 +167,7 @@ The project's teams are listed on Settings. The admin:
 On **Teams**, under **QA groups**. A small team needs none. Add groups when one part of QA checks the clients and another the backend API.
 
 - **Checks:** the teams whose work the group checks. A group that checks the backend gives it a column among the criteria.
+- **People:** what these teams need from QA waits for the people you tick. Tick nobody and it waits for every QA. Any QA may still sign.
 - **Keeps its tests in:** the repository it checks, or its own. After you add one with its own repository, run `node hub/cli.js connect-teams` when the change has merged. It opens the `hub-report` merge request there, and someone of QA merges it.
 
 The hub learns the feature from the branch, `feat/<slug>`. For tests that run after a deploy, set the CI variable `HUB_FEATURE` to the feature's slug. A red run stops the autotests step.

@@ -16,11 +16,11 @@ beforeAll(() => {
 });
 
 /** One run on what the last one left in hub-state. */
-async function run(state: NotifyState | undefined, o: { status?: number; body?: string; env?: NodeJS.ProcessEnv; send?: "everything" } = {}) {
+async function run(state: NotifyState | undefined, o: { status?: number; body?: string; env?: NodeJS.ProcessEnv; send?: "everything"; more?: object } = {}) {
   const sent: { url: string; body: { text: string } }[] = [];
   let next = state;
   const r = await notify({
-    project: o.send ? { ...base.project, config: { ...base.project.config, notify: { to: "slack", send: o.send } } } : base.project,
+    project: { ...base.project, config: { ...base.project.config, notify: { ...base.project.config.notify!, ...(o.send ? { send: o.send } : {}), ...o.more } } },
     view: { ...base.view, hubState: { ...base.view.hubState!, read: (p) => (p === "notify/state.json" ? state && JSON.stringify(state) : base.view.hubState!.read(p)) } },
     env: o.env ?? { HUB_SLACK_WEBHOOK: URL_ },
     fetcher: (async (url: string, init: RequestInit) => {
@@ -59,6 +59,18 @@ describe("hub notify", () => {
     const sent = await run(again.next);
     expect(sent.sent[0]!.body.text).toContain(slug);
     expect(sent.next.last[0]!.error).toBeUndefined();
+  });
+  it("in quiet hours it neither writes nor forgets; a reminder is said once for its days", async () => {
+    const first = (await run(undefined)).next;
+    const [slug, note] = Object.entries(first.features).find(([, n]) => ["returned", "signoff", "ready"].includes(n.status))!;
+    const old = { ...first, features: { ...first.features, [slug]: { ...note, step: "specify", status: "running" } } };
+    const quiet = await run(old, { more: { quiet: { from: "09:00", to: "11:00", zone: "UTC" } } });
+    expect(quiet.sent).toHaveLength(0);
+    expect(quiet.next).toBe(old);
+    const waits = { ...first, features: { ...first.features, [slug]: { ...note, since: "2026-12-20T10:00:00Z", told: "2026-12-20T10:00:00Z" } } };
+    const again = await run(waits, { more: { remind_days: 3 } });
+    expect(again.sent[0]!.body.text).toContain("still waits at");
+    expect((await run(again.next, { more: { remind_days: 3 } })).sent).toHaveLength(0);
   });
   it("names the variable when the pipeline has none", async () => {
     const r = await run(undefined, { env: {} });

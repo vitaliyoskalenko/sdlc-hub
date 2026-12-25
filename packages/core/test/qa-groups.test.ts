@@ -50,6 +50,15 @@ describe("QA groups", () => {
     expect(auto(state("passed")).status).toBe("done");
     expect(auto(state("failed"))).toMatchObject({ status: "blocked", reason: expect.stringMatching(/red in qa-api/), waitingOn: ["iryna.s"] });
   });
+  it("its people have what waits for QA, and any QA may still sign", () => {
+    const two = (people: string) => {
+      const m: Record<string, string> = { ...withApi, ".hub/config.yaml": withApi[".hub/config.yaml"]!.replace("checks: [backend]", `checks: [backend], people: [${people}]`), ".hub/roles.yaml": `${demo.main[".hub/roles.yaml"]!.trimEnd()}\n  - { user: vira.q, name: Vira Q., role: qa }\n` };
+      const s = detectFeature(loadProject(memorySource(m)).value!, { specs: memorySource(m), hubState: memorySource(demo.hubState!), now: "2026-10-06T10:00:00Z" } as never, "tasks-issues");
+      return s.steps.find((x) => x.role === "qa" && x.waitingOn?.length)!;
+    };
+    expect(two("vira.q").waitingOn).toEqual(["vira.q"]);
+    expect(two("gone").waitingOn).toEqual(expect.arrayContaining(["iryna.s", "vira.q"]));
+  });
   it("a group that checks the backend gives it a column of its own", () => {
     expect(platformsOf(p.config, state())).toEqual(["web", "android", "ios", "backend"]);
     expect(platformsOf(loadProject(memorySource(demo.main)).value!.config, state())).toEqual(["web", "android", "ios"]);

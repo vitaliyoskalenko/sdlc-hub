@@ -145,6 +145,13 @@ export function FlowMap({ detail, selected, pick, look }: { detail: FeatureDetai
 
   const [lane, setLane] = useState<{ r: string; x: number; y: number } | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  const names = useRef<SVGGElement>(null);
+  const stick = () => {
+    const box = wrap.current, g = names.current;
+    if (!box || !g) return;
+    g.setAttribute("transform", `translate(${(box.scrollLeft / box.scrollWidth) * W} 0)`);
+    g.classList.toggle("moved", box.scrollLeft > 2);
+  };
   const tip = (r: string, el: Element) => {
     const box = wrap.current;
     if (!box) return;
@@ -161,7 +168,7 @@ export function FlowMap({ detail, selected, pick, look }: { detail: FeatureDetai
   const seen = new Set<TeamStatus>(at.flatMap((a) => a.marks.map((m) => m.status)));
   return (
     <>
-      <div class="flowwrap" ref={wrap}>
+      <div class="flowwrap" ref={wrap} onScroll={stick}>
         {lane && (
           <div class="lanetip" id="lane-tip" role="tooltip" style={{ left: `${lane.x}px`, top: `${lane.y}px` }}>
             <b>{roleOf(lane.r).n}</b>
@@ -176,33 +183,9 @@ export function FlowMap({ detail, selected, pick, look }: { detail: FeatureDetai
             return (
               <g key={r}>
                 <rect class={`band role-${roleOf(r).css}`} x="0" y={y} width={W} height={h} rx="8" />
-                <g
-                  class="lanehd"
-                  data-lane={r}
-                  tabIndex={0}
-                  aria-label={`${roleOf(r).n}: ${ROLE_DOES[r] ?? ""}`}
-                  onMouseEnter={(e) => tip(r, e.currentTarget)}
-                  onFocus={(e) => tip(r, e.currentTarget)}
-                  onMouseLeave={() => setLane(null)}
-                  onBlur={() => setLane(null)}
-                >
-                  <rect x="0" y={mine[0]!.team ? y : y + h / 2 - 12} width={LEFT - 10} height={mine[0]!.team ? 17 : 24} fill="transparent" />
-                  <text class={`lanehead role-${roleOf(r).css}`} x="8" y={mine[0]!.team ? y + 14 : y + h / 2 + 4}>
-                    {roleOf(r).s}
-                  </text>
-                </g>
-                {mine.map(
-                  (x, i) =>
-                    x.team && (
-                      <g key={x.team} data-team-row={x.team}>
-                        {i > 0 && <path class="teamline" d={`M0 ${x.y}H${W}`} />}
-                        <text class="teamhead" x="8" y={x.y + x.h / 2 + (i === 0 ? 8 : 4)}>
-                          <title>{teamName(project, x.team)}</title>
-                          {cut(teamName(project, x.team), 12)}
-                        </text>
-                      </g>
-                    ),
-                )}
+                {mine.slice(1).map((x) => (
+                  <path key={x.team} class="teamline" d={`M0 ${x.y}H${W}`} />
+                ))}
               </g>
             );
           })}
@@ -266,6 +249,45 @@ export function FlowMap({ detail, selected, pick, look }: { detail: FeatureDetai
               </g>
             );
           })}
+          {/* The names stay at the left edge when a narrow window scrolls the diagram. */}
+          <g class="names" ref={names}>
+            <rect class="back" x="-2" y="0" width={LEFT - 6} height={H} />
+            {lanes.map((r) => {
+              const mine = lay.filter((x) => x.lane === r);
+              const y = mine[0]!.y, h = mine.reduce((n, x) => n + x.h, 0);
+              return (
+                <g key={r}>
+                  <rect class={`band back role-${roleOf(r).css}`} x="0" y={y} width={LEFT - 8} height={h} rx="8" />
+                  <g
+                    class="lanehd"
+                    data-lane={r}
+                    tabIndex={0}
+                    aria-label={`${roleOf(r).n}: ${ROLE_DOES[r] ?? ""}`}
+                    onMouseEnter={(e) => tip(r, e.currentTarget)}
+                    onFocus={(e) => tip(r, e.currentTarget)}
+                    onMouseLeave={() => setLane(null)}
+                    onBlur={() => setLane(null)}
+                  >
+                    <rect x="0" y={mine[0]!.team ? y : y + h / 2 - 12} width={LEFT - 10} height={mine[0]!.team ? 17 : 24} fill="transparent" />
+                    <text class={`lanehead role-${roleOf(r).css}`} x="8" y={mine[0]!.team ? y + 14 : y + h / 2 + 4}>
+                      {roleOf(r).s}
+                    </text>
+                  </g>
+                  {mine.map(
+                    (x, i) =>
+                      x.team && (
+                        <g key={x.team} data-team-row={x.team}>
+                          <text class="teamhead" x="8" y={x.y + x.h / 2 + (i === 0 ? 8 : 4)}>
+                            <title>{teamName(project, x.team)}</title>
+                            {cut(teamName(project, x.team), 12)}
+                          </text>
+                        </g>
+                      ),
+                  )}
+                </g>
+              );
+            })}
+          </g>
           <text class="rownum hd" x="8" y={foot + 15}>
             Step
           </text>

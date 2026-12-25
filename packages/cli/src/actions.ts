@@ -160,7 +160,7 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         "/person": () => savePeople({ saver: s, project: ctx.project, local: ctx.specs, user, edit: b }),
         "/settings": () => saveSettings({ saver: s, project: ctx.project, user, edit: b["edit"] }),
         "/limits": () => saveLimits({ saver: s, project: ctx.project, user, team: b["team"], rules: b["rules"], noSkip: b["no_skip"] }),
-        "/server": () => saveHold({ saver: s, project: ctx.project, user, server: b["server"], feature: b["feature"], tester: b["tester"], at }),
+        "/server": () => saveHold({ saver: s, project: ctx.project, user, server: b["server"], feature: b["feature"], tester: b["tester"], line: b["line"], at }),
         "/team-release": () => saveTeamRelease({ saver: s, project: ctx.project, user, id: b["id"], edit: b["edit"], at }),
         "/cases": () => saveCases({ saver: s, project: ctx.project, user, slug: b["slug"], add: b["add"], ...(b["id"] !== undefined ? { id: b["id"], edit: b["edit"] } : {}), at }),
         "/build": () => saveBuild({ ...feature, build: b["build"] }),

@@ -954,6 +954,11 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     }
   }
 
+  // QA's groups name their people: what these teams need from QA waits for them. Any QA may still sign.
+  const qa = peopleWithRole("qa");
+  const mine = qa.filter((u) => config.qa?.some((g) => g.people?.includes(u) && g.checks.some((t) => teamIds.includes(t))));
+  if (mine.length) for (const s of states) if (s.waitingOn?.length && s.waitingOn.every((u) => qa.includes(u)) && s.waitingOn.some((u) => mine.includes(u))) s.waitingOn = s.waitingOn.filter((u) => mine.includes(u));
+
   if (routeText === undefined && feature) warnings.push("No .route: the route counts as standard");
 
   // SDD's own no-UI signal for screens is target_surfaces in sad.md; check it against feature.yaml.

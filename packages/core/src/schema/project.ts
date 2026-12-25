@@ -47,6 +47,16 @@ export type McpServerConfig = z.output<typeof mcpServer>;
 export const MESSENGERS = ["slack", "discord", "rocketchat"] as const;
 export const NOTIFY_SEND = ["needs", "everything", "releases"] as const;
 
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Write the time as 20:00");
+export const isZone = (z: string): boolean => {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: z });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export const SERVER_KINDS = ["dev", "staging", "production"] as const;
 
 export const configSchema = z
@@ -106,6 +116,10 @@ export const configSchema = z
         channel: z.string().min(1).max(80).refine((c) => !/:\/\//.test(c), "Write the channel's name here, never its webhook address").optional(),
         /** needs: only what waits for someone (the default); everything; releases: the go, the rollout, the release. */
         send: z.enum(NOTIFY_SEND).optional(),
+        /** No messages from one time to the other, in this time zone, and none on weekends; they wait for the next run. */
+        quiet: z.strictObject({ from: clock, to: clock, zone: z.string().refine(isZone, "Write a time zone such as Europe/Kyiv"), weekends: z.boolean().optional() }).optional(),
+        /** Say it again when a step still waits for its person after so many days. */
+        remind_days: z.number().int().min(1).max(30).optional(),
       })
       .optional(),
     /** QA's groups: what each checks, and the repository of its own tests when it keeps them apart. */
@@ -117,6 +131,8 @@ export const configSchema = z
           /** The teams it checks. */
           checks: z.array(kebab).min(1, "Choose what the group checks"),
           repo: z.string().regex(/^[^/\s]+(\/[^/\s]+)+$/, "Write the repository as group/name").optional(),
+          /** Its people: what these teams need from QA waits for them. Every QA when left out. */
+          people: z.array(z.string().min(1)).optional(),
         }),
       )
       .optional(),

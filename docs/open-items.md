@@ -28,7 +28,7 @@ One feature (`order-notes`, size M, standard route, a backend and a web team) we
 
 - **No real channel was written to yet.** The bodies follow the vendors' documentation and are tested against a stand-in; the first real Slack, Discord and Rocket.Chat channels are to check, and so is `hub-notify` on a real GitLab and on github.com.
 - **Team pipelines are told late.** What changes only in `hub-state` waits for the next merge into product-specs, or for a pipeline schedule the admin adds by hand.
-- **Not built:** quiet hours, reminders, mentions, choosing single events.
+- **Not built:** mentions, choosing single events.
 
 ## Restrictions for the assistants (revision 101)
 
@@ -40,7 +40,7 @@ One feature (`order-notes`, size M, standard route, a backend and a web team) we
 
 - **A QA group's repository** did not report from a real GitLab or GitHub yet: `hub-report --qa` and `HUB_FEATURE` are tested on local repositories only.
 - **`/hub:cases` did not run in a real assistant yet.**
-- **People are not in a group.** Any QA fills any column and gives the final check. Naming who is in which group, and a sign-off for each, is not built.
+- **One sign-off for all QA groups.** A group names its people since revision 105, but any QA fills any column and gives the final check. A sign-off for each group is not built.
 - **Adapters for Spec Kit, OpenSpec, BMAD Method and Superpowers** are not written. What each covers is a short description, to check against its documentation first.
 
 ## Releases per team (revision 103)
@@ -52,7 +52,7 @@ One feature (`order-notes`, size M, standard route, a backend and a web team) we
 
 - **`hub server-check` did not run in a real pipeline yet**, on GitLab (`.hub-server-check` in the team's `ci/hub-report.gitlab-ci.yml`) or on GitHub.
 - **Team repositories set up before this version** get the job when setup or `hub connect-teams` runs again; to check on the local GitLab.
-- **Not built:** a queue, asking the holder from the site, a hold taken by the deploy itself, and a build link sent by the pipeline.
+- **Not built:** a build link sent by the pipeline.
 
 ## The console
 

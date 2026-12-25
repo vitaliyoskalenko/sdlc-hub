@@ -172,7 +172,7 @@ export const teamReleaseSchema = z.strictObject({
 export type TeamRelease = z.output<typeof teamReleaseSchema>;
 
 /** docs/servers/<id>.yaml: the feature a test server is held by. */
-export const holdSchema = z.strictObject({ schema_version: schemaVersion, feature: kebab, by: z.string().min(1), /** Who tests there. */ tester: z.string().min(1).optional(), at: isoTime });
+export const holdSchema = z.strictObject({ schema_version: schemaVersion, feature: kebab, by: z.string().min(1), /** Who tests there. */ tester: z.string().min(1).optional(), at: isoTime, /** Who gets it after this one, first come first. */ next: z.array(z.strictObject({ feature: kebab, by: z.string().min(1), tester: z.string().min(1).optional(), at: isoTime })).optional() });
 export type Hold = z.output<typeof holdSchema>;
 
 /** hub/builds.yaml: the test builds of each team, newest last. */

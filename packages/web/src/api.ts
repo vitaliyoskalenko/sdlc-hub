@@ -107,6 +107,8 @@ export interface QaGroup {
   name: string;
   checks: string[];
   repo?: string;
+  /** Its people; every QA when absent. */
+  people?: string[];
 }
 
 export interface TestCase {
@@ -129,7 +131,7 @@ export interface ServerInfo {
   kind: "dev" | "staging" | "production";
   team?: string;
   hold?: boolean;
-  held: { feature: string; title: string; by: string; tester?: string; at: string } | null;
+  held: { feature: string; title: string; by: string; tester?: string; at: string; /** Who waits for it, first come first. */ next?: { feature: string; title: string; by: string; tester?: string; at: string }[] } | null;
 }
 
 export interface ProjectInfo {
@@ -147,6 +149,8 @@ export interface ProjectInfo {
     to: Messenger | null;
     channel?: string;
     send: NotifySend;
+    quiet?: { from: string; to: string; zone: string; weekends?: boolean };
+    remind_days?: number;
     options: { id: Messenger; name: string; variable: string }[];
     /** A message has reached this messenger. */
     reached: boolean;

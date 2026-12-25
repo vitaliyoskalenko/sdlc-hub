@@ -28,6 +28,9 @@ const noteSchema = z.object({
   late: z.number(),
   go: z.string().optional(),
   stage: z.number().optional(),
+  /** Since when the step stands so, and when its people were last told. */
+  since: isoTime.optional(),
+  told: isoTime.optional(),
 });
 /** What the messages say about a feature, as one run saw it. */
 export type FeatureNote = z.output<typeof noteSchema>;
@@ -73,6 +76,34 @@ export function noteOf(st: FeatureState, release: Pick<Release, "go" | "rollout"
     ...(release.go ? { go: release.go.value } : {}),
     ...(release.rollout ? { stage: release.rollout.stage } : {}),
   };
+}
+
+const DAY = 86_400_000;
+const WAITS = ["returned", "signoff", "blocked", "missed", "ready"];
+
+/** The note with its times: a step that did not move keeps them. */
+export function timedNote(now: FeatureNote, was: FeatureNote | undefined, at: string): FeatureNote {
+  const stood = was?.step === now.step && was.status === now.status;
+  return { ...now, since: (stood && was.since) || at, told: (stood && was.told) || at };
+}
+
+/** A step that still waits for its people after so many days, said again; undefined when it is not time. */
+export function reminder(o: { state: FeatureState; roles: Roles; note: FeatureNote; days: number; at: string }): NotifyLine | undefined {
+  const { state, note } = o;
+  if (!WAITS.includes(note.status) || !note.since || !note.told || Date.parse(o.at) - Date.parse(note.told) < o.days * DAY) return undefined;
+  const n = Math.floor((Date.parse(o.at) - Date.parse(note.since)) / DAY);
+  const who = state.steps.find((s) => s.id === state.current)?.waitingOn ?? [];
+  if (!who.length) return undefined;
+  return { slug: state.slug, title: state.title ?? state.slug, text: `still waits at ${stepName(note.step)}, ${n} day${n === 1 ? "" : "s"}`, who: [...new Set(who.map((u) => o.roles.people.find((p) => p.user === u)?.name ?? u))] };
+}
+
+/** Whether messages wait now: inside the quiet hours of the project's time zone, or on its weekend. */
+export function quietNow(q: { from: string; to: string; zone: string; weekends?: boolean } | undefined, at: Date): boolean {
+  if (!q) return false;
+  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: q.zone, ...o }).format(at);
+  if (q.weekends && ["Sat", "Sun"].includes(part({ weekday: "short" }))) return true;
+  const t = part({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  return q.from <= q.to ? t >= q.from && t < q.to : t >= q.from || t < q.to;
 }
 
 /** What to say about one feature since the last run. A feature not seen before counts as new. */
