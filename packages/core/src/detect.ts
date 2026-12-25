@@ -387,7 +387,10 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
       .sort()
       .at(-1);
   };
-  const cycle = 1 + signoffs.filter((e) => e.step === "qa-final" && e.decision === "return").length;
+  // A new QA cycle starts each time a later gate sends the feature back to verify or before it: QA's final check, or
+  // the PO at acceptance.
+  const verifyAt = index.get("verify") ?? -1;
+  const cycle = 1 + signoffs.filter((e) => e.decision === "return" && (index.get(e.step) ?? -1) > verifyAt && index.get(e.returns_to ?? flow.steps[index.get(e.step)!]!.gate?.returns_to ?? e.step)! <= verifyAt).length;
 
   // --- people
 
@@ -864,10 +867,11 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
   const toFix = bugWork.filter((b) => !b.fixed);
   if (current === "verify" && verify && toFix.length === bugWork.length && toFix.length) {
     const kinds = platformsOf(config, { teams } as unknown as FeatureState);
-    const { criteria } = verificationMatrix(view.specs, slug, kinds);
+    const { criteria, recheck } = verificationMatrix(view.specs, slug, kinds);
     const cells = criteria.flatMap((c) => kinds.map((p) => c.cells[p]));
-    const failed = cells.filter((c) => c?.verdict === "fail");
-    const known = failed.every((c) => c!.bugs?.every((id) => toFix.some((b) => b.id === id)));
+    // The bugs of each cell that failed, or that passed before its bug was found.
+    const failed = criteria.flatMap((c) => kinds.flatMap((p) => (c.cells[p]?.verdict === "fail" ? [c.cells[p]!.bugs] : recheck[`${c.id}|${p}`] ? [recheck[`${c.id}|${p}`]] : [])));
+    const known = failed.every((ids) => ids?.every((id) => toFix.some((b) => b.id === id)));
     // Or QA returned it from the final check: the bugs come first, then the retest.
     if (verify.status === "returned" || (failed.length && known && cells.every((c) => c))) {
       verify.waitingOn = [...new Set(toFix.flatMap((b) => (b.lead ? [b.lead] : [])))];

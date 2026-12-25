@@ -4,6 +4,16 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 
 ## 2026-12-24: Revision 98, TaskMe can be the issue tracker
 
+### Ops saves the checklist and the versions once
+- **Decision:** On the Release screen Ops ticks items, adds items and writes versions, then saves them together in one merge request; `hub_release_edit` takes the same as a batch. The smoke check, the go or no-go and each rollout stage stay a save of their own.
+- **Why:** The first full release took about ten merge requests, each one waited for before the next tick. The three kept apart are decisions with their own moment.
+- **By:** Proposed.
+
+### After a return, verify waits for the bugs and for new verdicts
+- **Decision:** While a return to `verify` is unanswered, verify cannot be signed with a bug that is not closed or rejected: the site, the plugin and `hub-guard` ask the same rule. A new bug records `found_at`; a pass older than a bug on the same criterion and platform (by `found_at`, or by the return that names the bug) reads "check again" and counts as open. Every return from a gate after `verify` to it or before it starts a new QA cycle, the PO's at `accept` too.
+- **Why:** In the full run only the site refused such a sign-off, the old verdicts still said pass after the return, and the PO's return left the cycle number as it was.
+- **By:** Proposed.
+
 ### The retest of a returned feature comes first, and hints wait for the pointer
 - **Decision:** When a feature was returned, QA's "Retest" is listed among the urgent actions on Home. A hint ("i") opens when the pointer moves over it, on focus or on a tap, not when a page opens under a pointer at rest.
 - **Why:** The browser tests found both: the retest stood below a plain recheck, and on a phone-sized screen a hint that opened by itself covered the button of the command below it.

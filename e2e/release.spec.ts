@@ -64,17 +64,20 @@ test("a feature goes from staging to released on the site", async ({ page }) => 
   await open(page, "bohdan.r", "release");
   const items = await page.locator("[data-item]").count();
   expect(items).toBe(4);
-  for (let k = 0; k < items; k++) {
-    await page.locator("[data-item]").nth(k).check();
-    await merged(page);
-  }
-  // The version each team shipped.
+  await expect(page.locator("#release-save")).toBeDisabled();
+  for (let k = 0; k < items; k++) await page.locator("[data-item]").nth(k).check();
+  await page.fill("#new-item", "Tell the support team");
+  await page.click("#add-item");
+  await page.locator('[data-item="Tell the support team"]').check();
+  // The version each team shipped, saved together with the checklist: one merge request.
   const web = page.locator('#versions tr[data-team="web"]');
   await web.locator("input").fill("admin build 870");
-  await web.locator("button").click();
+  await expect(page.locator("#release-save")).toHaveText("Save 6 changes");
+  await page.click("#release-save");
   await merged(page);
   await expect(web.locator("input")).toHaveValue("admin build 870");
-  await expect(web.locator("button")).toHaveCount(0);
+  await expect(page.locator("[data-item]:checked")).toHaveCount(5);
+  await expect(page.locator("#release-save")).toBeDisabled();
   await page.click('[data-stage="100"]');
   await merged(page);
   await expect(page.locator("#watch")).toContainText("watch period over");

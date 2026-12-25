@@ -185,7 +185,7 @@ const SKILLS: Skill[] = [
       "",
       "1. Call `hub_release` and show where the release stands.",
       "2. Walk the open checklist items in order: ask the person whether each is done. Never run a deploy or any production job yourself; the hub records what people did.",
-      `3. For each change (an item done, the smoke check, the rollout stage): ${CONFIRM} "record it". Then call \`hub_release_edit\`, one change at a time, and wait for each answer before the next.`,
+      `3. Checklist items and versions go together: list all of them, ${CONFIRM} "record them", and call \`hub_release_edit\` once with a batch. The smoke check, the go and each rollout stage are one change each: ${CONFIRM} "record it", call \`hub_release_edit\`, and wait for the answer before the next.`,
     ].join("\n"),
   },
   {

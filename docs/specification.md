@@ -201,6 +201,7 @@ team: backend
 severity: high
 status: retest            # open | fixing | retest | closed | rejected
 found_by: iryna.s
+found_at: 2026-10-07T09:30:00Z
 found_in: verify
 ---
 Steps, expected result, actual result and evidence follow as plain text.
@@ -493,7 +494,7 @@ Bugs found during verification and a "return" at the final check both go to the 
 | Stage | Who | Recorded in | Moves on when |
 | --- | --- | --- | --- |
 | Staging ready | Ops | `release.yaml`, staging section | The smoke check passed on every client |
-| AI-assisted verification | QA | A verdict per criterion and platform in `hub/verification.yaml`. The platforms are the kinds of the feature's client teams, or of all its teams when it has none | Every cell passes or does not apply; the site refuses the verify sign-off until then |
+| AI-assisted verification | QA | A verdict per criterion and platform in `hub/verification.yaml`. The platforms are the kinds of the feature's client teams, or of all its teams when it has none | Every cell passes or does not apply; the site, the plugin and `hub-guard` refuse the verify sign-off until then. A pass older than a bug on the same criterion and platform is checked again. After a return, every bug is also closed or rejected first |
 | Bugs | QA files, the owning team fixes | `bugs/BUG-NNNN.md` | No bug of severity high or above that is not `closed` or `rejected` |
 | Autotests | CI in each repository, plus local runs | `tests/<run>.json` on `hub-state`. One hub job runs per team pipeline. When the team has CI of its own, it runs at the end: `hub-tests-passed` when every earlier job passed, `hub-tests-failed` when one failed. Either one publishes the snapshot and the result. A repository with no CI gets `hub-report` as its whole pipeline, which counts as passed. No token and no setup per team; the hub's job may fail without turning the pipeline red, and its pushes to `hub-state` skip CI. A local run (`/hub:test`) runs the team's `test` command from `config.yaml` | The latest CI run is green in every team repository of the feature |
 | Final check | QA | `signoffs.yaml`, entry `qa-final` | QA records pass or return |
@@ -938,7 +939,7 @@ guard:
 - A save is pending until its merge request merges: until `main` has its commit, or the same contents after a squash. The site shows it as pending with a link, and while a sign-off or a return is pending the feature's Now strip and Home say it is on its way instead of asking for it again.
 - The site reads the working tree, so the server brings the checkout's `main` up to date as sync does: when it sees one of the person's saves merge, when a page opens or is reloaded, and every two minutes (`hub serve --sync-every <minutes>`, 0 for only when a page opens). The fetch does not block the server, and a page and the timer at once fetch once. What others merged, a sign-off or a person's new role, shows without a `hub sync`. A sign-off that `main` already has (the person's pass of the same file content, the step's last entry) is not saved again.
 - If `hub-guard` refuses the change at merge, the job writes the reason to `hub-state` at `saves/<user>/<label>-<time>.json` and deletes the branch with `HUB_STATE_TOKEN`, which closes the merge request. The person's site reads the record and shows the path and the rule. Only `hub/<user>/…` branches are closed this way; a refused merge request opened by hand just fails its pipeline.
-- The site saves sign-offs and returns, Team, QA's verdicts, bugs (QA files and edits them, the owning team changes the status), the QA decision, and the release fields of each role. The plugin saves the same through its tools. QA marks as many criteria as they checked and saves them once, in one merge request; a fail needs its bug.
+- The site saves sign-offs and returns, Team, QA's verdicts, bugs (QA files and edits them, the owning team changes the status), the QA decision, and the release fields of each role. The plugin saves the same through its tools. QA marks as many criteria as they checked and saves them once, in one merge request; a fail needs its bug. Ops saves the ticked checklist and the versions once, in the same way.
 - One change per file at a time: while a person's save of a file waits to merge, a second save of that file is refused with the reason, because it would conflict with the first. The site's controls wait and say so.
 - If the change conflicts with a newer `main` (`git merge-tree`, git 2.38 or later), the server moves it onto `main` once:
   - each file is merged three-way;

@@ -13,8 +13,14 @@ const BUG_STATUS: Record<string, string> = { open: "bad", fixing: "warn", retest
 const STATUSES = ["open", "fixing", "retest", "closed", "rejected"];
 const VERDICT: Record<string, [string, string]> = { pass: ["ok", "pass"], fail: ["bad", "fail"], na: ["mute", "n/a"] };
 
-function Cell({ v }: { v: VerdictRecord | null }) {
+function Cell({ v, again }: { v: VerdictRecord | null; again?: string[] }) {
   if (!v) return <span class="muted">—</span>;
+  if (again)
+    return (
+      <span data-again title={`Passed on ${v.at.slice(0, 10)}, before ${again.join(", ")} was found`}>
+        <Pill kind="warn">check again</Pill> {again.join(", ")}
+      </span>
+    );
   const [kind, label] = VERDICT[v.verdict]!;
   return (
     <span title={`${v.user}, ${v.at.slice(0, 10)}`}>
@@ -69,7 +75,7 @@ export function QA({ detail }: { detail: FeatureDetail }) {
       <section>
         <h2>Criteria by platform</h2>
         <Criteria detail={detail} qa={qa} />
-        <p class="muted">{matrix.complete ? "Every criterion passes or does not apply on every platform: QA can sign off verify." : `Still open: ${matrix.open.length} of ${matrix.criteria.length * matrix.platforms.length} cells.`} The newest verdict of a cell counts; earlier ones stay in hub/verification.yaml.</p>
+        <p class="muted">{matrix.complete ? "Every criterion passes or does not apply on every platform: QA can sign off verify." : `Still open: ${matrix.open.length} of ${matrix.criteria.length * matrix.platforms.length} cells.`} The newest verdict of a cell counts; earlier ones stay in hub/verification.yaml. A pass older than a bug on the same criterion is checked again.</p>
         {!qa && <p class="reason">QA records the verdicts, with /hub:verify in the assistant or here.</p>}
         {owner("verify") && <SignoffBox slug={slug} step="verify" detail={detail} passWhy={passWhyOf("verify", detail)} />}
       </section>
@@ -206,7 +212,7 @@ function Criteria({ detail, qa }: { detail: FeatureDetail; qa: boolean }) {
                   return (
                     <td class="nw" key={p} data-cell={key}>
                       <div class="row">
-                        {(!qa || c.cells[p]) && <Cell v={c.cells[p] ?? null} />}
+                        {(!qa || c.cells[p]) && <Cell v={c.cells[p] ?? null} again={matrix.recheck[key]} />}
                         {qa && (
                           <span class="fpick" role="group" aria-label={`Verdict of ${c.id} on ${p}`}>
                             {(["pass", "fail", "na"] as const).map((v) => (

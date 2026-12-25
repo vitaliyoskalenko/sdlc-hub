@@ -651,8 +651,8 @@ export function passWhyOf(step: string, detail: FeatureDetail): string | undefin
   if (st?.source === "local-clone" && st.pushed) return "Pushed: Sign off opens when the team's pipeline has published it, usually in a minute or two.";
   if (st?.source === "local-clone") return `Push feat/${detail.state.slug} first: what you sign off is only in your clone, and the others must see it.`;
   const cells = detail.qa.matrix.open.length;
-  if (step === "verify" && !detail.qa.matrix.complete) return `To sign off, every cell must be pass or n/a: ${cells} ${cells === 1 ? "is" : "are"} not yet.`;
-  // Returned with bugs: the retest comes before the sign-off.
+  if (step === "verify" && !detail.qa.matrix.complete) return `To sign off, every cell must be pass or n/a: ${cells} ${cells === 1 ? "is" : "are"} not yet${Object.keys(detail.qa.matrix.recheck).length ? ", counting the ones to check again after a bug" : ""}.`;
+  // Returned with bugs: the retest comes before the sign-off. The save and the guard refuse it too (passBlocker).
   const left = detail.state.bugWork ?? [];
   if (step === "verify" && st?.status === "returned" && left.length) return `${left.map((b) => b.id).join(", ")} ${left.length === 1 ? "is" : "are"} not closed yet: retest and close first, or reject.`;
   return step === "epic" && !Object.keys(detail.feature?.teams ?? {}).length ? "Name the teams and their leads first, with Edit details: the sign-off approves them." : undefined;

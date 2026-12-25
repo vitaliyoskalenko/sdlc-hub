@@ -21,9 +21,14 @@ export function Release({ detail }: { detail: FeatureDetail }) {
   const [item, setItem] = useState("");
   const [whyNot, setWhyNot] = useState<string | null>(null);
   const [versions, setVersions] = useState<Record<string, string>>({});
-  // A ticked item shows as ticked while its merge request waits, until main has it.
+  // Ticks, new items and versions wait here until Ops saves them, all in one merge request. They stay until main has
+  // them, so a save that did not merge can be made again.
   const [want, setWant] = useState<Record<string, boolean>>({});
-  useEffect(() => setWant((w) => Object.fromEntries(Object.entries(w).filter(([k, v]) => r.checklist.find((c) => c.item === k)?.done !== v))), [r.checklist.map((c) => `${c.item}:${c.done}`).join("|")]);
+  const [added, setAdded] = useState<string[]>([]);
+  useEffect(() => {
+    setWant((w) => Object.fromEntries(Object.entries(w).filter(([k, v]) => r.checklist.find((c) => c.item === k)?.done !== v)));
+    setAdded((a) => a.filter((x) => !r.checklist.some((c) => c.item === x)));
+  }, [r.checklist.map((c) => `${c.item}:${c.done}`).join("|")]);
   const st = (id: string) => detail.state.steps.find((s) => s.id === id);
   const owner = (id: string) => detail.awaiting.includes(id) && (st(id)?.signers ?? st(id)?.waitingOn ?? []).includes(me.user);
   const edit = (e: object) => void run("release", { slug, edit: e });
@@ -37,6 +42,17 @@ export function Release({ detail }: { detail: FeatureDetail }) {
   const po = decisions.findLastIndex((d) => d.step === "accept");
   const accepted = st("accept")?.status === "done" || (po >= 0 && decisions[po]!.decision !== "return" && !decisions.slice(po + 1).some((d) => d.decision === "return"));
   const released = st("release")?.status === "done";
+  const items = [...r.checklist, ...added.map((x) => ({ item: x, done: false, user: undefined, at: undefined }))];
+  const typedOf = (team: string) => (versions[team] ?? r.versions?.[team] ?? "").trim();
+  const changes = [
+    ...added.map((x) => ({ kind: "add-item", item: x })),
+    ...Object.entries(want).map(([k, done]) => ({ kind: "check", item: k, done })),
+    ...detail.state.teams.flatMap((t) => (typedOf(t.id) !== (r.versions?.[t.id] ?? "") ? [{ kind: "version", team: t.id, value: typedOf(t.id) }] : [])),
+  ];
+  // A new item that is ticked already is one change to the person.
+  const count = changes.length - added.filter((x) => x in want).length;
+  const tick = (k: string, done: boolean) => setWant(({ [k]: _was, ...rest }) => ((r.checklist.find((c) => c.item === k)?.done ?? false) === done ? rest : { ...rest, [k]: done }));
+  const undo = () => (setWant({}), setAdded([]), setVersions({}));
 
   return (
     <div class="stack" id="release">
@@ -113,25 +129,21 @@ export function Release({ detail }: { detail: FeatureDetail }) {
       </div>
 
       <section>
-        <h2>Checklist</h2>
+        <h2>Checklist and versions</h2>
         <ol class="checklist" id="checklist">
-          {r.checklist.map((c) => (
+          {items.map((c) => (
             <li key={c.item}>
               <label class="switch">
                 <input
                   type="checkbox"
                   data-item={c.item}
                   checked={want[c.item] ?? c.done}
-                  disabled={!ops || wait || released || c.item in want}
-                  onChange={(e) => {
-                    const done = e.currentTarget.checked;
-                    setWant((w) => ({ ...w, [c.item]: done }));
-                    edit({ kind: "check", item: c.item, done });
-                  }}
+                  disabled={!ops || wait || released}
+                  onChange={(e) => tick(c.item, e.currentTarget.checked)}
                 />{" "}
                 {c.item}
               </label>
-              {c.item in want && <span class="muted"> · saving</span>}
+              {(c.item in want || added.includes(c.item)) && <span class="muted"> · {wait ? "saving" : "not saved yet"}</span>}
               {c.done && c.user ? <span class="muted"> · {personName(project, c.user)}{c.at ? `, ${day(c.at)}` : ""}</span> : null}
             </li>
           ))}
@@ -143,14 +155,45 @@ export function Release({ detail }: { detail: FeatureDetail }) {
         ) : ops ? (
           <div class="row">
             <input type="text" id="new-item" value={item} placeholder="Another item" aria-label="Another checklist item" onInput={(e) => setItem(e.currentTarget.value)} />
-            <button type="button" class="btn" id="add-item" disabled={!item.trim() || wait} onClick={() => (edit({ kind: "add-item", item }), setItem(""))}>
+            <button type="button" class="btn" id="add-item" disabled={!item.trim() || wait || items.some((c) => c.item === item.trim())} onClick={() => (setAdded([...added, item.trim()]), setItem(""))}>
               Add
             </button>
           </div>
         ) : (
           <p class="reason">Ops ticks the checklist.</p>
         )}
-        {ops && waiting && <p class="reason">Waiting for your last change to merge.</p>}
+        <div id="versions">
+          <h3>Versions shipped</h3>
+          <table>
+            <tbody>
+              {detail.state.teams.map((t) => (
+                <tr key={t.id} data-team={t.id}>
+                  <td class="nw">{teamName(project, t.id)}</td>
+                  <td class="wide">
+                    <input type="text" aria-label={`Version of ${teamName(project, t.id)}`} value={versions[t.id] ?? r.versions?.[t.id] ?? ""} placeholder={ops ? "such as v2.30.0" : "not recorded"} disabled={!ops || wait} onInput={(e) => setVersions({ ...versions, [t.id]: e.currentTarget.value })} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {ops ? (
+          <div class="card verdict-bar" id="release-bar">
+            <div class="row">
+              <button type="button" class="btn pri" id="release-save" disabled={!changes.length || wait} onClick={() => edit({ kind: "batch", edits: changes })}>
+                {count ? `Save ${count} ${count === 1 ? "change" : "changes"}` : "Save"}
+              </button>
+              {changes.length > 0 && !wait && (
+                <button type="button" class="btn" id="release-undo" onClick={undo}>
+                  Undo
+                </button>
+              )}
+              <span class="reason">{waiting ? "Waiting for your last change to merge." : changes.length ? "Saved together, in one merge request." : "Tick what is done and write the versions, then save once."}</span>
+            </div>
+          </div>
+        ) : (
+          <span class="reason">{opsOnly}</span>
+        )}
       </section>
 
       <section>
@@ -183,33 +226,6 @@ export function Release({ detail }: { detail: FeatureDetail }) {
             <span class="muted">The watch period of {project.flow.watchDays} days starts when the rollout reaches 100%.</span>
           )}
         </p>
-        <div id="versions">
-          <h3>Versions shipped</h3>
-          <table>
-            <tbody>
-              {detail.state.teams.map((t) => {
-                const now = r.versions?.[t.id] ?? "";
-                const typed = versions[t.id] ?? now;
-                return (
-                  <tr key={t.id} data-team={t.id}>
-                    <td class="nw">{teamName(project, t.id)}</td>
-                    <td class="wide">
-                      <input type="text" aria-label={`Version of ${teamName(project, t.id)}`} value={typed} placeholder={ops ? "such as v2.30.0" : "not recorded"} disabled={!ops || wait} onInput={(e) => setVersions({ ...versions, [t.id]: (e.target as HTMLInputElement).value })} />
-                    </td>
-                    <td class="nw">
-                      {ops && typed.trim() !== now && (
-                        <button type="button" class="btn sm" disabled={wait} onClick={() => edit({ kind: "version", team: t.id, value: typed.trim() })}>
-                          {typed.trim() ? "Save" : "Clear"}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {opsOnly && <span class="reason">{opsOnly}</span>}
-        </div>
         <p class="muted">The hub never starts a production job itself; it records what Ops did.</p>
       </section>
     </div>

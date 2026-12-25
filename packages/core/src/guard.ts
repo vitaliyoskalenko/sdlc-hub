@@ -8,7 +8,7 @@ import { invalidFiles } from "./validate.ts";
 import { parseAssignments, parseFeature, parseSignoffs, parseTaskChecks } from "./files.ts";
 import type { FeatureState } from "./detect.ts";
 import { platformsOf, verificationMatrix } from "./verification.ts";
-import { stepOwnerReader } from "./signoff.ts";
+import { passBlocker, stepOwnerReader } from "./signoff.ts";
 import { contractTeam, guardSettings, type Flow, type Person } from "./schema/project.ts";import { designFindings } from "./design.ts";
 
 
@@ -144,6 +144,8 @@ function entries(slug: string, change: Change, author: string, ctx: GuardContext
       const teams = Object.keys(feature?.teams ?? {}).map((id) => ({ id }));
       const m = verificationMatrix(ctx.main, slug, platformsOf(ctx.config, { teams } as unknown as FeatureState));
       if (!m.complete) at(`verify is signed while not every criterion passes or does not apply: ${m.open.slice(0, 4).join("; ")}${m.open.length > 4 ? "; …" : ""}`);
+      const blocked = passBlocker(ctx.main, slug, "verify", ctx.flow);
+      if (blocked) at(`verify is signed while ${blocked}`);
     }
   }
   return out;

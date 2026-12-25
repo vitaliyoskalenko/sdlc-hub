@@ -5,7 +5,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { designOf, isBinaryPath, parseScreensManifest, setScreensKey, snapshotName, splitFrontMatter, stampScreens, ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, copyItems, COPY_SOURCE, writeScope, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
+import { type ReleaseEdit, designOf, isBinaryPath, parseScreensManifest, setScreensKey, snapshotName, splitFrontMatter, stampScreens, ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, copyItems, COPY_SOURCE, writeScope, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
 import { workingTreeSource, type OpenProject } from "@sdlc-hub/git";
 import { localTests, pushFeatureBranch, saveContract, teamCloneDir, unpushedCommits, saveAdoption, saveBug, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
 import { readSeen, writeSeen } from "./seen.ts";
@@ -572,7 +572,7 @@ export async function hubBug(ctx: ToolContext, a: BugArgs): Promise<ToolResult> 
   const s = l.state(a.slug);
   if (!s) return featureOrList(l, a.slug) as ToolResult;
   const foundIn = ["verify", "qa-final", "autotests"].includes(s.current) ? s.current : undefined;
-  const r = await saveBug({ saver: ctx.saver(l.user), project: l.project, user: l.user, slug: a.slug, bug: a, ...(foundIn ? { foundIn } : {}) });
+  const r = await saveBug({ saver: ctx.saver(l.user), project: l.project, user: l.user, slug: a.slug, bug: a, at: iso(ctx.now()), ...(foundIn ? { foundIn } : {}) });
   return outcomeText(r, `The bug "${a.title}"`);
 }
 
@@ -614,7 +614,7 @@ export function hubQa(ctx: ToolContext, slug: string): ToolResult {
     text: [
       `${slug}, cycle ${s.cycle}: verify ${step("verify")}, autotests ${step("autotests")}, qa-final ${step("qa-final")}.`,
       `Criteria on ${m.platforms.join(", ")}: ${m.criteria.length} criteria, ${m.complete ? "every one passes or does not apply" : `open: ${m.open.join("; ") || "none recorded"}`}.`,
-      ...m.criteria.map((c) => `- ${c.id} ${c.text} | ${m.platforms.map((p) => `${p}: ${c.cells[p]?.verdict ?? "—"}${c.cells[p]?.bugs?.length ? ` (${c.cells[p]!.bugs!.join(", ")})` : ""}`).join(", ")}`),
+      ...m.criteria.map((c) => `- ${c.id} ${c.text} | ${m.platforms.map((p) => `${p}: ${c.cells[p]?.verdict ?? "—"}${c.cells[p]?.bugs?.length ? ` (${c.cells[p]!.bugs!.join(", ")})` : ""}${m.recheck[`${c.id}|${p}`] ? `, check again after ${m.recheck[`${c.id}|${p}`]!.join(", ")}` : ""}`).join(", ")}`),
       `Bugs: ${s.bugs.length ? s.bugs.map((b) => `${b.id} ${b.severity} ${b.status} (${b.team}${b.ac ? `, ${b.ac}` : ""}): ${b.title}`).join("; ") : "none"}.`,
       `Latest CI: ${runs.map((r) => `${r.team} ${r.run?.result ?? "no run"}`).join(", ")}. Only CI runs count for autotests.`,
       `Final decisions: ${signoffs.filter((e) => e.step === "qa-final").map((e) => `${e.decision} by ${e.user} ${e.at.slice(0, 10)}${e.reason ? ` (${e.reason})` : ""}`).join("; ") || "none"}.`,
@@ -656,15 +656,7 @@ export function hubRelease(ctx: ToolContext, slug: string): ToolResult {
   };
 }
 
-export type ReleaseEditArgs =
-  | { kind: "smoke"; value: "pending" | "passed" | "failed" }
-  | { kind: "go"; value: "go" | "no-go"; reason?: string }
-  | { kind: "check"; item: string; done: boolean }
-  | { kind: "add-item"; item: string }
-  | { kind: "rollout"; stage: number }
-  | { kind: "version"; team: string; value: string };
-
-export async function hubReleaseEdit(ctx: ToolContext, slug: string, edit: ReleaseEditArgs): Promise<ToolResult> {
+export async function hubReleaseEdit(ctx: ToolContext, slug: string, edit: ReleaseEdit): Promise<ToolResult> {
   const l = load(ctx);
   if (isResult(l)) return l;
   const r = await saveRelease({ saver: ctx.saver(l.user), project: l.project, state: l.state, local: l.open.view.specs, user: l.user, slug, edit, at: iso(ctx.now()) });

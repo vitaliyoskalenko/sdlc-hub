@@ -8,7 +8,10 @@ import type { Change } from "./access.ts";
 import type { FeatureState } from "./detect.ts";
 import { parseYaml } from "./parse.ts";
 import { isoTime } from "./schema/common.ts";
+import { parseSignoffs } from "./files.ts";
+import type { BugFront, Signoff } from "./schema/feature.ts";
 import type { Config } from "./schema/project.ts";
+import { bugsOf } from "./signoff.ts";
 import { readCriteria } from "./sdd.ts";
 import type { FileSource } from "./source.ts";
 
@@ -43,6 +46,16 @@ export interface Matrix {
   complete: boolean;
   /** "AC-03 on ios: fail" for each cell that is not pass or na. */
   open: string[];
+  /** The bugs that came after a cell's pass, by "AC-03|web": the pass is older than the bug, so QA checks it again. */
+  recheck: Record<string, string[]>;
+}
+
+/** The bugs found on a criterion and platform after its pass was recorded, by filing or by a return that names them. */
+function foundAfter(pass: VerdictRecord, bugs: BugFront[], returns: Signoff[]): string[] {
+  return bugs
+    .filter((b) => b.status !== "rejected" && b.ac === pass.ac && (!b.platforms?.length || b.platforms.includes(pass.platform)))
+    .filter((b) => [b.found_at, ...returns.filter((r) => r.bugs?.includes(b.id)).map((r) => r.at)].some((t) => t && Date.parse(t) > Date.parse(pass.at)))
+    .map((b) => b.id);
 }
 
 export function verificationMatrix(specs: FileSource, slug: string, platforms: string[]): Matrix {
@@ -52,8 +65,20 @@ export function verificationMatrix(specs: FileSource, slug: string, platforms: s
   const latest = new Map<string, VerdictRecord>();
   for (const r of records) latest.set(`${r.ac}|${r.platform}`, r);
   const criteria = readCriteria(spec).map((c) => ({ ...c, cells: Object.fromEntries(platforms.map((p) => [p, latest.get(`${c.id}|${p}`) ?? null])) }));
-  const open = criteria.flatMap((c) => platforms.flatMap((p) => (c.cells[p]?.verdict === "pass" || c.cells[p]?.verdict === "na" ? [] : [`${c.id} on ${p}: ${c.cells[p]?.verdict ?? "no verdict"}`])));
-  return { platforms, criteria, complete: criteria.length > 0 && open.length === 0, open };
+  const bugs = bugsOf(specs, slug);
+  const signoffs = specs.read(`docs/features/${slug}/hub/signoffs.yaml`);
+  const returns = (signoffs ? (parseSignoffs(signoffs, "signoffs.yaml").value ?? []) : []).filter((e) => e.decision === "return");
+  const recheck: Record<string, string[]> = {};
+  const open = criteria.flatMap((c) =>
+    platforms.flatMap((p) => {
+      const v = c.cells[p];
+      const after = v?.verdict === "pass" ? foundAfter(v, bugs, returns) : [];
+      if (after.length) recheck[`${c.id}|${p}`] = after;
+      if (after.length) return [`${c.id} on ${p}: check again after ${after.join(", ")}`];
+      return v?.verdict === "pass" || v?.verdict === "na" ? [] : [`${c.id} on ${p}: ${v?.verdict ?? "no verdict"}`];
+    }),
+  );
+  return { platforms, criteria, complete: criteria.length > 0 && open.length === 0, open, recheck };
 }
 
 export interface VerdictInput {

@@ -9,6 +9,9 @@ import type { Release } from "./schema/feature.ts";
 import type { Flow } from "./schema/project.ts";
 import type { FileSource } from "./source.ts";
 
+/** The small records of a release that Ops can save together: checklist items and the versions shipped. */
+export type ReleaseItemEdit = Extract<ReleaseEdit, { kind: "check" | "add-item" | "version" }>;
+
 export type ReleaseEdit =
   | { kind: "smoke"; value: "pending" | "passed" | "failed" }
   | { kind: "go"; value: "go" | "no-go"; /** Why not, for a no-go. */ reason?: string }
@@ -16,7 +19,9 @@ export type ReleaseEdit =
   | { kind: "add-item"; item: string }
   | { kind: "rollout"; stage: number }
   /** The version a team shipped, such as v2.30.0; an empty value clears it. */
-  | { kind: "version"; team: string; value: string };
+  | { kind: "version"; team: string; value: string }
+  /** Several of Ops' records in one change, applied in order. */
+  | { kind: "batch"; edits: ReleaseItemEdit[] };
 
 export const releasePath = (slug: string) => `docs/features/${slug}/hub/release.yaml`;
 
@@ -30,6 +35,15 @@ export function releaseView(specs: FileSource, flow: Flow, slug: string): Releas
 export function releaseChange(specs: FileSource, flow: Flow, slug: string, edit: ReleaseEdit, user: string, at: string): Change {
   const path = releasePath(slug);
   const base = specs.read(path);
+  if (edit.kind === "batch") {
+    if (!edit.edits.length) throw new Error("Give at least one change");
+    let next = base;
+    for (const e of edit.edits) {
+      const text = next;
+      next = releaseChange({ list: (dir) => specs.list(dir), read: (p) => (p === path ? text : specs.read(p)) }, flow, slug, e, user, at).next!;
+    }
+    return { path, ...(base !== undefined ? { base } : {}), next: next! };
+  }
   if (base !== undefined && !parseRelease(base, path).value) throw new Error(`${path} is not valid; fix it first`);
   const doc: Document = parseDocument(base?.trim() ? base : "{}");
   if (!base?.trim()) doc.contents = doc.createNode({});

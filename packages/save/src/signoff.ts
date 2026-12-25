@@ -70,7 +70,7 @@ export async function saveSignoff(i: SignoffInput): Promise<SaveOutcome> {
     build: (main, p) => {
       // This checkout may not have the newer main yet: a sign-off main already has is not made twice.
       if (action.decision === "pass" && signedOnMain(p, main, slug, step, i.user)) throw new Unchanged(`main has your sign-off of ${step} already; this checkout shows it once it has the newer main (node hub/cli.js sync)`);
-      const blocked = action.decision === "pass" ? passBlocker(main, slug, step) : undefined;
+      const blocked = action.decision === "pass" ? passBlocker(main, slug, step, p.flow) : undefined;
       if (blocked) throw new NotReady(blocked);
       return signoffChange(p, main, slug, i.user, action, i.at);
     },
@@ -141,6 +141,8 @@ export interface BugSaveInput {
   bug: Partial<BugInput>;
   /** The step QA found it in, usually verify. */
   foundIn?: string;
+  /** When it is filed: a pass recorded before it is checked again. */
+  at?: string;
 }
 
 /** Files a bug: `hub/bugs/BUG-NNNN.md` in the feature, through a merge request. */
@@ -162,7 +164,7 @@ export async function saveBug(i: BugSaveInput): Promise<SaveOutcome> {
     label: `bug-${slug}`,
     title: `Bug in ${slug}: ${input.title.trim()}`,
     meta: { kind: "bug", slug },
-    build: (main, p) => bugChange(main, slug, input, i.user, i.foundIn, p.config.teams.map((t) => t.id)),
+    build: (main, p) => bugChange(main, slug, input, i.user, i.foundIn, p.config.teams.map((t) => t.id), i.at),
     fallback: i.project,
   });
 }
@@ -317,13 +319,17 @@ export async function saveRelease(i: FeatureSaveInput & { edit: unknown }): Prom
   const f = feature(i);
   if (isOutcome(f)) return f;
   const e = (i.edit ?? {}) as Record<string, unknown>;
-  const ok =
-    (e["kind"] === "smoke" && ["pending", "passed", "failed"].includes(e["value"] as string)) ||
-    (e["kind"] === "go" && ["go", "no-go"].includes(e["value"] as string) && (e["reason"] === undefined || typeof e["reason"] === "string")) ||
+  // What Ops records one by one or several together: checklist items and versions.
+  const item = (e: Record<string, unknown>) =>
     (e["kind"] === "check" && typeof e["item"] === "string" && typeof e["done"] === "boolean") ||
     (e["kind"] === "add-item" && typeof e["item"] === "string") ||
-    (e["kind"] === "rollout" && typeof e["stage"] === "number") ||
     (e["kind"] === "version" && typeof e["team"] === "string" && typeof e["value"] === "string");
+  const ok =
+    item(e) ||
+    (e["kind"] === "batch" && Array.isArray(e["edits"]) && e["edits"].length > 0 && e["edits"].every((x) => !!x && typeof x === "object" && item(x as Record<string, unknown>))) ||
+    (e["kind"] === "smoke" && ["pending", "passed", "failed"].includes(e["value"] as string)) ||
+    (e["kind"] === "go" && ["go", "no-go"].includes(e["value"] as string) && (e["reason"] === undefined || typeof e["reason"] === "string")) ||
+    (e["kind"] === "rollout" && typeof e["stage"] === "number");
   if (!ok) return { ok: false, code: "bad-input", error: "Not a release change the site knows" };
   const edit = e as ReleaseEdit;
   try {
@@ -331,7 +337,7 @@ export async function saveRelease(i: FeatureSaveInput & { edit: unknown }): Prom
   } catch (err) {
     return { ok: false, code: "bad-input", error: (err as Error).message };
   }
-  const what = edit.kind === "smoke" ? `staging smoke ${edit.value}` : edit.kind === "go" ? edit.value : edit.kind === "rollout" ? `rollout ${edit.stage}%` : edit.kind === "version" ? `${edit.team} version ${edit.value || "cleared"}` : edit.kind === "check" ? `${edit.done ? "done" : "not done"}: ${edit.item}` : `new item: ${edit.item}`;
+  const what = edit.kind === "batch" ? "the checklist and versions" : edit.kind === "smoke" ? `staging smoke ${edit.value}` : edit.kind === "go" ? edit.value : edit.kind === "rollout" ? `rollout ${edit.stage}%` : edit.kind === "version" ? `${edit.team} version ${edit.value || "cleared"}` : edit.kind === "check" ? `${edit.done ? "done" : "not done"}: ${edit.item}` : `new item: ${edit.item}`;
   return checkedSave(i.saver, i.user, {
     label: `release-${edit.kind}-${f.slug}`,
     title: `Release of ${f.slug}: ${what}`,

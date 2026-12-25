@@ -7,7 +7,8 @@ import type { FeatureState, Project } from "./detect.ts";
 import { parseAssignments, parseBugFile, parseFeature, parseSignoffs } from "./files.ts";
 import { parseSpecQuestions } from "./sdd.ts";
 import { splitFrontMatter } from "./parse.ts";
-import { BUG_STATUSES, SEVERITIES } from "./schema/feature.ts";
+import { BUG_STATUSES, SEVERITIES, type BugFront } from "./schema/feature.ts";
+import type { Flow } from "./schema/project.ts";
 import type { FileSource } from "./source.ts";
 
 export type SignoffAction =
@@ -53,11 +54,43 @@ export function approvedFile(project: Project, specs: FileSource, slug: string, 
 
 const q = (s: string) => JSON.stringify(s);
 
+/** The bugs of a feature as its files have them, in the order of their ids. */
+export function bugsOf(specs: FileSource, slug: string): BugFront[] {
+  const dir = `docs/features/${slug}/hub/bugs`;
+  return specs
+    .list(dir)
+    .filter((p) => p.endsWith(".md"))
+    .sort()
+    .flatMap((p) => parseBugFile(specs.read(p) ?? "", p).value?.front ?? []);
+}
+
+/**
+ * Why verify cannot pass after a return: QA's final check or the PO sent the feature back, and bugs are still open.
+ * The retest closes them, or rejects them with a reason, before the sign-off. A verify signed after the return is done.
+ */
+function openAfterReturn(specs: FileSource, slug: string, flow: Flow): string | undefined {
+  const path = `docs/features/${slug}/hub/signoffs.yaml`;
+  const text = specs.read(path);
+  const entries = text ? (parseSignoffs(text, path).value ?? []) : [];
+  const index = (id: string) => flow.steps.findIndex((s) => s.id === id);
+  const verify = index("verify");
+  const signed = entries.filter((e) => e.step === "verify" && e.decision === "pass").map((e) => e.at).sort().at(-1) ?? "";
+  const back = flow.steps.slice(verify).some((s) => {
+    const last = entries.filter((e) => e.step === s.id && (e.decision === "pass" || e.decision === "return")).sort((a, b) => a.at.localeCompare(b.at)).at(-1);
+    return last?.decision === "return" && last.at > signed && index(last.returns_to ?? s.gate?.returns_to ?? s.id) <= verify;
+  });
+  if (!back) return undefined;
+  const left = bugsOf(specs, slug).filter((b) => b.status !== "closed" && b.status !== "rejected").map((b) => b.id);
+  return left.length ? `${left.join(", ")} ${left.length === 1 ? "is" : "are"} not closed yet: retest and close first, or reject with a reason` : undefined;
+}
+
 /**
  * Why a pass of this step cannot be signed yet, beyond its evidence: epic approves the teams and their leads, so
- * feature.yaml must name at least one. Undefined when nothing stands in the way.
+ * feature.yaml must name at least one; verify after a return needs its bugs closed. Undefined when nothing stands in
+ * the way. The site, the plugin and the guard all ask this.
  */
-export function passBlocker(specs: FileSource, slug: string, step: string): string | undefined {
+export function passBlocker(specs: FileSource, slug: string, step: string, flow: Flow): string | undefined {
+  if (step === "verify") return openAfterReturn(specs, slug, flow);
   if (step !== "epic") return undefined;
   const path = `docs/features/${slug}/hub/feature.yaml`;
   const text = specs.read(path);
@@ -168,7 +201,7 @@ export interface BugInput {
  * A new bug file, `hub/bugs/BUG-NNNN.md`, numbered after the highest bug of every feature. Two bugs filed at the
  * same moment get the same number; the second merge request then fails to merge and is filed again.
  */
-export function bugChange(specs: FileSource, slug: string, b: BugInput, user: string, foundIn?: string, teams?: string[]): Change {
+export function bugChange(specs: FileSource, slug: string, b: BugInput, user: string, foundIn?: string, teams?: string[], at?: string): Change {
   if (!b.title.trim()) throw new Error("A bug needs a title");
   if (teams && !teams.includes(b.team)) throw new Error(`There is no team ${b.team}; the teams are ${teams.join(", ")}`);
   const highest = specs
@@ -182,6 +215,7 @@ export function bugChange(specs: FileSource, slug: string, b: BugInput, user: st
   if (b.platforms?.length) lines.push(`platforms: [${b.platforms.join(", ")}]`);
   lines.push(`team: ${b.team}`, `severity: ${b.severity}`, "status: open", `found_by: ${q(user)}`);
   if (foundIn) lines.push(`found_in: ${foundIn}`);
+  if (at) lines.push(`found_at: ${at}`);
   lines.push("---", (b.body ?? "").trim(), "");
   const path = `docs/features/${slug}/hub/bugs/${id}.md`;
   const next = lines.join("\n");

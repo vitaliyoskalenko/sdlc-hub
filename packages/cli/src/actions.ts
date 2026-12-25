@@ -162,7 +162,7 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         "/bug": () => {
           const state = typeof b["slug"] === "string" ? ctx.state(b["slug"]) : undefined;
           const foundIn = state && ["verify", "autotests", "qa-final"].includes(state.current) ? state.current : undefined;
-          return saveBug({ saver: s, project: ctx.project, user, slug: b["slug"], bug: (b["bug"] ?? {}) as Partial<BugInput>, ...(foundIn ? { foundIn } : {}) });
+          return saveBug({ saver: s, project: ctx.project, user, slug: b["slug"], bug: (b["bug"] ?? {}) as Partial<BugInput>, at, ...(foundIn ? { foundIn } : {}) });
         },
         "/bug-edit": () => saveBugEdit({ ...feature, id: b["id"], edit: b["edit"] }),
         "/release": () => saveRelease({ ...feature, edit: b["edit"] }),

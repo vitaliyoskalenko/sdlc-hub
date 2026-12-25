@@ -355,6 +355,8 @@ export interface Matrix {
   criteria: { id: string; text: string; kind?: string; cells: Record<string, VerdictRecord | null> }[];
   complete: boolean;
   open: string[];
+  /** The bugs found after a cell's pass, by "AC-03|web": QA checks it again. */
+  recheck: Record<string, string[]>;
 }
 
 export interface SignoffEntry {

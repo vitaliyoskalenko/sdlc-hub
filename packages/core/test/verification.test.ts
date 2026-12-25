@@ -44,6 +44,43 @@ describe("QA's verdicts", () => {
     expect(change({ ac: "AC-01", platform: "backend", verdict: "pass" })).toThrow(/not a platform/);
     expect(change({ ac: "AC-01", platform: "web", verdict: "fail" })).toThrow(/name the bug/);
   });
+  describe("a pass older than a bug on the same criterion", () => {
+    const S = `docs/features/${slug}/hub/signoffs.yaml`;
+    const passAll = verdictChange(memorySource(f.main), slug, platforms, ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"].flatMap((ac) => platforms.map((platform) => ({ ac, platform, verdict: "pass" as const }))), "iryna.s", at);
+    const passed: Files = { ...f.main, [passAll.path]: passAll.next! };
+    const bug = (more = "", status = "closed") => ({ [`docs/features/${slug}/hub/bugs/BUG-0050.md`]: `---\nid: BUG-0050\ntitle: Counter is wrong\nac: AC-01\nplatforms: [web]\nteam: web\nseverity: high\nstatus: ${status}\n${more}---\n` });
+    const matrix = (main: Files) => verificationMatrix(memorySource(main), slug, platforms);
+    it("is checked again, on the bug's platforms only, until a newer verdict", () => {
+      const main = { ...passed, ...bug("found_at: 2026-10-08T12:00:00Z\n") };
+      expect(matrix(main).open).toEqual(["AC-01 on web: check again after BUG-0050"]);
+      expect(matrix(main).recheck).toEqual({ "AC-01|web": ["BUG-0050"] });
+      const again = verdictChange(memorySource(main), slug, platforms, [{ ac: "AC-01", platform: "web", verdict: "pass" }], "iryna.s", "2026-10-09T10:00:00Z");
+      expect(matrix({ ...main, [again.path]: again.next! }).complete).toBe(true);
+    });
+    it("counts from a return that names the bug, for bugs filed without a time", () => {
+      const ret = `${passed[S] ?? ""}- { step: accept, decision: return, user: olena.k, at: "2026-10-08T15:00:00Z", reason: "Wrong", bugs: [BUG-0050], cycle: 1 }\n`;
+      expect(matrix({ ...passed, ...bug() }).complete).toBe(true);
+      expect(matrix({ ...passed, ...bug(), [S]: ret }).open).toEqual(["AC-01 on web: check again after BUG-0050"]);
+    });
+    it("stays when the bug is older or was rejected", () => {
+      expect(matrix({ ...passed, ...bug("found_at: 2026-10-08T09:00:00Z\n") }).complete).toBe(true);
+      expect(matrix({ ...passed, ...bug("found_at: 2026-10-08T12:00:00Z\nreason: As designed\n", "rejected") }).complete).toBe(true);
+    });
+    it("keeps verify closed for the guard while a returned feature has an open bug, also with every cell passing", () => {
+      const ret = `${passed[S] ?? ""}- { step: qa-final, decision: return, user: iryna.s, at: "2026-10-08T09:30:00Z", reason: "Breaks", cycle: 1 }\n`;
+      const sign = (main: Files) => guard({ author: "iryna.s", pushers: [], changes: [{ path: S, base: main[S], next: `${main[S]}- { step: verify, user: iryna.s, at: "2026-10-08T16:00:00Z", decision: pass }\n` }] }, { config: project.config, roles: project.roles, flow: project.flow, feature: (s) => main[`docs/features/${s}/hub/feature.yaml`], main: memorySource(main) });
+      const noBugs = Object.fromEntries(Object.entries(passed).filter(([p]) => !p.startsWith(`docs/features/${slug}/hub/bugs/`)));
+      const open = sign({ ...noBugs, ...bug("found_at: 2026-10-08T09:00:00Z\n", "retest"), [S]: ret });
+      expect(open.findings.map((x) => x.reason)).toEqual(["verify is signed while BUG-0050 is not closed yet: retest and close first, or reject with a reason"]);
+      expect(sign({ ...noBugs, ...bug("found_at: 2026-10-08T09:00:00Z\n"), [S]: ret }).findings).toEqual([]);
+    });
+    it("starts a new cycle with each return to verify, from QA's final check or the PO's acceptance", () => {
+      const cycle = (add: string) => detectFeature(project, view({ ...f.main, [S]: `${f.main[S] ?? ""}${add}` }), slug).cycle;
+      const now = cycle("");
+      expect(cycle(`- { step: accept, decision: return, user: olena.k, at: "2026-10-08T15:00:00Z", reason: "Wrong", cycle: 1 }\n`)).toBe(now + 1);
+      expect(cycle(`- { step: tech-design, decision: return, user: taras.m, at: "2026-10-08T15:00:00Z", reason: "Wrong", cycle: 1 }\n`)).toBe(now);
+    });
+  });
   it("are QA's to write", () => {
     const c = verdictChange(memorySource(f.main), slug, platforms, [{ ac: "AC-01", platform: "web", verdict: "pass" }], "iryna.s", at);
     const ctx = { config: project.config, roles: project.roles, flow: project.flow, feature: () => undefined };

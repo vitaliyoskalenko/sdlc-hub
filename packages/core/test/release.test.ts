@@ -36,6 +36,17 @@ describe("the release of a feature", () => {
     expect(r.rollout).toEqual({ stage: 100, at });
     expect(r.watch).toEqual({ started: at, days: 7 });
   });
+  it("saves several checklist items and versions in one change, for Ops only", () => {
+    const main: Record<string, string> = { ...base() };
+    const edit = { kind: "batch" as const, edits: [{ kind: "add-item" as const, item: "Tell support" }, { kind: "check" as const, item: "Tell support", done: true }, { kind: "check" as const, item: "The rollback plan is checked", done: true }, { kind: "version" as const, team: "web", value: "v2.30.0" }] };
+    const r = parseRelease(apply(main, "bohdan.r", edit)[path]!, path).value!;
+    expect(r.checklist!.filter((c) => c.done).map((c) => [c.item, c.user])).toEqual([["The rollback plan is checked", "bohdan.r"], ["Tell support", "bohdan.r"]]);
+    expect(r.versions).toEqual({ web: "v2.30.0" });
+    const c = releaseChange(memorySource(main), project.flow, slug, edit, "maksym.d", at);
+    expect(guard({ author: "maksym.d", pushers: [], changes: [c] }, ctx).ok).toBe(false);
+    expect(() => releaseChange(memorySource(main), project.flow, slug, { kind: "batch", edits: [] }, "bohdan.r", at)).toThrow(/at least one/);
+    expect(() => releaseChange(memorySource(main), project.flow, slug, { kind: "batch", edits: [{ kind: "check", item: "No such", done: true }] }, "bohdan.r", at)).toThrow(/no item/);
+  });
   it("records the version each team shipped, and clears one, as Ops", () => {
     let main: Record<string, string> = { ...base() };
     main = apply(main, "bohdan.r", { kind: "version", team: "backend", value: "v2.30.0" });

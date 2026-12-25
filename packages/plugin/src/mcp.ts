@@ -9,6 +9,13 @@ const text = (r: ToolResult) => ({ content: [{ type: "text" as const, text: r.te
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]*$/).describe("The feature's folder name under docs/features, for example tasks-issues");
 const step = z.string().regex(/^[a-z0-9][a-z0-9-]*$/).describe("A step id from .hub/flow.yaml, for example clarify or tech-design");
 
+/** The small release records that can be saved one by one or together. */
+const releaseItems = [
+  z.object({ kind: z.literal("check"), item: z.string(), done: z.boolean() }),
+  z.object({ kind: z.literal("add-item"), item: z.string() }),
+  z.object({ kind: z.literal("version"), team: z.string().describe("The team id, such as backend"), value: z.string().describe("The version shipped, such as v2.30.0; empty clears it") }),
+] as const;
+
 export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
   const server = new McpServer({ name: "hub", version });
 
@@ -166,16 +173,15 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
     {
       title: "Record a release change",
       description:
-        "Records one release change in release.yaml through a merge request: the smoke check, a checklist item done or not, a new item, a team's version, or the rollout stage (Ops); the go or no-go (PM). It records what people did; it never starts a production job. Call it only after the person confirmed the change.",
+        "Records a release change in release.yaml through a merge request: the smoke check, a checklist item done or not, a new item, a team's version, or the rollout stage (Ops); the go or no-go (PM). Checklist items and versions the person confirmed together go in one call, as a batch: one merge request. It records what people did; it never starts a production job. Call it only after the person confirmed the change.",
       inputSchema: z.object({
         slug,
         edit: z.discriminatedUnion("kind", [
+          z.object({ kind: z.literal("batch"), edits: z.array(z.discriminatedUnion("kind", releaseItems)).min(1) }),
           z.object({ kind: z.literal("smoke"), value: z.enum(["pending", "passed", "failed"]) }),
           z.object({ kind: z.literal("go"), value: z.enum(["go", "no-go"]), reason: z.string().optional().describe("Why not, for a no-go") }),
-          z.object({ kind: z.literal("check"), item: z.string(), done: z.boolean() }),
-          z.object({ kind: z.literal("add-item"), item: z.string() }),
           z.object({ kind: z.literal("rollout"), stage: z.number().min(0).max(100) }),
-          z.object({ kind: z.literal("version"), team: z.string().describe("The team id, such as backend"), value: z.string().describe("The version shipped, such as v2.30.0; empty clears it") }),
+          ...releaseItems,
         ]),
       }),
       annotations: { destructiveHint: false },
