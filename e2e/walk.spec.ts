@@ -788,17 +788,22 @@ test("a designer is asked to connect Figma where she works, and one button adds 
   await page.goto("/?as=daria.l");
   await ready(page);
   await noConsoles(page);
-  const card = page.locator("#connect-tools");
+  // One line on Home; the tools are in a dialog.
+  await expect(page.locator("#connect-tools")).toContainText("Connect 1 tool");
+  await page.click("#connect-open");
+  const card = page.locator("#connect-dialog");
   await expect(card.getByRole("button", { name: "Connect Figma" })).toBeVisible();
   // What it is for and what happens unfold; the button is always in sight.
   await card.locator("summary").click();
   await expect(card).not.toContainText("verify");
   await expect(card).toContainText("type /mcp, choose Figma, and sign in");
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
   // The same card on the panel of her step that uses it, and none on a step that does not.
   await page.goto("/features/returns-portal?as=daria.l&step=screens");
   await ready(page);
   // Her own steps only, not QA's or a developer's.
-  await expect(page.locator("#connect-screens")).toContainText("used at ux-flows and screens");
+  await expect(page.locator("#connect-screens")).toContainText("used at Flows and Screens");
   await page.goto("/features/returns-portal?as=daria.l&step=epic");
   await ready(page);
   await expect(page.locator("#connect-epic")).toHaveCount(0);

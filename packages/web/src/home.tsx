@@ -383,9 +383,9 @@ export function Home() {
         )}
         <div class="homeside">
           <YourSaves />
-          <ConnectCard />
         </div>
       </div>
+      <ConnectCard />
       <section id="your-features">
         <div class="row sp">
           <h2>{mine.length ? "Your features" : "Features in progress"}</h2>

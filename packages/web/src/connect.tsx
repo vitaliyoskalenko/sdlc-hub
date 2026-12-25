@@ -6,8 +6,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, type ReadyCheck } from "./api.ts";
 import { runnable, useConsole } from "./console.tsx";
-import { ASSISTANTS } from "./text.ts";
-import { Cmd, listOf, Pill, showToast, useApp } from "./ui.tsx";
+import { ASSISTANTS, shortStep } from "./text.ts";
+import { Cmd, Dialog, listOf, Pill, showToast, useApp } from "./ui.tsx";
 
 /** The servers of the person's role that are not working in their assistant yet; for one step, those it uses. */
 export function useToConnect(step?: string): { check: ReadyCheck; id: string; steps: string[] }[] {
@@ -37,7 +37,7 @@ const SIGN_IN: Record<string, (id: string, label: string) => string> = {
 };
 
 /** One server: why, then the button that connects it, and what happens after the click. */
-function Server({ check, id, steps, brief }: { check: ReadyCheck; id: string; steps: string[]; brief?: boolean }) {
+function Server({ check, id, steps, before }: { check: ReadyCheck; id: string; steps: string[]; /** Runs before the console opens: closes the dialog over it. */ before?: () => void }) {
   const c = useConsole();
   const { me, session, assistant } = useApp();
   const [busy, setBusy] = useState(false);
@@ -57,35 +57,33 @@ function Server({ check, id, steps, brief }: { check: ReadyCheck; id: string; st
   // a session that has it, and the person only signs in.
   const connect = async () => {
     if (check.fix && !(await add())) return;
+    before?.();
     await c!.start(assistant, command!);
   };
   return (
     <li class="connect-item" data-connect={id}>
-      <div class="row sp">
-        <span class="row">
-          <b>{check.label}</b>
-          <Pill kind={kind}>{label}</Pill>
-          {!brief && steps.length > 0 && <span class="muted">used at {listOf(steps)}</span>}
+      <b class="cn-name">{check.label}</b>
+      <span class="cn-state">
+        <Pill kind={kind}>{label}</Pill>
+      </span>
+      {canRun ? (
+        <button type="button" class="btn sm cn-go" data-connect-run={id} aria-label={`Connect ${check.label}`} disabled={busy} onClick={() => void connect()}>
+          {busy ? "Adding…" : "Connect"}
+        </button>
+      ) : command ? (
+        <span class="cn-cmd">
+          In {name}, run <Cmd text={command} run={false} />
         </span>
-        {canRun ? (
-          <button type="button" class="btn sm" data-connect-run={id} aria-label={`Connect ${check.label}`} disabled={busy} onClick={() => void connect()}>
-            {busy ? "Adding…" : brief ? "Connect" : `Connect ${check.label}`}
-          </button>
-        ) : command ? (
-          <span>
-            In {name}, run <Cmd text={command} run={false} />
-          </span>
-        ) : null}
-      </div>
-      <details class="more">
-        <summary>{brief ? "How" : "What it is for and what happens"}</summary>
+      ) : null}
+      <details class="more cn-how">
+        <summary>How it works{steps.length > 0 && `, used at ${listOf(steps.map(shortStep))}`}</summary>
       <span class="muted">
         Your role uses it
         {check.purpose ? `: ${check.purpose.replace(/^./, (x) => x.toLowerCase())}` : ""}. You connect it once on this machine, with your own {check.label} account; the hub keeps no password or token.
       </span>
       <ol class="connect-steps">
         <li>
-          <span>{canRun ? `Press Connect ${check.label}.` : `Run the command in ${name}.`}</span>
+          <span>{canRun ? "Press Connect." : `Run the command in ${name}.`}</span>
           <span class="muted"> {check.fix ? `Adds ${check.label} to ${name} and opens the console.` : `Opens the console with ${name}.`}</span>
         </li>
         <li>In the console, {(SIGN_IN[assistant] ?? SIGN_IN["claude"]!)(id, check.label)}, with your {check.label} account. Then tell {name} you did.</li>
@@ -106,6 +104,7 @@ export function ConnectCard({ step, compact = false }: { step?: string; compact?
   const c = useConsole();
   const list = useToConnect(step);
   const [checking, setChecking] = useState(false);
+  const [open, setOpen] = useState(false);
   // A /hub:connect session that ended or waits for the person: read the tools again, once each time.
   const seen = useRef(new Set<string>());
   useEffect(() => {
@@ -123,19 +122,49 @@ export function ConnectCard({ step, compact = false }: { step?: string; compact?
     await c?.refreshReady(true);
     setChecking(false);
   };
+  const recheck = (
+    <button type="button" class="btn sm" disabled={checking} onClick={() => void again()}>
+      {checking ? "Checking…" : "Check again"}
+    </button>
+  );
+  const names = listOf(list.map((x) => x.check.label));
+  if (step)
+    return (
+      <div class={compact ? "connect compact" : "card connect"} id={`connect-${step}`}>
+        <div class="row sp">
+          <span class="k">This step uses {names}</span>
+          {recheck}
+        </div>
+        <ul class="connect-list">
+          {list.map((x) => (
+            <Server key={x.id} {...x} />
+          ))}
+        </ul>
+      </div>
+    );
   return (
-    <div class={compact ? "connect compact" : "card connect"} id={step ? `connect-${step}` : "connect-tools"}>
-      <div class="row sp">
-        {step ? <span class="k">This step uses {listOf(list.map((x) => x.check.label))}</span> : <h2>Connect</h2>}
-        <button type="button" class="btn sm" disabled={checking} onClick={() => void again()}>
-          {checking ? "Checking…" : "Check again"}
+    <>
+      <div class="card connectbar" id="connect-tools">
+        <span>
+          <b>
+            Connect {list.length} tool{list.length === 1 ? "" : "s"}
+          </b>{" "}
+          <span class="muted">{names}</span>
+        </span>
+        <button type="button" class="btn" id="connect-open" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          Connect
         </button>
       </div>
-      <ul class="connect-list">
-        {list.map((x) => (
-          <Server key={x.id} {...x} brief={!step} />
-        ))}
-      </ul>
-    </div>
+      {open && (
+        <Dialog id="connect-dialog" title="Connect your tools" close={() => setOpen(false)} tools={recheck}>
+          <p class="muted">Your assistant works with these. You connect each one once, with your own account.</p>
+          <ul class="connect-list">
+            {list.map((x) => (
+              <Server key={x.id} {...x} before={() => setOpen(false)} />
+            ))}
+          </ul>
+        </Dialog>
+      )}
+    </>
   );
 }

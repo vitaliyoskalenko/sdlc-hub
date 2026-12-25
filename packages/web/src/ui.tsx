@@ -372,3 +372,31 @@ export function InlineText({ text }: { text: string }) {
 }
 /** The same line without its marks, for places that hold plain text only. */
 export const plainText = (text: string) => text.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1");
+
+/** A dialog over the page: the browser keeps the focus inside, closes it on Escape and gives the focus back. */
+export function Dialog({ id, title, close, children, tools }: { id: string; title: string; close: () => void; children: ComponentChildren; tools?: ComponentChildren }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+    return () => d?.close();
+  }, []);
+  return (
+    <dialog class="dlg over" id={id} ref={ref} aria-labelledby={`${id}-h`} onCancel={(e) => (e.preventDefault(), close())} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => e.target === e.currentTarget && close()}>
+      <div class="dlg-in">
+        <div class="dlg-top">
+          <h2 class="dlg-h" id={`${id}-h`}>
+            {title}
+          </h2>
+          <span class="row">
+            {tools}
+            <button type="button" class="btn sm" data-close aria-label="Close" onClick={close}>
+              ✕
+            </button>
+          </span>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
