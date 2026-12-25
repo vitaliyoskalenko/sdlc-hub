@@ -43,6 +43,8 @@ export function teamsAt(step: Pick<FlowStep, "id" | "in" | "role">, order: strin
     if (status === "done" || status === "skipped" || status === "todo" || status === "missed") return at(status, count);
     if (st?.changesAsked?.some((c) => c.team === team)) return at("returned", "the review asked for changes");
     if (st?.teamsDone?.includes(team)) return at("done", count);
+    // Others went on to this step; this team is still at an earlier one of its own.
+    if (status === "running" && state.steps.some((s) => order.indexOf(s.id) < order.indexOf(step.id) && s.teamsDone?.length && !s.teamsDone.includes(team))) return at("todo");
     if (status === "signoff") return at(!st?.waitingOn?.length || (lead && st.waitingOn.includes(lead)) ? "signoff" : "done", count);
     const wait = step.id === "implement" ? state.waits.find((w) => w.team === team && !w.done) : undefined;
     const waits = `${count ? `${count}, ` : ""}${wait?.task} waits for ${wait?.on.replace(":", " ")}`;

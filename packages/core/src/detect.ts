@@ -904,8 +904,10 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
   // The feature stays at the step the other teams are at, unless one of them was further already (its review asked for
   // changes, and the tasks that came from it are open).
   const behind = splitAt < 0 ? [] : teams.filter((t) => !ownPart(splitAt).includes(t.id));
-  const early = behind.length > 0 && behind.every((t) => !t.snapshot?.review && !t.snapshot?.mr);
-  const lastActive = states.findLast((s, i) => active.includes(s.status) && (impliesProgress(i) || !openBefore(i)) && !(early && aheadSteps.includes(i)));
+  const reached = (i: number) => behind.some((t) => reqsOf(i).some((r) => r.anyOf.some((a) => (a.kind === "review-pass" && !!t.snapshot?.review) || (a.kind === "mr-open" && !!t.snapshot?.mr && t.snapshot.mr.state !== "closed"))));
+  // Where only the teams that went ahead are: none of the others came to that step, or to one after it.
+  const tooFar = aheadSteps.filter((i) => !aheadSteps.some((j) => j >= i && reached(j)));
+  const lastActive = states.findLast((s, i) => active.includes(s.status) && (impliesProgress(i) || !openBefore(i)) && !tooFar.includes(i));
   // The teams whose latest CI run failed, once everything is built: a red run in the middle of the work is normal.
   const builtAt = flow.steps.findIndex((s) => (engine.steps[s.id]?.done_when ?? []).some((q) => q.anyOf.some((a) => a.kind === "tracker-all-done")));
   const redCi =

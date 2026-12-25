@@ -41,6 +41,10 @@ describe("where each team is in a step they all do", () => {
     // Web still has T1 to build, so it does not wait yet; its line says what will.
     expect(seen(state({ waits, steps: [{ ...steps[0], status: "running" }], teams: teams("todo", "in_progress") }), "implement")[1]).toEqual(["web", "running", "0 of 2 tasks, T3 waits for backend T2"]);
   });
+  it("does not show a team at the step the others went on to", () => {
+    const s = state({ steps: [{ id: "implement", role: "dev", status: "running", teamsDone: ["backend"] }, { id: "review", role: "dev", status: "running", teamsDone: ["backend"] }, { id: "ship", role: "dev", status: "running" }] });
+    expect(seen(s, "ship").map((x) => x[1])).toEqual(["running", "todo"]);
+  });
   it("shows a team that finished early as done, and at its next step", () => {
     const s = state({ steps: [{ id: "implement", role: "dev", status: "running", teamsDone: ["backend"] }, { id: "review", role: "dev", status: "todo" }], ahead: [{ team: "backend", step: "review", from: "implement" }] });
     expect(seen(s, "implement").map((x) => x[1])).toEqual(["done", "running"]);

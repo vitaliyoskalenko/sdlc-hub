@@ -85,7 +85,10 @@ export function nextFor(project: Project, state: FeatureState, user: string, ste
   const open = state.steps.slice(0, from).filter((s) => !OPEN.includes(s.status));
   const skippable = (s: (typeof open)[number]) =>
     ["ready", "todo", "running"].includes(s.status) && (project.engine.steps[s.id]?.skippable_on ?? []).includes(state.route) && project.flow.steps.find((x) => x.id === s.id)?.role === step.role;
-  const before = stepId ? open.filter((s) => !skippable(s)) : open;
+  const changes = st.changesAsked?.find((c) => c.team === person?.team)?.file;
+  // The review opened tasks for its fixes, so the build is open again: that is part of the rework, not before it.
+  const fixes = (s: (typeof open)[number]) => !!changes && s.id === "implement";
+  const before = open.filter((s) => !fixes(s) && !(stepId && skippable(s)));
   const skips = stepId ? open.filter(skippable).map((s) => s.id) : [];
   if (before.length) return { kind: "waiting", step: id, on: before.map((s) => ({ step: s.id, status: s.status })) };
   if (st.status === "signoff") return { kind: "not-yours", step: id, role: step.gate?.role ?? step.role, waitingOn: st.waitingOn ?? [] };
@@ -94,7 +97,6 @@ export function nextFor(project: Project, state: FeatureState, user: string, ste
   if (!es) return { kind: "hub-step", step: id, status: st.status };
   // A client team (not the one that publishes the contract) designs its own part before the tasks.
   const client = es.client_stages && state.contractTeam && person?.team && person.team !== state.contractTeam;
-  const changes = st.changesAsked?.find((c) => c.team === person?.team)?.file;
   const fixFirst = changes ? (project.engine.steps["implement"]?.stages ?? []) : [];
   const questions = st.status === "running" ? [] : questionsDueBy(project, state, id);
   return { kind: "run", step: id, ...(recheck ? { recheck: recheck.because.map((b) => (b.answer ? `${b.file}: "${b.answer.text}" was settled as "${b.answer.outcome}", which needs a task` : b.file)) } : {}), ...(changes ? { changes } : {}), ...(goesOn ? { ahead: goesOn.from } : {}), stages: [...fixFirst, ...(client ? es.client_stages! : es.stages)], where: es.in, running: st.status === "running", returned: st.status === "returned", thenSignoff: !goesOn && (awaitsSignoff(project, state, id) || (!!step.gate && step.gate.role !== "auto" && !!person?.roles.includes(step.gate.role) && step.gate.by !== "other-team-leads")), ...(skips.length ? { skips } : {}), ...(questions.length ? { questions } : {}) };

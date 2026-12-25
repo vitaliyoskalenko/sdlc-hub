@@ -125,6 +125,15 @@ describe("a team that finished before the others", () => {
     const { state } = states({ backend: { status: "done", review: "PASS" }, web: { status: "in_progress", review: "CHANGES REQUESTED" }, ios: { status: "done", review: "PASS" }, android: { status: "done", review: "PASS" } });
     expect(state.current).toBe("review");
   });
+  it("goes past the others with its merge request, and the feature stays at the review that asked for changes", () => {
+    const shipped: Part = { status: "done", review: "PASS", mr: true };
+    for (const status of ["in_progress", "done"] as const) {
+      const { project, state } = states({ backend: shipped, web: { status, review: "CHANGES REQUESTED" }, ios: shipped, android: shipped });
+      expect(state.current).toBe("review");
+      expect(nextFor(project, state, "petro.v")).toMatchObject({ kind: "run", step: "review", changes: "_review/review-2026-10-08.md" });
+      expect(nextFor(project, state, "taras.m")).toMatchObject({ kind: "not-yours", yourPartDone: true });
+    }
+  });
   it("is not ahead once everyone is done", () => {
     const done: Part = { status: "done" };
     expect(states({ backend: done, web: done, ios: done, android: done }).state.ahead).toEqual([]);
