@@ -50,11 +50,14 @@ export interface Matrix {
   recheck: Record<string, string[]>;
 }
 
-/** The bugs found on a criterion and platform after its pass was recorded, by filing or by a return that names them. */
-function foundAfter(pass: VerdictRecord, bugs: BugFront[], returns: Signoff[]): string[] {
+/** The bugs found on a criterion and platform after its pass was recorded, by filing or by a return that names them.
+ *  A verify signed after that answered them: the gate had looked at every verdict. */
+function foundAfter(pass: VerdictRecord, bugs: BugFront[], signoffs: Signoff[]): string[] {
+  const returns = signoffs.filter((e) => e.decision === "return");
+  const settled = Math.max(Date.parse(pass.at), ...signoffs.filter((e) => e.step === "verify" && e.decision === "pass").map((e) => Date.parse(e.at)));
   return bugs
     .filter((b) => b.status !== "rejected" && b.ac === pass.ac && (!b.platforms?.length || b.platforms.includes(pass.platform)))
-    .filter((b) => [b.found_at, ...returns.filter((r) => r.bugs?.includes(b.id)).map((r) => r.at)].some((t) => t && Date.parse(t) > Date.parse(pass.at)))
+    .filter((b) => [b.found_at, ...returns.filter((r) => r.bugs?.includes(b.id)).map((r) => r.at)].some((t) => t && Date.parse(t) > settled))
     .map((b) => b.id);
 }
 
@@ -66,13 +69,13 @@ export function verificationMatrix(specs: FileSource, slug: string, platforms: s
   for (const r of records) latest.set(`${r.ac}|${r.platform}`, r);
   const criteria = readCriteria(spec).map((c) => ({ ...c, cells: Object.fromEntries(platforms.map((p) => [p, latest.get(`${c.id}|${p}`) ?? null])) }));
   const bugs = bugsOf(specs, slug);
-  const signoffs = specs.read(`docs/features/${slug}/hub/signoffs.yaml`);
-  const returns = (signoffs ? (parseSignoffs(signoffs, "signoffs.yaml").value ?? []) : []).filter((e) => e.decision === "return");
+  const signed = specs.read(`docs/features/${slug}/hub/signoffs.yaml`);
+  const signoffs = signed ? (parseSignoffs(signed, "signoffs.yaml").value ?? []) : [];
   const recheck: Record<string, string[]> = {};
   const open = criteria.flatMap((c) =>
     platforms.flatMap((p) => {
       const v = c.cells[p];
-      const after = v?.verdict === "pass" ? foundAfter(v, bugs, returns) : [];
+      const after = v?.verdict === "pass" ? foundAfter(v, bugs, signoffs) : [];
       if (after.length) recheck[`${c.id}|${p}`] = after;
       if (after.length) return [`${c.id} on ${p}: check again after ${after.join(", ")}`];
       return v?.verdict === "pass" || v?.verdict === "na" ? [] : [`${c.id} on ${p}: ${v?.verdict ?? "no verdict"}`];

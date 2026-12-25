@@ -35,7 +35,7 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **By:** Proposed.
 
 ### After a return, verify waits for the bugs and for new verdicts
-- **Decision:** While a return to `verify` is unanswered, verify cannot be signed with a bug that is not closed or rejected: the site, the plugin and `hub-guard` ask the same rule. A new bug records `found_at`; a pass older than a bug on the same criterion and platform (by `found_at`, or by the return that names the bug) reads "check again" and counts as open. Every return from a gate after `verify` to it or before it starts a new QA cycle, the PO's at `accept` too.
+- **Decision:** While a return to `verify` is unanswered, verify cannot be signed with a bug that is not closed or rejected: the site, the plugin and `hub-guard` ask the same rule. A new bug records `found_at`; a pass older than a bug on the same criterion and platform (by `found_at`, or by the return that names the bug) reads "check again" and counts as open, until a newer verdict or a verify signed after the bug. Every return from a gate after `verify` to it or before it starts a new QA cycle, the PO's at `accept` too.
 - **Why:** In the full run only the site refused such a sign-off, the old verdicts still said pass after the return, and the PO's return left the cycle number as it was.
 - **By:** Proposed.
 

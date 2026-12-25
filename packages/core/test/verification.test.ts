@@ -62,6 +62,12 @@ describe("QA's verdicts", () => {
       expect(matrix({ ...passed, ...bug() }).complete).toBe(true);
       expect(matrix({ ...passed, ...bug(), [S]: ret }).open).toEqual(["AC-01 on web: check again after BUG-0050"]);
     });
+    it("is answered by a verify signed after the bug, and asked again by a newer one", () => {
+      const ret = `${passed[S] ?? ""}- { step: qa-final, decision: return, user: iryna.s, at: "2026-10-08T15:00:00Z", reason: "Wrong", bugs: [BUG-0050], cycle: 1 }\n`;
+      const signed = `${ret}- { step: verify, user: iryna.s, at: "2026-10-08T18:00:00Z" }\n`;
+      expect(matrix({ ...passed, ...bug(), [S]: signed }).complete).toBe(true);
+      expect(matrix({ ...passed, ...bug("found_at: 2026-10-09T09:00:00Z\n"), [S]: signed }).open).toEqual(["AC-01 on web: check again after BUG-0050"]);
+    });
     it("stays when the bug is older or was rejected", () => {
       expect(matrix({ ...passed, ...bug("found_at: 2026-10-08T09:00:00Z\n") }).complete).toBe(true);
       expect(matrix({ ...passed, ...bug("found_at: 2026-10-08T12:00:00Z\nreason: As designed\n", "rejected") }).complete).toBe(true);
