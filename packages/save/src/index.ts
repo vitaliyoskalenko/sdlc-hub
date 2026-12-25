@@ -259,7 +259,8 @@ export function createSaver(o: SaverOptions) {
         // main changed the same lines since the save: move it onto main once; after that the person decides.
         const clash = conflicts(s.sha);
         if (!clash?.length) continue;
-        if (!s.rebased && moveOnto(s, "merge")) continue;
+        // Records that only grow never need a person's decision, however many people sign at once.
+        if ((!s.rebased || s.paths.every(appendOnly)) && moveOnto(s, "merge")) continue;
         s.state = "conflict";
         s.conflict = clash;
       }
@@ -327,8 +328,8 @@ export function createSaver(o: SaverOptions) {
 
   /**
    * Makes the save's change again on the newest main and force-pushes its branch, which updates the open request.
-   * merge: a three-way merge of each file (signoffs.yaml, which only grows, keeps both sides' entries); false when a
-   * file still conflicts. mine: the person's version of each file wins.
+   * merge: a three-way merge of each file (sign-offs and verdicts, which only grow, are added after the newest main's);
+   * false when a file still conflicts. mine: the person's version of each file wins.
    */
   function moveOnto(s: Save, how: "merge" | "mine"): boolean {
     const wt = checkout();
@@ -357,17 +358,22 @@ export function createSaver(o: SaverOptions) {
         continue;
       }
       let next = ours;
-      if (how === "merge") {
+      if (how === "merge" || appendOnly(p)) {
         const theirs = tryRun(o.root, ["show", `${mainRef}:${p}`]);
         const base = tryRun(o.root, ["show", `${parent}:${p}`]);
         if (theirs !== undefined && theirs !== base) {
+          const appended = appendOnly(p) ? addedTo(theirs, base ?? "", ours) : undefined;
+          if (appended !== undefined) {
+            mkdirSync(dirname(file), { recursive: true });
+            writeFileSync(file, appended);
+            continue;
+          }
           const dir = join(home, "merge");
           mkdirSync(dir, { recursive: true });
           writeFileSync(join(dir, "ours"), ours);
           writeFileSync(join(dir, "base"), base ?? "");
           writeFileSync(join(dir, "theirs"), theirs);
-          const union = /\/hub\/signoffs\.yaml$/.test(p) ? ["--union"] : [];
-          const m = spawnSync("git", ["merge-file", "-p", ...union, join(dir, "ours"), join(dir, "base"), join(dir, "theirs")], { encoding: "utf8" });
+          const m = spawnSync("git", ["merge-file", "-p", join(dir, "ours"), join(dir, "base"), join(dir, "theirs")], { encoding: "utf8" });
           rmSync(dir, { recursive: true, force: true });
           if (m.status !== 0) return false;
           next = m.stdout;
@@ -393,6 +399,20 @@ export function createSaver(o: SaverOptions) {
     delete s.conflict;
     return true;
   }
+}
+
+/** Files that only grow: a record is added at the end, and nobody edits one that is there. */
+const appendOnly = (path: string) => /\/hub\/(signoffs|verification)\.yaml$/.test(path);
+
+/**
+ * Main's text with the records this save added at its end. Merged by lines, two sign-offs of one step in the same
+ * minute share most of their lines and end as one broken record. Undefined when the save did more than add.
+ */
+export function addedTo(theirs: string, base: string, ours: string): string | undefined {
+  if (!ours.startsWith(base)) return undefined;
+  // The first verdict of a feature brings the file's heading, which main has by now.
+  const added = base.trim() ? ours.slice(base.length) : ours.replace(/^verdicts:\n/, theirs.trim() ? "" : "$&");
+  return `${theirs}${!theirs || theirs.endsWith("\n") ? "" : "\n"}${added}`;
 }
 
 export type Saver = ReturnType<typeof createSaver>;

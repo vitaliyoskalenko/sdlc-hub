@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { refusalPath } from "@sdlc-hub/core";
-import { createSaver, gitlabPushOptions, Pending } from "../src/index.ts";
+import { addedTo, createSaver, gitlabPushOptions, Pending } from "../src/index.ts";
 
 const temp: string[] = [];
 afterAll(() => temp.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -180,6 +180,35 @@ describe("saving from the site", () => {
       expect(merged).toContain("user: taras.m");
       mergeOnRemote(remote, sb.branch);
       expect(b.refresh()[0]!.state).toBe("merged");
+    });
+
+    it("keeps every record whole when three leads sign one step in the same minute", async () => {
+      const { remote, clone } = setup();
+      const entry = (user: string) => `- step: tech-design\n  user: "${user}"\n  at: 2026-10-09T12:00:00Z\n  decision: pass\n`;
+      const first = `- step: clarify\n  user: "olena.k"\n  at: 2026-10-09T11:00:00Z\n  decision: pass\n`;
+      const saver = (root: string, name: string) => createSaver({ root, identity: { name, email: `${name}@example.com` }, now: () => new Date("2026-10-09T12:00:00Z") });
+      const a = saver(clone, "olena.k");
+      const start = await a.save({ user: "olena.k", label: "start", title: "Start", build: () => [{ path: signoffs, next: first }] });
+      mergeOnRemote(remote, start.branch);
+      const people = ["petro.v", "andrii.k", "sofiia.h"].map((user) => {
+        const root = tmp("hub-lead-");
+        git(root, "clone", "-q", remote, ".");
+        return { user, s: saver(root, user) };
+      });
+      const sent = [];
+      for (const { user, s } of people) sent.push(await s.save({ user, label: "sign", title: "Sign", build: (main) => [{ path: signoffs, next: `${main.read(signoffs)}${entry(user)}` }] }));
+      mergeOnRemote(remote, sent[0]!.branch);
+      people[1]!.s.refresh();
+      people[2]!.s.refresh(); // moved once
+      mergeOnRemote(remote, sent[1]!.branch);
+      expect(people[2]!.s.refresh()[0]).toMatchObject({ state: "pending" }); // and once more, with no question to the person
+      mergeOnRemote(remote, sent[2]!.branch);
+      expect(`${git(remote, "show", `main:${signoffs}`)}\n`).toBe(`${first}${people.map((p) => entry(p.user)).join("")}`);
+    });
+
+    it("adds the first verdicts of two testers under one heading", () => {
+      expect(addedTo("verdicts:\n  - { ac: AC-01 }\n", "", "verdicts:\n  - { ac: AC-02 }\n")).toBe("verdicts:\n  - { ac: AC-01 }\n  - { ac: AC-02 }\n");
+      expect(addedTo("- a\n- b\n", "- a\n", "- c\n")).toBeUndefined();
     });
 
     it("asks the person when the same lines changed, and keeps their version or drops the save", async () => {
