@@ -655,9 +655,13 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     // that finish). The gate then waits for its signers again. A file that is still the one sent back is no rework,
     // whatever the event says: the result may never have been saved.
     const lastRun = lastEvent(step.id);
-    const returnedFile = ret?.file ? (view.savedText?.(ret.file) ?? view.specs.read(ret.file)) : undefined;
+    // Clarify's only evidence is its own sign-off, so nothing else can be missing there.
+    const ownGateOnly = !!gateEval && !needsSignoff && evals.length > 0 && evals.every((e) => e.level === "full" || !!e.missingSigners);
+    // A return of a later step (the PM's of the size) names no file: the one this step was last signed on is meant.
+    const sentBack = ret?.file ? ret : ret && ownGateOnly ? signoffs.filter((e) => e.step === step.id && e.decision === "pass" && e.file && e.at < ret.at).sort(byTime).at(-1) : undefined;
+    const returnedFile = sentBack?.file ? (view.savedText?.(sentBack.file) ?? view.specs.read(sentBack.file)) : undefined;
     const reworked =
-      !!ret && !(returnedFile !== undefined && contentHash(returnedFile) === ret.hash) && lastRun?.event === "finished" && lastRun.at > ret.at && level === "full" && (!es || es.in === "specs" || sourcesFor(es.in).every((t) => t.source !== "hub-state" || (t.snapshot?.generated_at ?? "") >= lastRun.at));
+      !!ret && !(returnedFile !== undefined && contentHash(returnedFile) === sentBack!.hash) && lastRun?.event === "finished" && lastRun.at > ret.at && (level === "full" || ownGateOnly) && (!es || es.in === "specs" || sourcesFor(es.in).every((t) => t.source !== "hub-state" || (t.snapshot?.generated_at ?? "") >= lastRun.at));
     // Or whoever reworks it answered that nothing had to change, and why.
     const reply = ret ? signoffs.filter((e) => e.step === step.id && e.decision === "reply" && e.at > ret.at).sort(byTime).at(-1) : undefined;
     if (ret && gateEval?.level !== "full" && !reworked && !(reply && level === "full")) {
@@ -690,7 +694,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
       else if (humanOnly) {
         const missing = evals.filter((e) => e.level !== "full");
         const stale = missing.some((e) => e.stale);
-        Object.assign(state, { status: "signoff", waitingOn: [...new Set(missing.flatMap((e) => e.missingSigners ?? e.humanMissing!.flatMap(peopleWithRole)))], ...(stale ? { stale: true, reason: "Changed since sign-off" } : {}) });
+        Object.assign(state, { status: "signoff", waitingOn: [...new Set(missing.flatMap((e) => e.missingSigners ?? e.humanMissing!.flatMap(peopleWithRole)))], ...(stale ? { stale: true, reason: "Changed since sign-off" } : {}), ...(reworked ? { reason: `Reworked after the return: ${ret!.reason}` } : {}) });
       } else if (running || level === "partial" || (lastEvent(step.id)?.event === "finished" && !!es && es.in !== "specs")) {
         state.status = "running";
         const last = lastEvent(step.id);

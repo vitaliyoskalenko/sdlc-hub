@@ -525,3 +525,18 @@ describe("a small feature on the quick route", () => {
     expect(st.steps.filter((x) => x.status !== "todo").map((x) => [x.id, x.status])).toEqual([["specify", "done"], ["clarify", "ready"]]);
   });
 });
+
+describe("the PM returns the size, and the PO reworks the spec", () => {
+  const f = fixtures["epic-return"]!, slug = "size-disputed", spec = `docs/features/${slug}/spec.md`;
+  const log = f.main[`docs/features/${slug}/hub/signoffs.yaml`]!;
+  const clarify = (text: string, finished: string) => {
+    const main: Files = { ...f.main, [spec]: text, [`docs/features/${slug}/hub/signoffs.yaml`]: `- { step: clarify, user: olena.k, at: 2026-01-01T09:00:00Z, file: ${spec}, hash: "${contentHash(f.main[spec]!)}", decision: pass }\n${log}` };
+    const view = viewOf({ ...f, main, hubState: { ...f.hubState, [`features/${slug}/events.jsonl`]: `{"step":"clarify","event":"finished","role":"po","assistant":"claude","at":"${finished}"}\n` } });
+    return detectFeature(loadProject(view.specs).value!, view, slug).steps.find((x) => x.id === "clarify")!;
+  };
+  it("waits for the PO's sign-off once the spec changed, not for the rework again", () => {
+    expect(clarify(`${f.main[spec]}\nTwo teams.\n`, "2030-01-01T00:00:00Z")).toMatchObject({ status: "signoff", waitingOn: ["olena.k"], reason: expect.stringMatching(/^Reworked after the return: .*too small/) });
+    expect(clarify(f.main[spec]!, "2030-01-01T00:00:00Z").status).toBe("returned");
+    expect(clarify(`${f.main[spec]}\nTwo teams.\n`, "2026-01-01T08:00:00Z").status).toBe("returned");
+  });
+});
