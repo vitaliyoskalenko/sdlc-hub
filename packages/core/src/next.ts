@@ -10,12 +10,12 @@ export type StepPlan =
   | { kind: "unknown-step"; step: string }
   | { kind: "done" | "skipped"; step: string }
   /** `teams` when the person has the role but the step belongs to other teams of the feature. */
-  | { kind: "not-yours"; step: string; role: string; waitingOn: string[]; teams?: string[]; /** The person's team has finished its part of the step. */ yourPartDone?: boolean }
+  | { kind: "not-yours"; step: string; role: string; waitingOn: string[]; teams?: string[]; /** The person's team has finished its part of the step. */ yourPartDone?: boolean; /** Who of the person's team has its next step, when that is someone else. */ next?: { step: string; owner?: string } }
   | { kind: "waiting"; step: string; on: { step: string; status: StepStatus }[] }
   | { kind: "signoff"; step: string }
   | { kind: "hub-step"; step: string; status: StepStatus }
   /** questions: the open questions that were to be settled before this step; the stage would build on them. */
-  | { kind: "run"; step: string; stages: string[]; where: EvidenceSource; running: boolean; returned: boolean; thenSignoff: boolean; skips?: string[]; bugs?: string[]; questions?: OpenQuestion[]; /** Finished, but what it is built on changed: these files. */ recheck?: string[]; /** The review that asked this person's team for changes: the fixes come first, then the review again. */ changes?: string };
+  | { kind: "run"; step: string; stages: string[]; where: EvidenceSource; running: boolean; returned: boolean; thenSignoff: boolean; skips?: string[]; bugs?: string[]; questions?: OpenQuestion[]; /** Finished, but what it is built on changed: these files. */ recheck?: string[]; /** The review that asked this person's team for changes: the fixes come first, then the review again. */ changes?: string; /** The step other teams are still at: this team's part of it is done, and it goes on. */ ahead?: string };
 
 /**
  * The open questions that were to be settled before a step: due before it, or before a step earlier in the flow and
@@ -72,11 +72,17 @@ export function nextFor(project: Project, state: FeatureState, user: string, ste
   const otherTeam = !!person && person.roles.includes(step.role) && step.role === "dev" && st.status !== "signoff";
   if (!owns && !gateOwner) return { kind: "not-yours", step: id, role: st.status === "signoff" && step.gate ? step.gate.role : step.role, waitingOn: st.waitingOn ?? [], ...(otherTeam ? { teams } : {}) };
 
-  if (st.status === "running" && person?.team && st.teamsDone?.includes(person.team)) return { kind: "not-yours", step: id, role: step.role, waitingOn: st.waitingOn ?? [], teams: teams.filter((t) => !st.teamsDone!.includes(t)), yourPartDone: true };
+  // The person's team has finished its part and other teams have not: it goes on with its own next step.
+  const ahead = person?.roles.includes("dev") ? state.ahead.find((a) => a.team === person.team) : undefined;
+  if (ahead && ahead.from === id && ahead.owner === user) return nextFor(project, state, user, ahead.step);
+  if (((st.status === "running" && person?.team && st.teamsDone?.includes(person.team)) || (ahead && ahead.from === id)) && person?.team)
+    return { kind: "not-yours", step: id, role: step.role, waitingOn: st.waitingOn ?? [], teams: teams.filter((t) => !(st.teamsDone ?? state.ahead.map((a) => a.team)).includes(t)), yourPartDone: true, ...(ahead ? { next: { step: ahead.step, ...(ahead.owner ? { owner: ahead.owner } : {}) } } : {}) };
 
   // Steps of the same role before this one, optional on the feature's route and not done, may be skipped by going on: a
   // lead who skips data-model asks for api, even after hub_next handed data-model out. Another role's step is theirs.
-  const open = state.steps.slice(0, i).filter((s) => !OPEN.includes(s.status));
+  const goesOn = ahead?.step === id ? ahead : undefined;
+  const from = goesOn ? project.flow.steps.findIndex((s) => s.id === goesOn.from) : i;
+  const open = state.steps.slice(0, from).filter((s) => !OPEN.includes(s.status));
   const skippable = (s: (typeof open)[number]) =>
     ["ready", "todo", "running"].includes(s.status) && (project.engine.steps[s.id]?.skippable_on ?? []).includes(state.route) && project.flow.steps.find((x) => x.id === s.id)?.role === step.role;
   const before = stepId ? open.filter((s) => !skippable(s)) : open;
@@ -91,5 +97,5 @@ export function nextFor(project: Project, state: FeatureState, user: string, ste
   const changes = st.changesAsked?.find((c) => c.team === person?.team)?.file;
   const fixFirst = changes ? (project.engine.steps["implement"]?.stages ?? []) : [];
   const questions = st.status === "running" ? [] : questionsDueBy(project, state, id);
-  return { kind: "run", step: id, ...(recheck ? { recheck: recheck.because.map((b) => b.file) } : {}), ...(changes ? { changes } : {}), stages: [...fixFirst, ...(client ? es.client_stages! : es.stages)], where: es.in, running: st.status === "running", returned: st.status === "returned", thenSignoff: awaitsSignoff(project, state, id) || (!!step.gate && step.gate.role !== "auto" && !!person?.roles.includes(step.gate.role) && step.gate.by !== "other-team-leads"), ...(skips.length ? { skips } : {}), ...(questions.length ? { questions } : {}) };
+  return { kind: "run", step: id, ...(recheck ? { recheck: recheck.because.map((b) => b.file) } : {}), ...(changes ? { changes } : {}), ...(goesOn ? { ahead: goesOn.from } : {}), stages: [...fixFirst, ...(client ? es.client_stages! : es.stages)], where: es.in, running: st.status === "running", returned: st.status === "returned", thenSignoff: !goesOn && (awaitsSignoff(project, state, id) || (!!step.gate && step.gate.role !== "auto" && !!person?.roles.includes(step.gate.role) && step.gate.by !== "other-team-leads")), ...(skips.length ? { skips } : {}), ...(questions.length ? { questions } : {}) };
 }

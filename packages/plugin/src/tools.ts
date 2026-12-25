@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { type ReleaseEdit, designOf, isBinaryPath, parseScreensManifest, setScreensKey, snapshotName, splitFrontMatter, stampScreens, ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, copyItems, COPY_SOURCE, writeScope, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
 import { workingTreeSource, type OpenProject } from "@sdlc-hub/git";
-import { localTests, pushFeatureBranch, saveContract, teamCloneDir, unpushedCommits, saveAdoption, saveBug, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
+import { localTests, updateFeatureBranch, pushFeatureBranch, saveContract, teamCloneDir, unpushedCommits, saveAdoption, saveBug, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
 import { readSeen, writeSeen } from "./seen.ts";
 
 export type Assistant = "claude" | "codex" | "cursor";
@@ -135,6 +135,17 @@ export async function hubPush(ctx: ToolContext, slug: string): Promise<ToolResul
   return r.ok ? { text: r.text } : fail(r.error);
 }
 
+/** Brings feat/<slug> of the person's clone up to date with its remote and with main, before a stage or a refused push. */
+export function hubUpdateBranch(ctx: ToolContext, slug: string): ToolResult {
+  const l = load(ctx);
+  if (isResult(l)) return l;
+  const person = l.project.roles.people.find((p) => p.user === l.user);
+  const repo = l.project.config.teams.find((t) => t.id === person?.team)?.repo;
+  if (!person?.roles.includes("dev") || !repo) return fail("Only a developer of a team works on its repository's branch.");
+  const r = updateFeatureBranch(teamCloneDir(l.open.root, repo), slug);
+  return r.ok ? { text: r.text } : fail(r.error);
+}
+
 /**
  * After a stage saved its files: who signs its gate, and whether that is this person. The engine's own handoff names
  * another stage to run; the hub's flow decides instead, once the gate is signed.
@@ -181,7 +192,7 @@ function planText(ctx: ToolContext, l: Loaded, s: FeatureState, plan: StepPlan):
       return `${plan.step} of ${slug} is ${plan.kind === "done" ? "done" : "skipped on this route"}.`;
     case "not-yours": {
       const person = l.project.roles.people.find((p) => p.user === l.user);
-      if (plan.yourPartDone) return `Your team's part of ${plan.step} of ${slug} is finished. It waits for ${plan.teams!.join(" and ")}${plan.waitingOn.length ? ` (${l.names(plan.waitingOn)})` : ""}; nothing to run now.`;
+      if (plan.yourPartDone) return `Your team's part of ${plan.step} of ${slug} is finished. It waits for ${plan.teams!.join(" and ")}${plan.waitingOn.length ? ` (${l.names(plan.waitingOn)})` : ""}; ${plan.next?.owner ? `your team goes on with ${plan.next.step}, which is ${l.names([plan.next.owner])}'s` : "nothing to run now"}.`;
       if (plan.teams) return `${plan.step} of ${slug} is the ${plan.teams.join(" and ")} team's${plan.waitingOn.length ? ` (${l.names(plan.waitingOn)})` : ""}, not ${person?.team ? `the ${person.team} team's` : "yours"}.`;
       return `${plan.step} of ${slug} is not yours: it belongs to ${plan.role}${plan.waitingOn.length ? ` (${l.names(plan.waitingOn)})` : ""}. You are ${person?.roles.join(", ")}.`;
     }
@@ -234,6 +245,7 @@ function planText(ctx: ToolContext, l: Loaded, s: FeatureState, plan: StepPlan):
       const prompt = template?.replace(/\{(slug|title|step|route|size|figma\.page|figma\.file|figma\.frames|jira\.epic|taskme\.list|confluence\.page|staging)\}/g, (_, k: string) => fill[k] || "(none)").trim();
       return [
         `${plan.changes ? `The review asked for changes: docs/features/${slug}/${plan.changes}. Fix its findings first, then review again; a finding that needs a task the split does not have gets one first.` : plan.recheck ? `${plan.step} is finished, but what it is built on changed after it: ${plan.recheck.join(", ")}. Run it again to bring its document up to date: read the change first (git log -p on that file), change only what it needs, and keep the rest as it is.` : plan.returned ? "The step came back: run it again." : plan.running ? "The step is already running; continue it." : `Next for you in ${slug}: ${plan.step}.`} ${where}`,
+        ...(plan.ahead ? [`Your team finished ${plan.ahead}; the other teams have not, and yours does not wait for them. The sign-off of ${plan.step} opens once every team is there.`] : []),
         ...(plan.skips?.length ? [`This skips ${plan.skips.join(" and ")}, optional on the ${s.route} route: the hub shows ${plan.skips.length === 1 ? "it" : "them"} as skipped once ${plan.step} has its evidence.`] : []),
         ...(plan.questions?.length
           ? [
@@ -247,7 +259,7 @@ function planText(ctx: ToolContext, l: Loaded, s: FeatureState, plan: StepPlan):
           ? []
           : [
               "",
-              `First bring the shared files to feat/${slug} in that repository: git fetch, then merge origin/main into the branch. hub-fanout puts the approved files there through the merge request "Shared files from product-specs (hub-fanout)": when it is still open, the team lead merges it first. Where a file that docs/features/${slug}/_handoff.md lists (or the note itself) conflicts, take main's copy (git checkout --theirs -- <file>): both are copies from product-specs, and main's is the newer. Any other conflict is the person's to decide.`,
+              `First bring feat/${slug} of that repository up to date: call hub_update_branch. It merges what teammates pushed and main, where hub-fanout puts the shared files, into the person's clone, and settles conflicts in shared files and in tasks/tracker.md by itself; it does not push. When it stops at another conflict, the person decides which lines stay. The shared files reach main through the merge request "Shared files from product-specs (hub-fanout)": when it is still open, the team lead merges it first.`,
             ]),
         "",
         commands.length > 1 ? "Run these engine commands unchanged, one after the other:" : "Run this engine command unchanged:",

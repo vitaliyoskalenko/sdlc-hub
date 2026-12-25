@@ -31,7 +31,9 @@ export function pushFeatureBranch(dir: string, slug: string): Promise<PushResult
   return new Promise((done) =>
     execFile("git", ["push", "-u", "origin", `refs/heads/${branch}:refs/heads/${branch}`], { cwd: dir, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeout: 120_000 }, (e, _out, err) =>
       done(
-        e
+        e && /non-fast-forward|fetch first|\[rejected\]/i.test(err)
+          ? { ok: false, error: `${branch} of ${name} has newer commits from someone else, so yours were not pushed. Bring them in first: hub_update_branch in the assistant does it, or git pull in your clone. Then push again.` }
+          : e
           ? { ok: false, error: `The push of ${branch} failed: ${(err || e.message).trim().split("\n").at(-1)}` }
           : { ok: true, commits: ahead, text: `Pushed ${ahead} commit${ahead === 1 ? "" : "s"} of ${branch} to ${name}. The team's pipeline publishes it in a minute or two; then everyone sees the step as it is, and its gate can be signed.` },
       ),

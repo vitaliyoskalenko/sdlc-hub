@@ -109,6 +109,46 @@ export function parseTracker(text: string, file: string): Result<TrackerRow[]> {
   return { value: rows, issues };
 }
 
+/**
+ * Merges two versions of tracker.md that started from the same one, task by task and cell by cell: two developers who
+ * each finished their own task change neighbouring lines, which git calls a conflict. Undefined when it is a real one:
+ * the same cell of a task changed in two ways, or the text around the table did.
+ */
+export function mergeTracker(base: string, ours: string, theirs: string): string | undefined {
+  const split = (text: string) => {
+    const lines = text.split("\n");
+    const head = lines.findIndex((l) => /^\s*\|/.test(l) && /\|\s*Status\s*\|/i.test(l) && /\|\s*#\s*\|/.test(l));
+    if (head < 0) return undefined;
+    let end = head + 2;
+    while (end < lines.length && /^\s*\|/.test(lines[end]!)) end++;
+    const at = cells(lines[head]!).indexOf("#");
+    const rows = new Map(lines.slice(head + 2, end).map((l) => [(cells(l)[at] ?? "").replace(/^\[([^\]]+)\]\([^)]*\)$/, "$1"), l] as const));
+    return rows.size === end - head - 2 ? { before: lines.slice(0, head + 2).join("\n"), rows, after: lines.slice(end).join("\n") } : undefined;
+  };
+  const pick = (b: string | undefined, o: string | undefined, t: string | undefined): { ok: boolean; value?: string } => (o === t || t === b ? { ok: true, ...(o !== undefined ? { value: o } : {}) } : o === b ? { ok: true, ...(t !== undefined ? { value: t } : {}) } : { ok: false });
+  const [b, o, t] = [split(base), split(ours), split(theirs)];
+  if (!b || !o || !t) return undefined;
+  const before = pick(b.before, o.before, t.before);
+  const after = pick(b.after, o.after, t.after);
+  if (!before.ok || !after.ok) return undefined;
+  const rows: string[] = [];
+  for (const id of [...o.rows.keys(), ...[...t.rows.keys()].filter((k) => !o.rows.has(k))]) {
+    const [rb, ro, rt] = [b.rows.get(id), o.rows.get(id), t.rows.get(id)];
+    const row = pick(rb, ro, rt);
+    if (row.ok) {
+      if (row.value !== undefined) rows.push(row.value);
+      continue;
+    }
+    if (rb === undefined || ro === undefined || rt === undefined) return undefined;
+    const [cb, co, ct] = [cells(rb), cells(ro), cells(rt)];
+    if (cb.length !== co.length || cb.length !== ct.length) return undefined;
+    const merged = cb.map((c, i) => pick(c, co[i], ct[i]));
+    if (merged.some((m) => !m.ok)) return undefined;
+    rows.push(`| ${merged.map((m) => m.value ?? "").join(" | ")} |`);
+  }
+  return [before.value!, ...rows, after.value!].join("\n");
+}
+
 function cells(line: string): string[] {
   const parts = line.trim().split(CELL_SPLIT);
   return parts.slice(1, parts.length - 1).map((p) => p.trim());

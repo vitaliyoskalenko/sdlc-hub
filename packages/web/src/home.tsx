@@ -72,6 +72,10 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
           ? { slug: f.slug, step: f.current, kind, tag: "Not published", title: `${f.current} finished in ${f.slug}, not published yet`, text: `${f.by ? personName(project, f.by) : "Someone"} finished it; it shows once feat/${f.slug} is pushed and the team's pipeline publishes it.` }
           : { slug: f.slug, step: f.current, kind, tag: "In progress", title: `${f.current} is running in ${f.slug}`, text: f.by ? sentence(`Started by ${names(project, [f.by])}`) : "Work is in progress." },
       );
+    // Their team is done with a step other teams are still at: it goes on without them.
+    for (const a of f.ahead ?? [])
+      if (a.owner === me.user)
+        out.push({ slug: f.slug, step: a.step, kind: "step", tag: "Your step", title: `Go on with ${a.step} of ${f.slug}`, text: `${teamName(project, a.team)} finished ${a.from}. You do not wait for the other teams.` });
     // The current step's result is only in this machine's clone of the team's repository: nobody else sees it yet.
     if (f.localOnly && me.roles.includes("dev") && me.team) {
       const repo = project.teams.find((t) => t.id === me.team)?.repo.split("/").pop() ?? me.team;

@@ -156,6 +156,11 @@ export interface FeatureState {
   redCi: { team: string; url?: string; lead?: string }[];
   /** The bugs still to fix or to retest, each with the lead of the team that owns it. */
   bugWork: { id: string; title: string; team: string; lead?: string; fixed: boolean }[];
+  /**
+   * Teams that finished their part of a step other teams still work on, and the step they can go on with: a team that
+   * built its tasks reviews and ships them without waiting. from: the step the others are at; owner: who runs it.
+   */
+  ahead: { team: string; step: string; from: string; owner?: string }[];
   /** The current step id, or `released`. */
   current: string;
   cycle: number;
@@ -843,7 +848,31 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
   const active = ["running", "signoff", "returned", "blocked", "missed"];
   // A gate that only reads CI is not where the feature is while a step before it is still open.
   const openBefore = (i: number) => states.slice(0, i).some((s) => !["done", "skipped"].includes(s.status));
-  const lastActive = states.findLast((s, i) => active.includes(s.status) && (impliesProgress(i) || !openBefore(i)));
+  // A step every team does in its own repository, while some teams are done with it and others are not: the teams that
+  // are done go on to the next such steps, up to the first step that is not each team's own.
+  const reqsOf = (i: number) => engine.steps[flow.steps[i]!.id]?.done_when ?? [];
+  const ownPart = (i: number) => (engine.steps[flow.steps[i]!.id]?.in === "teams" ? finishedTeams(reqsOf(i), "teams") : []);
+  const splitAt = states.findIndex((s, i) => {
+    const done = ["running", "blocked"].includes(s.status) ? ownPart(i) : [];
+    return done.length > 0 && done.length < teams.length;
+  });
+  const aheadSteps: number[] = [];
+  if (splitAt >= 0) for (let i = splitAt + 1; i < flow.steps.length && engine.steps[flow.steps[i]!.id]?.in === "teams"; i++) aheadSteps.push(i);
+  const ahead: FeatureState["ahead"] =
+    splitAt < 0
+      ? []
+      : ownPart(splitAt).flatMap((team) => {
+          const next = aheadSteps.find((i) => !ownPart(i).includes(team));
+          if (next === undefined) return [];
+          const step = flow.steps[next]!.id;
+          const owner = stepOwnerOf(step, team) ?? leadOf(team);
+          return [{ team, step, from: flow.steps[splitAt]!.id, ...(owner ? { owner } : {}) }];
+        });
+  // The feature stays at the step the other teams are at, unless one of them was further already (its review asked for
+  // changes, and the tasks that came from it are open).
+  const behind = splitAt < 0 ? [] : teams.filter((t) => !ownPart(splitAt).includes(t.id));
+  const early = behind.length > 0 && behind.every((t) => !t.snapshot?.review && !t.snapshot?.mr);
+  const lastActive = states.findLast((s, i) => active.includes(s.status) && (impliesProgress(i) || !openBefore(i)) && !(early && aheadSteps.includes(i)));
   // The teams whose latest CI run failed, once everything is built: a red run in the middle of the work is normal.
   const builtAt = flow.steps.findIndex((s) => (engine.steps[s.id]?.done_when ?? []).some((q) => q.anyOf.some((a) => a.kind === "tracker-all-done")));
   const redCi =
@@ -944,6 +973,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     current,
     redCi,
     bugWork,
+    ahead,
     cycle,
     contractTeam: contractId,
     ...(watch ? { watch } : {}),

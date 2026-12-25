@@ -684,6 +684,8 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
   // A step the lead gave to another developer of the team: theirs to run, not the lead's.
   const givenTo = detail.state.stepOwners.find((o) => o.step === id && o.team === me.team)?.owner;
   const gaveAway = givenTo && givenTo !== me.user && !(signs || (st.status === "signoff" && gateOwner)) && st.status !== "done" ? givenTo : undefined;
+  // Their team finished this step before the others and goes on with the next one.
+  const goOn = detail.state.ahead?.find((a) => a.team === me.team && a.from === id);
   // The assistant's command is the sign-off itself (epic, accept): it is a second way to the same thing.
   const sameAsSignoff = signs && cmd === hubCmd(assistant, "signoff", `${id} ${slug}`);
   // What the epic sign-off approves: the teams and their leads in feature.yaml.
@@ -855,7 +857,20 @@ export function StepPanel({ detail, id }: { detail: FeatureDetail; id: string })
       ) : me.team && st.teamsDone?.includes(me.team) ? (
         <div class="card" id="step-assistant">
           <span class="k">Your part</span>
-          <p>Done. {id} still waits for {names(project, st.waitingOn ?? [])}: nothing to run now.</p>
+          <p>
+            Done. {id} still waits for {names(project, st.waitingOn ?? [])}
+            {goOn ? (
+              <>
+                . Your team goes on with{" "}
+                <button type="button" class="linkbtn" id="go-on" onClick={() => go(`/features/${slug}`, { step: goOn.step })}>
+                  {goOn.step}
+                </button>
+                {goOn.owner && goOn.owner !== me.user ? `, which is ${personName(project, goOn.owner)}'s` : ""}.
+              </>
+            ) : (
+              ": nothing to run now."
+            )}
+          </p>
         </div>
       ) : st.status === "signoff" && !gateOwner && me.roles.includes(s.role) && s.gate && s.gate.role !== "auto" ? (
         <div class="card" id="step-assistant">

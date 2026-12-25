@@ -88,6 +88,49 @@ describe("a step that every team does in its own repository", () => {
   });
 });
 
+describe("a team that finished before the others", () => {
+  type Part = { status: "todo" | "in_progress" | "done"; review?: "PASS" | "CHANGES REQUESTED"; mr?: boolean };
+  const states = (parts: Record<string, Part>) => {
+    const hubState = Object.fromEntries(
+      Object.entries(parts).map(([team, p]) => {
+        const s = JSON.parse(f.hubState![`features/${slug}/teams/backend.json`]!);
+        return [`features/${slug}/teams/${team}.json`, JSON.stringify({ ...s, team, tracker: [{ id: "T1", status: p.status, blocked_by: [] }], mr: p.mr ? { iid: 3, state: "opened" } : null, review: p.review ? { file: "_review/review-2026-10-08.md", verdict: p.review } : null })];
+      }),
+    );
+    const specs = memorySource({ ...f.main });
+    const project = loadProject(specs).value!;
+    return { project, state: detectFeature(project, { specs, hubState: memorySource(hubState), teamClone: () => null, now: f.now }, slug) };
+  };
+  const working: Part = { status: "in_progress" };
+  it("goes on with its review, then ships, while the feature stays where the others are", () => {
+    const built = states({ backend: { status: "done" }, web: working, ios: working, android: working });
+    expect(built.state.current).toBe("implement");
+    expect(built.state.ahead).toEqual([{ team: "backend", step: "review", from: "implement", owner: "taras.m" }]);
+    expect(nextFor(built.project, built.state, "taras.m")).toMatchObject({ kind: "run", step: "review", ahead: "implement", thenSignoff: false });
+    expect(nextFor(built.project, built.state, "petro.v")).toMatchObject({ kind: "run", step: "implement" });
+    expect(nextFor(built.project, built.state, "petro.v", "review")).toMatchObject({ kind: "waiting" });
+    const reviewed = states({ backend: { status: "done", review: "PASS" }, web: working, ios: working, android: working });
+    expect(reviewed.state.current).toBe("implement");
+    expect(nextFor(reviewed.project, reviewed.state, "taras.m")).toMatchObject({ kind: "run", step: "ship", ahead: "implement" });
+    const shipped = states({ backend: { status: "done", review: "PASS", mr: true }, web: working, ios: working, android: working });
+    expect(shipped.state).toMatchObject({ current: "implement", ahead: [] });
+    expect(nextFor(shipped.project, shipped.state, "taras.m")).toMatchObject({ kind: "not-yours", yourPartDone: true });
+  });
+  it("fixes what its review asked for, still ahead of the others", () => {
+    const { project, state } = states({ backend: { status: "done", review: "CHANGES REQUESTED" }, web: working, ios: working, android: working });
+    expect(state.current).toBe("implement");
+    expect(nextFor(project, state, "taras.m")).toMatchObject({ kind: "run", step: "review", changes: "_review/review-2026-10-08.md" });
+  });
+  it("does not send the feature back when a team that was reviewed opens tasks for its fixes", () => {
+    const { state } = states({ backend: { status: "done", review: "PASS" }, web: { status: "in_progress", review: "CHANGES REQUESTED" }, ios: { status: "done", review: "PASS" }, android: { status: "done", review: "PASS" } });
+    expect(state.current).toBe("review");
+  });
+  it("is not ahead once everyone is done", () => {
+    const done: Part = { status: "done" };
+    expect(states({ backend: done, web: done, ios: done, android: done }).state.ahead).toEqual([]);
+  });
+});
+
 describe("a review that asked for changes", () => {
   const review = (verdicts: Record<string, "PASS" | "CHANGES REQUESTED" | undefined>) => {
     const tracker = [{ id: "T1", status: "done", blocked_by: [], owner: "x" }];

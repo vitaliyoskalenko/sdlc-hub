@@ -4,6 +4,16 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 
 ## 2026-12-24: Revision 98, TaskMe can be the issue tracker
 
+### The hub merges a team's branch before a stage
+- **Decision:** `hub_update_branch` merges the remote's `feat/<slug>` and main into the person's clone. A conflict in a file `_handoff.md` lists takes main's copy; `tasks/tracker.md` is merged task by task and cell by cell. Any other conflict undoes the merge and names the files. It refuses with uncommitted changes and never pushes.
+- **Why:** In the full run every round of shared files conflicted in the team's branch, and two developers who finished different tasks conflicted in the tracker. Both have one right answer, and the assistant was told it in a paragraph it had to follow by hand.
+- **By:** Proposed.
+
+### A team that finished early goes on
+- **Decision:** While other teams are still at a step each team does in its own repository, a team that is done goes on with the next such step: after `implement` its review, then ship. The feature's current step stays where the others are, and the sign-offs open once every team is there.
+- **Why:** In the full run the backend was built and waited for the web team before its own review.
+- **By:** Proposed.
+
 ### Ops saves the checklist and the versions once
 - **Decision:** On the Release screen Ops ticks items, adds items and writes versions, then saves them together in one merge request; `hub_release_edit` takes the same as a batch. The smoke check, the go or no-go and each rollout stage stay a save of their own.
 - **Why:** The first full release took about ten merge requests, each one waited for before the next tick. The three kept apart are decisions with their own moment.

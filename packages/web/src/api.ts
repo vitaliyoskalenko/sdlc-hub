@@ -151,6 +151,8 @@ export interface Summary {
   redCi: { team: string; url?: string; lead?: string }[];
   /** The bugs still to fix or to retest, each with the lead of the team that owns it (absent in an older sample). */
   bugWork?: { id: string; title: string; team: string; lead?: string; fixed: boolean }[];
+  /** Teams done with a step other teams are still at, and the step they go on with (absent in an older sample). */
+  ahead?: { team: string; step: string; from: string; owner?: string }[];
   unpublished: boolean;
   /** The current step's evidence is only in this machine's clone of a team repository, not published yet. */
   /** Steps before the current one that came back: changed since their sign-off, or returned (absent in an older sample). */
@@ -251,6 +253,8 @@ export interface TestRun {
 
 export interface FeatureState {
   bugWork?: { id: string; title: string; team: string; lead?: string; fixed: boolean }[];
+  /** Teams done with a step other teams are still at, and the step they go on with (absent in an older sample). */
+  ahead?: { team: string; step: string; from: string; owner?: string }[];
   redCi?: { team: string; url?: string; lead?: string }[];
   slug: string;
   title?: string;
