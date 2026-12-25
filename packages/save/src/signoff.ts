@@ -1,7 +1,7 @@
 // A sign-off or a return of a gate, saved: checked with the same guard that runs at merge, on main as it is on the
 // remote, and only then pushed. The site's action and the plugin's hub_signoff and hub_return both use this.
 
-import { fileBytes, isBinaryPath, adoptChanges, answerQuestionChange, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, teamReleaseChange, teamReleaseId, type TeamReleaseEdit, buildChange, holdChange, limitFiles, limitsChange, LIMIT_DO, type LimitRule, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
+import { fileBytes, isBinaryPath, adoptChanges, answerQuestionChange, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, caseAddChanges, caseEditChange, type CaseInput, teamReleaseChange, teamReleaseId, type TeamReleaseEdit, buildChange, holdChange, limitFiles, limitsChange, LIMIT_DO, type LimitRule, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
 import { Pending, Unchanged, type Save, type Saver } from "./index.ts";
 
 export type SaveOutcome =
@@ -166,6 +166,37 @@ export async function saveBug(i: BugSaveInput): Promise<SaveOutcome> {
     title: `Bug in ${slug}: ${input.title.trim()}`,
     meta: { kind: "bug", slug },
     build: (main, p) => bugChange(main, slug, input, i.user, i.foundIn, p.config.teams.map((t) => t.id), i.at),
+    fallback: i.project,
+  });
+}
+
+/** Test cases: several new ones at once, another text for one, or its removal. */
+export async function saveCases(i: { saver: Saver; project: Project; user: string; slug: unknown; add?: unknown; id?: unknown; edit?: unknown; at: string }): Promise<SaveOutcome> {
+  if (typeof i.slug !== "string" || !SLUG.test(i.slug)) return { ok: false, code: "bad-input", error: "Give the feature's slug" };
+  const slug = i.slug;
+  const caseOf = (x: unknown): CaseInput | string => {
+    const c = (x ?? {}) as Record<string, unknown>;
+    const text = (k: string) => c[k] === undefined || typeof c[k] === "string";
+    if (typeof c["title"] !== "string" || typeof c["expect"] !== "string") return "A case says what it checks and what must happen";
+    if (!["ac", "steps", "test", "from"].every(text) || (c["on"] !== undefined && !(Array.isArray(c["on"]) && c["on"].every((p) => typeof p === "string")))) return "The case is not valid";
+    if (c["run"] !== undefined && c["run"] !== "person" && c["run"] !== "autotest") return "A person or an autotest runs a case";
+    const { title, ac, on, steps, expect, run, test, from } = c as unknown as CaseInput;
+    return { title, expect, run: run ?? "person", ...(ac ? { ac } : {}), ...(on ? { on } : {}), ...(steps ? { steps } : {}), ...(test ? { test } : {}), ...(from ? { from } : {}) };
+  };
+  if (i.id !== undefined) {
+    const id = i.id;
+    const edit = i.edit === null ? null : caseOf(i.edit);
+    if (typeof id !== "string" || typeof edit === "string") return { ok: false, code: "bad-input", error: typeof edit === "string" ? edit : "Name the case, such as TC-0001" };
+    return checkedSave(i.saver, i.user, { label: `case-${id}-${slug}`, title: `${edit ? "Change" : "Remove"} the test case ${id} of ${slug}`, meta: { kind: "case", slug, case: id }, build: (main) => caseEditChange(main, slug, id, edit, i.user, i.at), fallback: i.project });
+  }
+  const add = Array.isArray(i.add) ? i.add.map(caseOf) : [];
+  const bad = add.find((c) => typeof c === "string");
+  if (!add.length || bad) return { ok: false, code: "bad-input", error: (bad as string | undefined) ?? "Give at least one case" };
+  return checkedSave(i.saver, i.user, {
+    label: `cases-${slug}`,
+    title: add.length === 1 ? `Test case of ${slug}: ${(add[0] as CaseInput).title.trim()}` : `${add.length} test cases of ${slug}`,
+    meta: { kind: "case", slug },
+    build: (main) => caseAddChanges(main, slug, add as CaseInput[], i.user, i.at),
     fallback: i.project,
   });
 }

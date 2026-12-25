@@ -3,7 +3,7 @@
 
 import type { FeatureDesign, FeatureDetail } from "./api.ts";
 import { ScreenMap } from "./screen-map.tsx";
-import { Pill } from "./ui.tsx";
+import { Info, Pill } from "./ui.tsx";
 
 const assetUrl = (slug: string, path: string) => `/api/features/${encodeURIComponent(slug)}/asset?path=${encodeURIComponent(path)}`;
 const isUrl = (s: string | undefined) => !!s && /^https?:\/\//.test(s);
@@ -40,7 +40,7 @@ export function DesignCard({ detail, compact = false }: { detail: FeatureDetail;
         </span>
       </div>
       {!drawn ? (
-        <p class="muted">The screens are wireframes in screens.md (code mode): no design file. A design system that names Figma, Pencil or Claude design (docs/design-system.md) makes the screens stage draw them there and attach them here.</p>
+        <p class="muted">Wireframes in screens.md, no design file. <Info label="How to get a design file">Name Figma, Pencil or Claude design in <code>docs/design-system.md</code>: the screens step then draws there and attaches the frames here.</Info></p>
       ) : (
         <>
           <p class="muted">

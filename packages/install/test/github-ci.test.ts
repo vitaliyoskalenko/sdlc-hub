@@ -36,6 +36,10 @@ describe("the hub-report workflow in a team repository", () => {
     expect(w.jobs["hub-report"].steps.at(-1).run).toMatch(/--tests passed$/m);
   });
   it("keeps the deploy key out of every command line and never reads a secret in an if", () => {
+    const qa = parse(hubReportWorkflow({ specs: "shop/product-specs", team: "qa-api", workflows: ["CI"], qa: true }));
+    const last = qa.jobs["hub-report"].steps.at(-1);
+    expect(last.run).toContain("--push --qa --tests");
+    expect(last.env.HUB_FEATURE).toBe("${{ vars.HUB_FEATURE }}");
     const text = hubReportWorkflow({ specs: "shop/product-specs", team: "web", workflows: ["CI"] });
     const w = parse(text);
     expect(w.jobs["hub-report"].if).toBeUndefined();

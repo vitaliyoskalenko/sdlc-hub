@@ -12,6 +12,8 @@ export interface SetupAnswers {
   repoMode: "existing" | "new";
   repo: string;
   teams: { name: string; repo: string; kind: "backend" | "web" | "android" | "ios" | "desktop" | "other" }[];
+  /** QA groups with a repository of their own: it gets the hub-report job, and no shared files. */
+  qa?: { id: string; name: string; repo: string }[];
   /** Index of the team that publishes the API contract, or -1. */
   contract: number;
   project: string;
@@ -50,6 +52,7 @@ export function answersOf(config: Config): SetupAnswers {
     repoMode: "existing",
     repo: config.git.repo,
     teams: config.teams.map((t) => ({ name: t.name, repo: t.repo.startsWith(`${ns}/`) ? t.repo.slice(ns.length + 1) : t.repo, kind: t.kind })),
+    ...(config.qa?.some((g) => g.repo) ? { qa: config.qa.flatMap((g) => (g.repo ? [{ id: g.id, name: g.name, repo: g.repo.startsWith(`${ns}/`) ? g.repo.slice(ns.length + 1) : g.repo }] : [])) } : {}),
     contract: config.teams.findIndex((t) => t.api_contract),
     project: config.project.name,
     tracker: config.tracker.type === "jira" ? { type: "jira", url: config.tracker.url ?? "", key: config.tracker.project_key ?? "", mirror: !!config.tracker.mirror_bugs, mirrorTasks: !!config.tracker.mirror_tasks } : config.tracker.type === "taskme" ? { type: "taskme", mirror: !!config.tracker.mirror_bugs, mirrorTasks: !!config.tracker.mirror_tasks } : { type: "none" },

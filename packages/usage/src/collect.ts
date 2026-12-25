@@ -45,7 +45,7 @@ type Context = { slug: string; step?: string; at: string };
 /** The step a command works on when it names none. */
 const STEP_OF: Record<string, string> = { verify: "verify", test: "autotests", decide: "qa-final", release: "release" };
 const WITH_STEP_FIRST = ["run", "signoff", "return"];
-const SLUG_FIRST = ["next", "verify", "test", "decide", "release", "bug", "status", "validate", "new"];
+const SLUG_FIRST = ["next", "verify", "test", "decide", "release", "bug", "cases", "status", "validate", "new"];
 
 /** /hub:<command> <args>: the feature, and the step when the command names one. */
 export function contextOfCommand(prompt: string): { slug: string; step?: string } | undefined {

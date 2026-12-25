@@ -14,7 +14,7 @@ describe("the Claude Code plugin files", () => {
   it("give the phase 2 commands, and only the person starts the ones that save", () => {
     const skills = Object.keys(files).filter((p) => p.endsWith("SKILL.md")).map((p) => p.split("/")[3]).sort();
     // Every command of the specification's table.
-    expect(skills).toEqual(["adopt", "bug", "connect", "copy", "decide", "doctor", "new", "next", "release", "return", "run", "signoff", "stage", "start", "status", "sync", "test", "validate", "verify"]);
+    expect(skills).toEqual(["adopt", "bug", "cases", "connect", "copy", "decide", "doctor", "new", "next", "release", "return", "run", "signoff", "stage", "start", "status", "sync", "test", "validate", "verify"]);
     // /hub:adopt saves a proposal in the person's name: only they start it, and they confirm the items first.
     expect(front("hub/plugin/skills/adopt/SKILL.md")["disable-model-invocation"]).toBe(true);
     expect(String(front("hub/plugin/skills/adopt/SKILL.md")["allowed-tools"])).not.toContain("hub_adopt_save");
@@ -28,10 +28,10 @@ describe("the Claude Code plugin files", () => {
     expect(files["hub/plugin/skills/run/SKILL.md"]).toContain("Call `hub_next` with the slug and the step");
     expect(front("hub/plugin/skills/sync/SKILL.md")["allowed-tools"]).toBe("Bash(node hub/cli.js sync)");
     expect(front("hub/plugin/skills/doctor/SKILL.md")["allowed-tools"]).toBe("Bash(node hub/cli.js doctor)");
-    for (const s of ["signoff", "return", "bug", "verify", "decide", "release"]) {
+    for (const s of ["signoff", "return", "bug", "cases", "verify", "decide", "release"]) {
       expect(front(`hub/plugin/skills/${s}/SKILL.md`)["disable-model-invocation"]).toBe(true);
       // Their save is not pre-allowed, and the person confirms in the chat first: in auto mode no prompt appears.
-      expect(String(front(`hub/plugin/skills/${s}/SKILL.md`)["allowed-tools"] ?? "")).not.toMatch(/hub_(signoff|return|bug|verdicts|decide|release_edit)/);
+      expect(String(front(`hub/plugin/skills/${s}/SKILL.md`)["allowed-tools"] ?? "")).not.toMatch(/hub_(signoff|return|bug|cases_add|verdicts|decide|release_edit)/);
       expect(files[`hub/plugin/skills/${s}/SKILL.md`]).toContain("ask the person to confirm it in this chat");
     }
     expect(front("hub/plugin/skills/status/SKILL.md")["allowed-tools"]).toBe(tool("hub_status"));

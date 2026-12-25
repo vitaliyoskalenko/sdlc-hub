@@ -7,6 +7,7 @@ import { api } from "./api.ts";
 import type { GuardCheck, Messenger, NotifySend, Price, ProjectInfo } from "./api.ts";
 import { hereQuery } from "./where.ts";
 import { Restrictions } from "./limits.tsx";
+import { QaGroups, WaysOfWorking } from "./qagroups.tsx";
 import { ServerSettings } from "./servers.tsx";
 import { PendingList, useAction } from "./saves.tsx";
 import { roleOf } from "./text.ts";
@@ -218,7 +219,7 @@ function Teams() {
         </table>
       </div>
       {problem}
-      {admin && <p class="muted">A team's id stays when you change it: features refer to it. Before removing a team, move its people to another team on the Team page; the removal leaves the team's repository and its jobs as they are.</p>}
+      {admin && <p class="muted">Before removing a team, move its people to another one.</p>}
     </>
   );
 }
@@ -245,7 +246,6 @@ function AddTeam({ host }: { host: { n: string; cr: string } }) {
         <button type="button" class="btn" id="add-team" disabled={!savesEnabled} onClick={() => setOpen(true)}>
           Add a team
         </button>
-        <span class="muted">The engine is set at install. To change it, add its adapter under <code>.hub/engines/</code> and set <code>engine</code> in <code>.hub/config.yaml</code>.</span>
       </div>
     );
   return (
@@ -745,6 +745,7 @@ export function Settings() {
           {!project.settings.autoMerge && <p class="muted">This project has no auto-merge on {host.n}: every {host.cr} waits for someone to merge it.</p>}
         </div>
       )}
+      {tab === "assistants" && <WaysOfWorking />}
       {tab === "assistants" && (
           <div class="card" id="set-assistants">
             <h2>Which assistants people may use</h2>
@@ -787,6 +788,7 @@ export function Settings() {
         <AddTeam host={host} />
       </div>
       )}
+      {tab === "teams" && <QaGroups host={host} waiting={pending.some((s) => s.state === "pending" || s.state === "queued")} />}
       {bar && (
         <div class="savebar" id="set-bar">
           <span>

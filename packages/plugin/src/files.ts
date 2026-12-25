@@ -138,6 +138,22 @@ const SKILLS: Skill[] = [
     ].join("\n"),
   },
   {
+    name: "cases",
+    description: "Finds the test cases a feature still misses, from its criteria, screens, contract and bugs, and adds the ones QA picks.",
+    hint: "<slug> [AC-NN]",
+    personOnly: true,
+    allowed: [tool("hub_cases")],
+    body: [
+      'The feature, and maybe one criterion, is "$ARGUMENTS".',
+      "",
+      "1. Call `hub_cases` with the slug for the criteria, the platforms, the cases there are and the bugs.",
+      "2. Read spec.md, test-plan.md, screens.md and contracts/ in docs/features/<slug>/, the ones that exist.",
+      "3. Look for what no case checks: a criterion without one, errors and limits, who may not do it, two devices or people at once, old data, a bug that could come back. Leave out what a case checks already.",
+      "4. Show a short numbered list: what it checks, its criterion, where, the steps, what must happen, and whether a person or an autotest runs it. When the spec does not say what must happen, say so: that is a question for the PO, not a case.",
+      `5. The person picks the numbers and may change the words. ${CONFIRM} "add these cases". Then call \`hub_cases_add\` once with all of them, and show its answer as it is.`,
+    ].join("\n"),
+  },
+  {
     name: "verify",
     description: "QA's AI-assisted check of a feature on staging: each criterion on each platform, then the verdicts and the bugs.",
     hint: "<slug>",

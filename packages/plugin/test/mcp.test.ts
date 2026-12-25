@@ -17,7 +17,7 @@ describe("the hub MCP server", () => {
   it("lists the tools with their inputs", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["hub_adopt_plan", "hub_adopt_save", "hub_bug", "hub_confirm", "hub_connected", "hub_contract", "hub_copy_plan", "hub_decide", "hub_link", "hub_new", "hub_next", "hub_push", "hub_qa", "hub_record", "hub_release", "hub_release_edit", "hub_reply", "hub_return", "hub_signoff", "hub_status", "hub_test", "hub_tools", "hub_tools_fix", "hub_update_branch", "hub_validation", "hub_verdicts"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["hub_adopt_plan", "hub_adopt_save", "hub_bug", "hub_cases", "hub_cases_add", "hub_confirm", "hub_connected", "hub_contract", "hub_copy_plan", "hub_decide", "hub_link", "hub_new", "hub_next", "hub_push", "hub_qa", "hub_record", "hub_release", "hub_release_edit", "hub_reply", "hub_return", "hub_signoff", "hub_status", "hub_test", "hub_tools", "hub_tools_fix", "hub_update_branch", "hub_validation", "hub_verdicts"]);
     expect(tools.find((t) => t.name === "hub_return")!.inputSchema.required).toEqual(["step", "slug", "reason"]);
     expect(tools.find((t) => t.name === "hub_status")!.annotations?.readOnlyHint).toBe(true);
   });

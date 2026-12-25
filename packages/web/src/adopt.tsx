@@ -9,7 +9,7 @@ import { RunButton } from "./console.tsx";
 import { renderMarkdown } from "./markdown.ts";
 import { useAction } from "./saves.tsx";
 import { hubCmd, roleOf } from "./text.ts";
-import { Cmd, Link, Pill, useApp } from "./ui.tsx";
+import { Info, Cmd, Link, Pill, useApp } from "./ui.tsx";
 
 const SOURCES: { id: AdoptSource["source"]; name: string; roles: string[]; what: string; server?: string }[] = [
   { id: "figma", name: "Figma", roles: ["designer"], what: "the file's pages, mapped onto features, and its design system", server: "figma" },
@@ -41,7 +41,7 @@ export function Adopt() {
       <div class="ph">
         <div>
           <h1>Import existing work</h1>
-          <p class="sub">When the hub joins a project under way: what Figma, the issue tracker, Confluence and the team repositories already have, mapped onto the features here. Nothing in them is renamed or moved.</p>
+          <p class="sub">Bring in what the team already has. <Info label="What it does">The assistant reads Figma, the issue tracker, Confluence and the team repositories, and maps what it finds onto features here. Nothing there is renamed or moved.</Info></p>
         </div>
       </div>
       <div class="card" id="adopt-sources">

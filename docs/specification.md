@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Dec 25, 2026 · @Vitaliy · revision 103
+Dec 25, 2026 · @Vitaliy · revision 104
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -524,11 +524,12 @@ There is one site for everyone; the role decides the home page and which buttons
 | Feature: Documents | Rendered documents with "needs validation" and "changed since sign-off" badges | Light edits by whoever keeps the document, checked as they are typed (see "Light edits of a document"); start a validation |
 | Feature: Questions | The spec's open questions and the open items of each team's `sad.md`, grouped by where they are settled, each with its owner and the step it must be settled before; the answered ones folded. The tab's label counts the open ones, red once one is overdue | The PO answers a spec question; a developer of the team settles one of its `sad.md` items, pushed to `feat/<slug>` |
 | Feature: Tasks | Dependency graph and list per team, with cross-team waits from the `<team-id>:<task-id>` references. An unknown reference shows as a warning | Filter by team, open the task file |
-| Feature: QA | Criterion by platform matrix, bugs, test runs, the final decision | Add a bug, change its status, record the decision |
-| Feature: Release | Go or no-go, ordered checklist, rollout, watch period | Tick checklist items, record the rollout stage |
+| Feature: QA | Where to test (held servers, the last build of each app), criterion by platform matrix, test cases, bugs, test runs, the final decision | Hold a server, add a test case or a bug, change its status, record the decision |
+| Feature: Release | Go or no-go, ordered checklist, then the release of each team, or one rollout and its watch period when no team release names the feature | Tick checklist items, record the rollout stage |
 | Feature: Costs | Tokens and API-equivalent cost by step, role, model and assistant, against the estimate | Per-person view for admin and PM |
+| Releases | The releases of each team, what is ready but in no release, and the features on their way out. A second tab has the servers: free or held, by which feature | Make a release, edit its notes, record its rollout, hold or free a server |
 | Team | Users, roles, teams, setup state | Add or change a person, generate a setup script, download or copy it (admin) |
-| Settings | How strict `hub-guard` is, assistants, headless switch, links, the issue tracker and what is copied to it, the MCP servers of each role, the servers, prices, adding a team, and the host checklist (what install set up, read on the host with the admin's credential); the project and engine read only | Admin only |
+| Settings | Tabs: Integrations (one choice for each kind of tool: tasks, documents, design, messages), Checks (how strict `hub-guard` is), Assistants (the way of working, and which assistants), Restrictions, Teams (with QA groups and who releases each team), Servers, Prices, and the host checklist | The admin; a team lead adds restrictions for the own team |
 | Your guide | What your role does in the assistant and on the site, how to start next time, and Your tools: the assistant, its sign-in, the hub's commands, the engine and the MCP servers of your role on this machine | Fix what the hub can fix (the hub's plugin, the engine, a server), copy what only you can run (installing the CLI, signing in), run `/hub:connect` in the console |
 | Import existing work | Opened from Features. For a project the hub joins mid-way: which source each role reads with `/hub:adopt`, and what each proposal found, item by item, done or not by what main has | Save a link, start a feature in the console, save the design system: each by the role it belongs to |
 
@@ -538,7 +539,7 @@ The actions on Home are derived from the detected state of every feature: what w
 
 Every feature header carries buttons to its Jira epic or TaskMe list, Confluence page, Figma file, merge requests and staging address. A button appears only when its address is configured.
 
-The side panel shows the project with a live dot, then Home, Features, Releases, Team and Settings (the last two read only for other roles than the admin), Your guide and Help, and the person at its foot, with Working as for a person with several roles. It folds to icons and stays as the person left it; on a phone it opens from a menu button. Help has: the guides by who needs them, what each role does, the flow of twenty steps, every command, what each status means, the words of the site and what to do when something goes wrong. Your guide shows the guide of any role, the person's own first. The console's icon and the bell are at the top right of every page. The first install is the separate setup site and has no menu item in the hub. A feature opens from Features and a setup script from Team, and both show a breadcrumb back.
+The side panel shows the project with a live dot, then Home, Features, Releases, Team and Settings (the last two read only for other roles than the admin) and Help, and the person at its foot, with Working as for a person with several roles. It folds to icons and stays as the person left it; on a phone it opens from a menu button. Help is a search and a few doors: every command, the guides by who needs them, the statuses and words of the site, and Your guide, which shows the guide of any role, the person's own first. The console's icon and the bell are at the top right of every page. The first install is the separate setup site and has no menu item in the hub. A feature opens from Features and a setup script from Team, and both show a breadcrumb back.
 
 An action on Home opens as a task page over the current screen. Under the action's title come the buttons to the step's screen and to the feature, then the feature in one line, then the detail the action needs: open bugs and test runs, team tasks, a recheck, or, for a step, what to do in order (run it in the assistant, then sign it off or return it, with what each answer does) and the command for the assistant.
 
@@ -856,6 +857,22 @@ rules:
 - **Where they work.** The hub writes them into the assistants' own files: Claude Code's `permissions` (`deny`, `ask`, `disableBypassPermissionsMode`) in `.claude/settings.json`, and Codex's `.codex/rules/hub.rules` for commands. The project's rules go there with the save; `hub-fanout` writes the project's and the team's into each team repository.
 - **What is not the hub's stays.** `.claude/hub-limits.json` lists the rules the hub wrote, so it changes and removes only those. A settings file that is not valid JSON is left alone. A limits file that does not load changes nothing.
 - **Strength.** They are the assistant's own rules, not a sandbox. The page says so, and gives the same rules as Claude Code's managed settings for the company's computers.
+
+### Test cases and QA groups
+
+```yaml
+# docs/features/<slug>/hub/cases/TC-0001.yaml
+{ schema_version: 1, title: Unread on the phone, ac: AC-09, on: [web], expect: The bell shows one, run: autotest, test: e2e/unread.spec.ts, from: BUG-0006, by: iryna.s, at: 2026-12-25T10:00:00Z }
+
+# .hub/config.yaml, the admin's
+qa:
+  - { id: qa-clients, name: Clients, checks: [web, android, ios] }
+  - { id: qa-api, name: API, checks: [backend], repo: shop/qa-api }
+```
+
+- **Cases.** QA adds, changes and removes them on the QA tab, or picks from what `/hub:cases <slug>` finds missing. `run` is `person` or `autotest`. A case changes no gate: the verdict per criterion does.
+- **Groups.** A group names the teams it checks. A group that checks the backend gives it a column in the matrix. Without groups, a feature with clients is checked on the clients only.
+- **A repository of its own.** It gets the `hub-report` job (`--qa`) through `hub connect-teams`, and no shared files. The feature of a run is its branch, `feat/<slug>`, or the variable `HUB_FEATURE` for a run after a deploy. A red latest run blocks the autotests step and waits on QA. A group that did not run yet blocks nothing.
 
 ### Releases per team
 

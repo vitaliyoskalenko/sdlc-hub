@@ -5,9 +5,9 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { type ReleaseEdit, designOf, isBinaryPath, parseScreensManifest, setScreensKey, snapshotName, splitFrontMatter, stampScreens, ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, copyItems, COPY_SOURCE, writeScope, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
+import { readCases, type ReleaseEdit, designOf, isBinaryPath, parseScreensManifest, setScreensKey, snapshotName, splitFrontMatter, stampScreens, ADOPT_RUNNERS, ADOPT_SOURCES, adoptedFeature, awaitsSignoff, stepOwnerReader, checkChange, detectFeature, figmaPageName, FIGMA_SECTIONS, isFigmaUrl, LINK_KINDS, listFeatures, nextFor, parseFeature, parseSignoffs, platformsOf, readAdoptions, recheckRole, releaseView, stageTools, verificationMatrix, type AdoptSource, copyItems, COPY_SOURCE, writeScope, type FeatureState, type Project, type StepPlan } from "@sdlc-hub/core";
 import { workingTreeSource, type OpenProject } from "@sdlc-hub/git";
-import { localTests, updateFeatureBranch, pushFeatureBranch, saveContract, teamCloneDir, unpushedCommits, saveAdoption, saveBug, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
+import { localTests, updateFeatureBranch, pushFeatureBranch, saveContract, teamCloneDir, unpushedCommits, saveAdoption, saveBug, saveCases, saveFeatureDetails, saveRelease, saveSignoff, saveStage, saveValidation, saveVerdicts, type Save, type SaveOutcome, type Saver } from "@sdlc-hub/save";
 import { readSeen, writeSeen } from "./seen.ts";
 
 export type Assistant = "claude" | "codex" | "cursor";
@@ -594,6 +594,34 @@ export async function hubBug(ctx: ToolContext, a: BugArgs): Promise<ToolResult> 
   const foundIn = ["verify", "qa-final", "autotests"].includes(s.current) ? s.current : undefined;
   const r = await saveBug({ saver: ctx.saver(l.user), project: l.project, user: l.user, slug: a.slug, bug: a, at: iso(ctx.now()), ...(foundIn ? { foundIn } : {}) });
   return outcomeText(r, `The bug "${a.title}"`);
+}
+
+export function hubCases(ctx: ToolContext, slug: string): ToolResult {
+  const l = load(ctx);
+  if (isResult(l)) return l;
+  const s = featureOrList(l, slug);
+  if ("text" in s) return s;
+  const m = verificationMatrix(l.open.view.specs, slug, platformsOf(l.project.config, s));
+  const cases = readCases(l.open.view.specs, slug);
+  const line = (c: (typeof cases)[number]) => `- ${c.id} ${c.ac ?? "no criterion"}${c.on?.length ? ` on ${c.on.join(", ")}` : ""}: ${c.title} → ${c.expect.split("\n")[0]} (${c.run === "person" ? "by hand" : `autotest${c.test ? ` ${c.test}` : ", not written"}`})`;
+  return {
+    text: [
+      `${slug} on ${m.platforms.join(", ")}.`,
+      "Criteria:",
+      ...m.criteria.map((c) => `- ${c.id}: ${c.text}${cases.some((x) => x.ac === c.id) ? "" : " · no case yet"}`),
+      cases.length ? "Cases:" : "No cases yet.",
+      ...cases.map(line),
+      ...(s.bugs.length ? ["Bugs:", ...s.bugs.map((b) => `- ${b.id} ${b.status}: ${b.title}`)] : []),
+    ].join("\n"),
+  };
+}
+
+export async function hubCasesAdd(ctx: ToolContext, slug: string, cases: unknown[]): Promise<ToolResult> {
+  const l = load(ctx);
+  if (isResult(l)) return l;
+  if (!l.state(slug)) return featureOrList(l, slug) as ToolResult;
+  const r = await saveCases({ saver: ctx.saver(l.user), project: l.project, user: l.user, slug, add: cases, at: iso(ctx.now()) });
+  return outcomeText(r, cases.length === 1 ? "The test case" : `The ${cases.length} test cases`);
 }
 
 /** My saves that are not merged yet. */

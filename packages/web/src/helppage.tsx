@@ -61,7 +61,7 @@ const KEYS: [string[], string][] = [
 const GROUPS: [string, string[]][] = [
   ["Every day", ["start", "next", "status"]],
   ["Decide", ["signoff", "return", "decide"]],
-  ["Check", ["validate", "verify", "bug", "test"]],
+  ["Check", ["validate", "cases", "verify", "bug", "test"]],
 ];
 
 const GUIDE_LINKS: { id: string; title: string; links: [to: string, label: string, hint: string][] }[] = [

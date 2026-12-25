@@ -26,6 +26,8 @@ export interface SettingsEdit {
   removeTeam?: string;
   /** MCP servers by id: set one (the whole entry), or null to remove it. */
   mcp?: Record<string, McpEdit | null>;
+  /** The whole list of QA groups. */
+  qa?: { id: string; name: string; checks: string[]; repo?: string }[];
   /** The whole list of servers, and what frees a held one. */
   servers?: { id: string; url: string; kind: (typeof SERVER_KINDS)[number]; team?: string; hold?: boolean }[];
   hold_until?: "verify" | "qa-final";
@@ -61,8 +63,17 @@ const bools = (x: unknown, keys: readonly string[], what: string): string | unde
 /** Checks an edit that came from the site; the error says what is wrong. */
 export function settingsEdit(x: unknown): SettingsEdit | string {
   if (!isObj(x)) return "Send the settings to change";
-  for (const k of Object.keys(x)) if (!["headless", "assistants", "links", "tracker", "guard", "addTeam", "editTeam", "removeTeam", "prices", "mcp", "notify", "servers", "hold_until"].includes(k)) return `${k} is not changed in Settings`;
+  for (const k of Object.keys(x)) if (!["headless", "assistants", "links", "tracker", "guard", "addTeam", "editTeam", "removeTeam", "prices", "mcp", "notify", "servers", "hold_until", "qa"].includes(k)) return `${k} is not changed in Settings`;
   if (x["hold_until"] !== undefined && x["hold_until"] !== "verify" && x["hold_until"] !== "qa-final") return "A held server is freed by the check or the final check";
+  if (x["qa"] !== undefined) {
+    if (!Array.isArray(x["qa"])) return "qa must be a list of groups";
+    for (const g of x["qa"] as unknown[]) {
+      if (!isObj(g) || typeof g["id"] !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(g["id"]) || typeof g["name"] !== "string" || !g["name"].trim()) return "A QA group needs a name";
+      if (!Array.isArray(g["checks"]) || !g["checks"].length || !g["checks"].every((t) => typeof t === "string")) return `Choose what ${g["name"]} checks`;
+      if (g["repo"] !== undefined && (typeof g["repo"] !== "string" || !/^[A-Za-z0-9._-]+$/.test(g["repo"].trim()))) return "The repository is its name in the group, such as qa-api";
+      for (const k of Object.keys(g)) if (!["id", "name", "checks", "repo"].includes(k)) return `A QA group has no ${k}`;
+    }
+  }
   if (x["servers"] !== undefined) {
     if (!Array.isArray(x["servers"])) return "servers must be a list";
     for (const s of x["servers"] as unknown[]) {
@@ -183,6 +194,13 @@ export function settingsChange(base: string, edit: SettingsEdit): Change | strin
     if (isMap(node) && isMap(old)) node.flow = old.flow ?? false;
     doc.set("tracker", node);
   }
+  if (edit.qa) {
+    if (edit.qa.length) {
+      const node = doc.createNode(edit.qa.map((g) => ({ id: g.id, name: g.name.trim(), checks: g.checks, ...(g.repo?.trim() ? { repo: `${before.git.namespace}/${g.repo.trim()}` } : {}) })));
+      if (isSeq(node)) for (const item of node.items) if (isMap(item)) item.flow = true;
+      doc.set("qa", node);
+    } else doc.delete("qa");
+  }
   if (edit.servers) {
     if (edit.servers.length) {
       const node = doc.createNode(edit.servers.map((s) => ({ id: s.id, url: s.url, kind: s.kind, ...(s.team ? { team: s.team } : {}), ...(s.hold ? { hold: true } : {}) })));
@@ -227,6 +245,13 @@ export function settingsChange(base: string, edit: SettingsEdit): Change | strin
     if (edit.removeTeam) {
       if (teams.items.length === 1) return "A project needs at least one team";
       teams.items.splice(at, 1);
+      // A QA group no longer checks it; a group that checked only this team goes too.
+      const qa = doc.get("qa");
+      if (isSeq(qa)) {
+        for (const g of qa.items) if (isMap(g)) { const c = g.get("checks"); if (isSeq(c)) c.items = c.items.filter((x) => String((x as { value?: unknown }).value ?? x) !== id); }
+        qa.items = qa.items.filter((g) => { const c = isMap(g) ? g.get("checks") : undefined; return !isSeq(c) || c.items.length > 0; });
+        if (!qa.items.length) doc.delete("qa");
+      }
       // Its servers stay on the list, for every team.
       const servers = doc.get("servers");
       if (isSeq(servers)) for (const s of servers.items) if (isMap(s) && s.get("team") === id) s.delete("team");

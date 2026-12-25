@@ -28,14 +28,14 @@ const ASSISTANT: Record<Assistant, { bins: string[]; name: string; prefix: strin
 };
 
 /** The hub's commands, with their arguments: a slug, a step id, nothing typed in by hand (no "<reason>"). */
-const VERBS = new Set(["start", "status", "next", "run", "new", "validate", "signoff", "return", "bug", "verify", "test", "decide", "release", "sync", "doctor", "connect", "adopt", "copy"]);
+const VERBS = new Set(["start", "status", "next", "run", "new", "validate", "signoff", "return", "bug", "cases", "verify", "test", "decide", "release", "sync", "doctor", "connect", "adopt", "copy"]);
 
 /** The feature a hub command is about, for the way back to it once the session ends. */
 export function commandSlug(command: string): string | undefined {
   const [verb, ...args] = command.replace(/^(\/hub:|\$hub-|\/hub-)/, "").split(" ");
   if (!verb || !args.length) return undefined;
   // run, signoff, return: the step, then the slug; the others name the slug first.
-  return ["run", "signoff", "return"].includes(verb) ? args[1] : ["next", "new", "validate", "bug", "verify", "test", "decide", "release", "status", "copy"].includes(verb) ? args[0] : undefined;
+  return ["run", "signoff", "return"].includes(verb) ? args[1] : ["next", "new", "validate", "bug", "cases", "verify", "test", "decide", "release", "status", "copy"].includes(verb) ? args[0] : undefined;
 }
 
 /** An engine stage the hub hands this person, in their clone of a team repository; or why not. */

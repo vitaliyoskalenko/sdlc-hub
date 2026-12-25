@@ -143,6 +143,8 @@ export function report(o: ReportOptions): ReportResult {
 
 export interface TestsOptions {
   team: string;
+  /** The team is a QA group: its repository has no docs/features, and a run after a deploy names the feature in HUB_FEATURE. */
+  qa?: boolean;
   cwd: string;
   specsUrl: string;
   result: "passed" | "failed";
@@ -157,8 +159,9 @@ export interface TestsOptions {
  */
 export function reportTests(o: TestsOptions): { slugs: string[]; pushed: boolean } {
   // Only a feature's own branch runs that feature's tests.
-  const feature = featureOf(o.env.CI_COMMIT_REF_NAME);
-  const slugs = feature && existsSync(join(o.cwd, "docs/features", feature)) ? [feature] : [];
+  const named = o.qa && /^[a-z0-9][a-z0-9-]*$/.test(o.env["HUB_FEATURE"] ?? "") ? o.env["HUB_FEATURE"] : undefined;
+  const feature = named ?? featureOf(o.env.CI_COMMIT_REF_NAME);
+  const slugs = feature && (o.qa || existsSync(join(o.cwd, "docs/features", feature))) ? [feature] : [];
   if (!slugs.length) return { slugs, pushed: false };
   const id = o.env.CI_PIPELINE_ID ?? o.now.replace(/\D/g, "");
   const branch = o.env.CI_COMMIT_REF_NAME;

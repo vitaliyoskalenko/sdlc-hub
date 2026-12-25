@@ -147,6 +147,17 @@ describe("hub report --tests", () => {
     const run = parseTestRun(git(specs, "show", "hub-state:features/bulk-order-export/tests/ci-web-77.json"), "t");
     expect(run.value).toEqual({ source: "ci", team: "web", result: "failed", at: "2026-10-08T10:00:00Z", url: "https://gl/shop/web-admin/-/pipelines/77", ref: "feat/bulk-order-export@abc1234" });
   });
+  it("a QA group's repository has no documents: its branch, or HUB_FEATURE after a deploy, names the feature", () => {
+    const { specs, team } = repos();
+    let id = 5;
+    const run = (env: Record<string, string>, qa = true) => reportTests({ team: "qa-api", qa, cwd: team, specsUrl: specs, result: "passed", env: { CI_PIPELINE_ID: String(id++), ...env }, now: "2026-10-08T10:00:00Z" }).slugs;
+    expect(run({ CI_COMMIT_REF_NAME: "feat/order-notes" })).toEqual(["order-notes"]);
+    expect(run({ CI_COMMIT_REF_NAME: "main", HUB_FEATURE: "order-notes" })).toEqual(["order-notes"]);
+    expect(run({ CI_COMMIT_REF_NAME: "main", HUB_FEATURE: "../x" })).toEqual([]);
+    expect(run({ CI_COMMIT_REF_NAME: "main" })).toEqual([]);
+    // A team's repository still answers for its own branch only.
+    expect(run({ CI_COMMIT_REF_NAME: "main", HUB_FEATURE: "bulk-order-export" }, false)).toEqual([]);
+  });
   it("records nothing from main or another branch: their tests are not the feature's", () => {
     const { specs, team } = repos();
     for (const branch of ["main", "hub/fanout"]) expect(reportTests({ team: "web", cwd: team, specsUrl: specs, result: "passed", env: { CI_COMMIT_REF_NAME: branch, CI_DEFAULT_BRANCH: "main", CI_PIPELINE_ID: "78" }, now: "2026-10-08T10:00:00Z" })).toEqual({ slugs: [], pushed: false });

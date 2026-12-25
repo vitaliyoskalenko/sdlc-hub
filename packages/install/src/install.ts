@@ -340,8 +340,9 @@ export async function install(a: SetupAnswers, gl: GitLab, opts: InstallOptions)
 
   // 6. One merge request per team repository that adds the hub-report job.
   const opened: string[] = [];
-  for (const t of a.teams) {
-    const id = teamId(t.name);
+  const reporting = [...a.teams.map((t) => ({ id: teamId(t.name), repo: t.repo, qa: false })), ...(a.qa ?? []).map((g) => ({ id: g.id, repo: g.repo, qa: true }))];
+  for (const t of reporting) {
+    const id = t.id;
     const path = `${group.full_path}/${t.repo.trim()}`;
     await step(`report-${id}`, `opened the ${w.changeRequest} that adds hub-report to ${path}`, async () => {
       const proj = await gl.project(path);
@@ -351,7 +352,7 @@ export async function install(a: SetupAnswers, gl: GitLab, opts: InstallOptions)
       const ci = await gl.file(proj.id, ".gitlab-ci.yml", target);
       const current = await gl.file(proj.id, HUB_REPORT_FILE, target);
       // A team that merged an earlier version of the job gets the new one; a team that has this one is done.
-      const job = hubReportJob({ specs: specsPath, team: id, stage: reportStage(ci) });
+      const job = hubReportJob({ specs: specsPath, team: id, stage: reportStage(ci), ...(t.qa ? { qa: true } : {}) });
       if (current === job && ci !== null && withInclude(ci) === ci) return { state: "skip" as const, text: `${path} already has the hub-report job` };
       if (open[0]) {
         opened.push(`${t.repo.trim()} ${w.sign}${open[0].iid}`);
@@ -371,7 +372,7 @@ export async function install(a: SetupAnswers, gl: GitLab, opts: InstallOptions)
         REPORT_BRANCH,
         target,
         "Add the hub-report job (SDLC Hub)",
-        `SDLC Hub was installed in ${specsPath}. This job publishes this team's tasks, tracker, review verdict and ${w.changeRequest} for each feature to its hub-state branch. It changes nothing in this repository.\n\nThe team lead merges it.`,
+        `SDLC Hub was installed in ${specsPath}. This job publishes this team's tasks, tracker, review verdict and ${w.changeRequest} for each feature to its hub-state branch. It changes nothing in this repository.\n\n${t.qa ? "Someone of QA" : "The team lead"} merges it.`,
       );
       opened.push(`${t.repo.trim()} ${w.sign}${mr.iid}`);
       return { link: mr.web_url };

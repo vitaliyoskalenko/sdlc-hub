@@ -300,7 +300,7 @@ async function reportCommand(f: Record<string, string>) {
   if (f["push"] === undefined) console.log(JSON.stringify(r.snapshots, null, 2));
   // The pipeline's result too, for the autotests gate: the hub job at the end of the pipeline passes --tests.
   if (f["tests"] === "passed" || f["tests"] === "failed") {
-    const t = reportTests({ team: f["team"], cwd: process.cwd(), specsUrl: f["specs-url"], result: f["tests"], env: process.env, now: new Date().toISOString().replace(/\.\d+Z$/, "Z") });
+    const t = reportTests({ team: f["team"], qa: f["qa"] !== undefined, cwd: process.cwd(), specsUrl: f["specs-url"], result: f["tests"], env: process.env, now: new Date().toISOString().replace(/\.\d+Z$/, "Z") });
     console.log(`hub-report: pipeline ${f["tests"]} · ${t.slugs.length ? t.slugs.join(", ") : "not a feature's branch, so no feature's test run"}`);
   }
 }

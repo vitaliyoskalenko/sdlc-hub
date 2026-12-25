@@ -764,3 +764,6 @@ p.limit-row{display:block} .limit-rules{display:flex;flex-direction:column;gap:8
 .rel-pick{display:flex;flex-direction:column;gap:6px} .rel-pick label{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
 #tr-text{width:100%;box-sizing:border-box}
 .rel-ver{min-width:14em}
+/* Test cases and ways of working. */
+.linkish{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;text-align:left;cursor:pointer}
+.way.later>span:first-child{opacity:.6}

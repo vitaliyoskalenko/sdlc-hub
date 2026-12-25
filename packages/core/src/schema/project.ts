@@ -108,6 +108,18 @@ export const configSchema = z
         send: z.enum(NOTIFY_SEND).optional(),
       })
       .optional(),
+    /** QA's groups: what each checks, and the repository of its own tests when it keeps them apart. */
+    qa: z
+      .array(
+        z.strictObject({
+          id: kebab,
+          name: z.string().min(1).max(60),
+          /** The teams it checks. */
+          checks: z.array(kebab).min(1, "Choose what the group checks"),
+          repo: z.string().regex(/^[^/\s]+(\/[^/\s]+)+$/, "Write the repository as group/name").optional(),
+        }),
+      )
+      .optional(),
     /** Where people test and where the product runs. Only an address: no password goes here. */
     servers: z
       .array(
@@ -153,11 +165,18 @@ export const configSchema = z
       seenRepo.set(t.repo, i);
       seenId.set(t.id, i);
     });
+    (c.qa ?? []).forEach((g, i) => {
+      if (seenId.has(g.id)) ctx.addIssue({ code: "custom", path: ["qa", i, "id"], message: `${g.id} is a team or another group already` });
+      for (const t of g.checks) if (!c.teams.some((x) => x.id === t)) ctx.addIssue({ code: "custom", path: ["qa", i, "checks"], message: `${g.name} checks the team ${t}, which is not listed` });
+      if (g.repo && (g.repo === specRepo || seenRepo.has(g.repo))) ctx.addIssue({ code: "custom", path: ["qa", i, "repo"], message: `${g.repo} belongs to a team, another group or the specifications: leave it out when the tests live with the code` });
+      seenId.set(g.id, -1);
+      if (g.repo) seenRepo.set(g.repo, -1);
+    });
     const servers = new Set<string>();
     (c.servers ?? []).forEach((s, i) => {
       if (servers.has(s.id)) ctx.addIssue({ code: "custom", path: ["servers", i, "id"], message: `Two servers are called ${s.id}` });
       servers.add(s.id);
-      if (s.team && !seenId.has(s.team)) ctx.addIssue({ code: "custom", path: ["servers", i, "team"], message: `${s.id} is for the team ${s.team}, which is not listed` });
+      if (s.team && !c.teams.some((t) => t.id === s.team)) ctx.addIssue({ code: "custom", path: ["servers", i, "team"], message: `${s.id} is for the team ${s.team}, which is not listed` });
       if (s.hold && s.kind === "production") ctx.addIssue({ code: "custom", path: ["servers", i, "hold"], message: "No feature holds production" });
     });
     const contract = c.teams.flatMap((t, i) => (t.api_contract ? [i] : []));

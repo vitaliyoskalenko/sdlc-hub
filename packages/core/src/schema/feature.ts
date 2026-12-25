@@ -133,6 +133,25 @@ export const releaseSchema = z.strictObject({
 });
 export type Release = z.output<typeof releaseSchema>;
 
+/** hub/cases/TC-0001.yaml: one thing QA checks. */
+export const testCaseSchema = z.strictObject({
+  schema_version: schemaVersion,
+  title: z.string().min(1, "Say what the case checks").max(200),
+  ac: z.string().regex(/^AC-\d+[a-z]?$/, "Write the criterion as AC-NN").optional(),
+  /** The platforms it runs on; all of them when left out. */
+  on: z.array(z.string().min(1)).optional(),
+  steps: z.string().max(4000).optional(),
+  expect: z.string().min(1, "Say what must happen").max(2000),
+  run: z.enum(["person", "autotest"]),
+  /** The autotest: its file or its address. */
+  test: z.string().max(300).optional(),
+  /** The bug it comes from. */
+  from: z.string().regex(/^BUG-\d{4,}$/).optional(),
+  by: z.string().min(1),
+  at: isoTime,
+});
+export type TestCase = z.output<typeof testCaseSchema>;
+
 /** docs/releases/<team>-<version>.yaml: what one team ships together. */
 export const teamReleaseSchema = z.strictObject({
   schema_version: schemaVersion,

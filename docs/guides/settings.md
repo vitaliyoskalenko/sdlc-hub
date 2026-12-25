@@ -160,6 +160,15 @@ The project's teams are listed on Settings. The admin:
 - **Edits** a team's name, repository, kind and test command, and chooses which team publishes the API contract (one at most). A team's id stays: features refer to it.
 - **Removes** a team. A team that people are still in is refused, with the reason: move them to another team on the Team page first. The removal leaves the team's repository and its jobs as they are.
 
+## QA groups
+
+On **Teams**, under **QA groups**. A small team needs none. Add groups when one part of QA checks the clients and another the backend API.
+
+- **Checks:** the teams whose work the group checks. A group that checks the backend gives it a column among the criteria.
+- **Keeps its tests in:** the repository it checks, or its own. After you add one with its own repository, run `node hub/cli.js connect-teams` when the change has merged. It opens the `hub-report` merge request there, and someone of QA merges it.
+
+The hub learns the feature from the branch, `feat/<slug>`. For tests that run after a deploy, set the CI variable `HUB_FEATURE` to the feature's slug. A red run stops the autotests step.
+
 ## Add a team after install
 
 On Settings, **Add a team** with its name, its repository in the group or organization, and its kind. That is a save on `config.yaml`. When it has merged, run this in your clone of `product-specs`:

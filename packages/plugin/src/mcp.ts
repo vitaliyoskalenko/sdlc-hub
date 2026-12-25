@@ -3,7 +3,7 @@
 
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { hubAdoptPlan, hubAdoptSave, hubBug, hubConnected, hubCopyPlan, hubContract, hubLink, hubNew, hubPush, hubUpdateBranch, hubDecide, hubTools, hubToolsFix, hubValidation, hubNext, hubRecord, hubQa, hubRelease, hubReleaseEdit, hubSignoff, hubStatus, hubTest, hubVerdicts, type ToolContext, type ToolResult } from "./tools.ts";
+import { hubAdoptPlan, hubAdoptSave, hubBug, hubCases, hubCasesAdd, hubConnected, hubCopyPlan, hubContract, hubLink, hubNew, hubPush, hubUpdateBranch, hubDecide, hubTools, hubToolsFix, hubValidation, hubNext, hubRecord, hubQa, hubRelease, hubReleaseEdit, hubSignoff, hubStatus, hubTest, hubVerdicts, type ToolContext, type ToolResult } from "./tools.ts";
 
 const text = (r: ToolResult) => ({ content: [{ type: "text" as const, text: r.text }], ...(r.isError ? { isError: true } : {}) });
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]*$/).describe("The feature's folder name under docs/features, for example tasks-issues");
@@ -116,6 +116,43 @@ export function createHubMcp(ctx: ToolContext, version = "0.0.0"): McpServer {
       annotations: { destructiveHint: false },
     },
     async (a) => text(await hubBug(ctx, a)),
+  );
+
+  server.registerTool(
+    "hub_cases",
+    {
+      title: "Test cases of a feature",
+      description: "The criteria, the platforms, the test cases there are and the bugs. Reads files and changes nothing.",
+      inputSchema: z.object({ slug }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ slug: s }) => text(hubCases(ctx, s)),
+  );
+
+  server.registerTool(
+    "hub_cases_add",
+    {
+      title: "Add test cases",
+      description: "Adds QA's test cases to the feature as hub/cases/TC-NNNN.yaml, all in one merge request in the person's name. Call it only after the person confirmed the cases.",
+      inputSchema: z.object({
+        slug,
+        cases: z
+          .array(
+            z.object({
+              title: z.string().min(1).describe("What it checks"),
+              ac: z.string().optional().describe("The criterion, for example AC-04"),
+              on: z.array(z.string()).optional().describe("The platforms; all of them when left out"),
+              steps: z.string().optional(),
+              expect: z.string().min(1).describe("What must happen"),
+              run: z.enum(["person", "autotest"]),
+              from: z.string().optional().describe("The bug it comes from, for example BUG-0006"),
+            }),
+          )
+          .min(1),
+      }),
+      annotations: { destructiveHint: false },
+    },
+    async ({ slug: s, cases }) => text(await hubCasesAdd(ctx, s, cases)),
   );
 
   server.registerTool(

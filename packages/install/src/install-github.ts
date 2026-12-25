@@ -207,12 +207,12 @@ export async function installGitHub(a: SetupAnswers, gh: GitHub, opts: InstallOp
   await step("token", `added a deploy key to ${org}/${name} and stored its private half as ${KEY_SECRET} in each team repository`, async () => {
     const keys = await gh.deployKeys(org, name);
     const missing = [];
-    for (const t of a.teams) if (!(await gh.repoSecret(org, t.repo.trim(), KEY_SECRET))) missing.push(t.repo.trim());
+    for (const t of [...a.teams, ...(a.qa ?? [])]) if (!(await gh.repoSecret(org, t.repo.trim(), KEY_SECRET))) missing.push(t.repo.trim());
     if (keys.some((k) => k.title.startsWith(KEY_TITLE) && !k.read_only) && !missing.length) return { state: "skip" as const, text: `${org}/${name} has its deploy key, and every team repository the secret` };
     // A new team repository needs the private key, which is not kept anywhere: make a new key for all of them.
     const key = newDeployKey();
     await gh.addDeployKey(org, name, `${KEY_TITLE} ${new Date().toISOString().slice(0, 10)}`, key.publicKey, false);
-    for (const t of a.teams) await gh.setRepoSecret(org, t.repo.trim(), KEY_SECRET, key.privateKey);
+    for (const t of [...a.teams, ...(a.qa ?? [])]) await gh.setRepoSecret(org, t.repo.trim(), KEY_SECRET, key.privateKey);
   });
   left.push(`The deploy key on ${org}/${name} can write any branch but main; remove older "${KEY_TITLE}" keys once team CI uses the newest`);
 
@@ -235,8 +235,9 @@ export async function installGitHub(a: SetupAnswers, gh: GitHub, opts: InstallOp
 
   // 6. One pull request per team repository with the hub-report workflow.
   const opened: string[] = [];
-  for (const t of a.teams) {
-    const id = teamId(t.name);
+  const reporting = [...a.teams.map((t) => ({ id: teamId(t.name), repo: t.repo, qa: false })), ...(a.qa ?? []).map((g) => ({ id: g.id, repo: g.repo, qa: true }))];
+  for (const t of reporting) {
+    const id = t.id;
     const repo = t.repo.trim();
     await step(`report-${id}`, `opened the ${w.changeRequest} that adds the hub-report and hub-fanout workflows to ${org}/${repo}`, async () => {
       const r = await gh.repo(org, repo);
@@ -245,7 +246,7 @@ export async function installGitHub(a: SetupAnswers, gh: GitHub, opts: InstallOp
       await gh.allowActionsPullRequests(org, repo).catch(() => left.push(`Allow GitHub Actions to create pull requests in ${org}/${repo} (Settings, Actions, General), or the organization's policy: hub-fanout needs it`));
       const flows = (await gh.workflows(org, repo)).filter((f) => f.state === "active" && !/hub-(report|fanout)\.yml$/.test(f.path)).map((f) => f.name);
       const host = new URL(web).host;
-      const files = { [REPORT_WORKFLOW]: hubReportWorkflow({ specs: `${org}/${name}`, team: id, workflows: flows, host }), [FANOUT_WORKFLOW]: hubFanoutWorkflow({ specs: `${org}/${name}`, team: id, host }) };
+      const files = { [REPORT_WORKFLOW]: hubReportWorkflow({ specs: `${org}/${name}`, team: id, workflows: flows, host, ...(t.qa ? { qa: true } : {}) }), ...(t.qa ? {} : { [FANOUT_WORKFLOW]: hubFanoutWorkflow({ specs: `${org}/${name}`, team: id, host }) }) };
       const has = async (ref: string) => (await Promise.all(Object.entries(files).map(async ([p, t]) => (await gh.file(org, repo, p, ref)) === t))).every(Boolean);
       if (await has(r.default_branch)) return { state: "skip" as const, text: `${org}/${repo} already has the hub workflows` };
       const pending = (await gh.openPulls(org, repo, REPORT_BRANCH))[0];

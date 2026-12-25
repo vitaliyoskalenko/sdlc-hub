@@ -8,7 +8,7 @@ import { api, type FeatureDetail, type OpenQuestion } from "./api.ts";
 import { answersFor } from "./answer-match.ts";
 import { hubCmd } from "./text.ts";
 import { PendingList, useAction, usePending } from "./saves.tsx";
-import { InlineText, hostFileUrl, personName, Pill, useApp } from "./ui.tsx";
+import { Info, InlineText, hostFileUrl, personName, Pill, useApp } from "./ui.tsx";
 
 /** Where a group of questions comes from, with a link to read it, and who settles them. */
 function Source({ detail, from, file = "sad.md" }: { detail: FeatureDetail; from: string; file?: string }) {
@@ -175,7 +175,7 @@ function Settle({ detail, q }: { detail: FeatureDetail; q: OpenQuestion }) {
             <button type="button" class="btn pri" data-send-settle={q.text} disabled={!outcome.trim() || busy || (split && work === null)} onClick={() => void send()}>
               Save to feat/{slug}
             </button>
-            <span class="reason">{busy ? "Pushing…" : split && work === null && outcome.trim() ? "Say whether it asks for work." : `Changes this row of sad.md in ${team?.name ?? q.from}'s repository and pushes feat/${slug} in your name. If it changes a decision, update its ADR through the assistant too.`}</span>
+            <span class="reason">{busy ? "Pushing…" : split && work === null && outcome.trim() ? "Say whether it asks for work." : `Pushed to feat/${slug} in your name.`} <Info label="What is saved">It changes this row of sad.md in {team?.name ?? q.from}'s repository. If it changes a decision, update its ADR through the assistant too.</Info></span>
           </div>
           {problem && (
             <div class="problem" role="alert">

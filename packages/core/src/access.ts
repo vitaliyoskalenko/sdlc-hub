@@ -76,7 +76,7 @@ export const DEFAULT_ROLE_RULES: Record<BuiltinRole, string[]> = {
   designer: ["docs/design-system.md", `${F}/ux-flows.md`, `${F}/screens.md`, `${F}/design/**`, `${F}/screens.pen`, `${F}/hub/feature.yaml#keys:links.figma`, `${F}/hub/signoffs.yaml`, "docs/adopt/figma.*"],
   // task-checks.yaml: the lead's check of a task a developer did, and the developer's "check it again".
   dev: [`${F}/hub/bugs/*.md#front:status`, `${F}/hub/signoffs.yaml`, `${F}/hub/task-checks.yaml`, `${F}/hub/assignments.yaml`, `${F}/hub/builds.yaml`, HOLDS],
-  qa: [`${F}/test-plan.md`, `${F}/spec.md#Test plan`, `${F}/hub/bugs/**`, `${F}/hub/verification.yaml`, `${F}/hub/signoffs.yaml`, HOLDS],
+  qa: [`${F}/test-plan.md`, `${F}/spec.md#Test plan`, `${F}/hub/bugs/**`, `${F}/hub/cases/**`, `${F}/hub/verification.yaml`, `${F}/hub/signoffs.yaml`, HOLDS],
   ops: [`${F}/hub/release.yaml#keys:!go`, `${F}/hub/signoffs.yaml`, `${F}/hub/builds.yaml`, HOLDS, RELEASES],
 };
 

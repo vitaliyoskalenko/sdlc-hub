@@ -536,6 +536,56 @@ test.describe.serial("saves from the site", () => {
     await expect(page).toHaveURL(/\/releases\?/, { timeout: 20_000 });
   });
 
+  test("QA adds a test case, changes it and removes it; the admin adds a QA group with its own repository", async ({ page }) => {
+    await page.goto(`${DEMO}/features/tasks-issues/qa?as=iryna.s`);
+    await expect(page.locator("#cases-bare")).toContainText("AC-03");
+    await page.click("#cases-ask");
+    await expect(page.locator("#cases-command")).toContainText("/hub:cases tasks-issues");
+    await page.click("#case-add");
+    await page.fill("#tc-title", "Assign the same person twice");
+    await expect(page.locator("#tc-save")).toBeDisabled();
+    await page.fill("#tc-expect", "One notification");
+    await page.selectOption("#tc-ac", "AC-03");
+    await page.selectOption("#tc-run", "autotest");
+    await page.click("#tc-save");
+    const added = page.locator('[data-case="TC-0003"]');
+    await expect(added).toContainText("To write", { timeout: 20_000 });
+    await expect(page.locator("#cases-bare")).not.toContainText("AC-03");
+    await added.locator("button").click();
+    await page.fill("#tc-test", "e2e/assign.spec.ts");
+    await page.click("#tc-save");
+    await expect(added.locator(".pill")).toHaveText("Autotest", { timeout: 20_000 });
+    await added.locator("button").click();
+    await page.click("#tc-remove");
+    await expect(added).toHaveCount(0, { timeout: 20_000 });
+    // A developer reads a case and changes nothing.
+    await page.goto(`${DEMO}/features/tasks-issues/qa?as=petro.v`);
+    await expect(page.locator("#case-add")).toHaveCount(0);
+    await page.locator('[data-case="TC-0001"] button').click();
+    await expect(page.locator("#tc-title")).toBeDisabled();
+
+    await page.goto(`${DEMO}/settings?tab=teams&as=nazar.t`);
+    await page.click("#qa-add");
+    await page.fill("#qg-name", "API");
+    await page.check('[data-checks="backend"]');
+    await page.selectOption("#qg-where", "own");
+    await page.fill("#qg-repo", "qa-api");
+    await page.click("#qg-save");
+    await expect(page.locator("#qa-next")).toContainText("connect-teams");
+    await expect(page.locator('[data-qa-group="qa-api"]')).toContainText("shop/qa-api", { timeout: 20_000 });
+    // The group that checks the backend gives it a column, and its repository a line among the runs.
+    await page.goto(`${DEMO}/features/tasks-issues/qa?as=iryna.s`);
+    await expect(page.locator("#matrix th").last()).toHaveText("backend");
+    await expect(page.locator("#qa")).toContainText("QA API");
+    await page.goto(`${DEMO}/settings?tab=teams&as=nazar.t`);
+    await page.click('[data-edit-qa="qa-api"]');
+    await page.click("#qg-remove");
+    await expect(page.locator('[data-qa-group="qa-api"]')).toHaveCount(0, { timeout: 20_000 });
+    await page.goto(`${DEMO}/settings?tab=assistants&as=nazar.t`);
+    await expect(page.locator('[data-way="sdd"]')).toHaveAttribute("data-state", "used");
+    await expect(page.locator('#ways [data-state="later"]')).toHaveCount(4);
+  });
+
   test("the admin moves the messages to Discord: the page names the variable, asks for no address, and saves", async ({ page }) => {
     await page.goto(`${DEMO}/settings?as=nazar.t`);
     const row = page.locator('[data-tool-kind="notify"]');

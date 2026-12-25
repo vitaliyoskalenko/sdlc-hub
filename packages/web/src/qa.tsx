@@ -5,9 +5,10 @@ import { useState } from "preact/hooks";
 import type { FeatureDetail, VerdictRecord } from "./api.ts";
 import { SignoffBox, PendingList, useAction, usePending } from "./saves.tsx";
 import { passWhyOf } from "./feature.tsx";
+import { Cases } from "./cases.tsx";
 import { WhereToTest } from "./servers.tsx";
 import { RunResult } from "./task.tsx";
-import { Pill, StatusPill, teamName, useApp } from "./ui.tsx";
+import { Info, Pill, StatusPill, teamName, useApp } from "./ui.tsx";
 
 const SEVERITY: Record<string, string> = { critical: "bad", high: "bad", medium: "warn", low: "mute" };
 const BUG_STATUS: Record<string, string> = { open: "bad", fixing: "warn", retest: "info", closed: "ok", rejected: "mute" };
@@ -41,7 +42,10 @@ export function QA({ detail }: { detail: FeatureDetail }) {
   const { matrix, decisions } = detail.qa;
   const steps = ["verify", "autotests", "qa-final"].map((id) => ({ id, st: stepOf(detail, id) }));
   const owner = (id: string) => detail.awaiting.includes(id) && (stepOf(detail, id)?.signers ?? stepOf(detail, id)?.waitingOn ?? []).includes(me.user);
-  const latestCi = detail.state.teams.map((t) => ({ team: t.id, run: [...detail.state.testRuns].filter((r) => r.team === t.id && r.source === "ci").sort((a, b) => (a.at < b.at ? -1 : 1)).at(-1) }));
+  // The teams, and the QA groups that keep tests of these teams in their own repository.
+  const groups = (project.qaGroups ?? []).filter((g) => g.repo && g.checks.some((c) => detail.state.teams.some((t) => t.id === c)));
+  const nameOf = (id: string) => groups.find((g) => g.id === id)?.name.replace(/^/, "QA ") ?? teamName(project, id);
+  const latestCi = [...detail.state.teams.map((t) => t.id), ...groups.map((g) => g.id)].map((id) => ({ team: id, run: [...detail.state.testRuns].filter((r) => r.team === id && r.source === "ci").sort((a, b) => (a.at < b.at ? -1 : 1)).at(-1) }));
 
   // The newest run of each team and source shows; the earlier ones fold away.
   const runs = [...detail.state.testRuns].sort((a, b) => (a.at < b.at ? 1 : -1));
@@ -51,7 +55,7 @@ export function QA({ detail }: { detail: FeatureDetail }) {
   const runRow = (r: (typeof runs)[number], k: number) => (
     <tr key={k} data-run={r.source}>
       <td class="nw">{r.source === "ci" ? (r.url ? <a href={r.url} target="_blank" rel="noopener noreferrer">CI ↗</a> : "CI") : `local${r.user ? ` · ${r.user}` : ""}`}</td>
-      <td class="nw">{teamName(project, r.team)}</td>
+      <td class="nw">{nameOf(r.team)}</td>
       <td class="nw">
         <RunResult run={r} />
       </td>
@@ -78,19 +82,23 @@ export function QA({ detail }: { detail: FeatureDetail }) {
       <section>
         <h2>Criteria by platform</h2>
         <Criteria detail={detail} qa={qa} />
-        <p class="muted">{matrix.complete ? "Every criterion passes or does not apply on every platform: QA can sign off verify." : `Still open: ${matrix.open.length} of ${matrix.criteria.length * matrix.platforms.length} cells.`} The newest verdict of a cell counts; earlier ones stay in hub/verification.yaml. A pass older than a bug on the same criterion is checked again.</p>
+        <p class="muted">{matrix.complete ? "Every criterion passes or does not apply on every platform: QA can sign off verify." : `Still open: ${matrix.open.length} of ${matrix.criteria.length * matrix.platforms.length} cells.`} <Info label="How verdicts count"><span>The newest verdict of a cell counts; earlier ones stay in <code>hub/verification.yaml</code>.</span><span>A pass older than a bug on the same criterion is checked again.</span></Info></p>
         {!qa && <p class="reason">QA records the verdicts, with /hub:verify in the assistant or here.</p>}
         {owner("verify") && <SignoffBox slug={slug} step="verify" detail={detail} passWhy={passWhyOf("verify", detail)} />}
       </section>
 
+      <Cases detail={detail} />
+
       <Bugs detail={detail} />
 
       <section>
-        <h2>Test runs</h2>
+        <h2>
+          Test runs <Info label="Which runs count">The autotests step counts only the latest CI run of each repository. A run on somebody's machine is shown as local.</Info>
+        </h2>
         <div class="row">
           {latestCi.map(({ team, run }) => (
             <span class="row" key={team}>
-              {teamName(project, team)} {run ? <RunResult run={run} /> : <Pill kind="mute">no CI run</Pill>}
+              {nameOf(team)} {run ? <RunResult run={run} /> : <Pill kind="mute">no CI run</Pill>}
             </span>
           ))}
         </div>
@@ -120,7 +128,6 @@ export function QA({ detail }: { detail: FeatureDetail }) {
             </div>
           </details>
         )}
-        <p class="muted">The autotests gate counts only the latest CI run of every team repository. Local runs (/hub:test) are shown with the label local.</p>
       </section>
 
       <section>
@@ -256,7 +263,7 @@ function Criteria({ detail, qa }: { detail: FeatureDetail; qa: boolean }) {
                 Clear
               </button>
             )}
-            <span class="reason">{waiting ? "Waiting for your last verdicts to merge" : reason || (verdicts.length ? "Saved together, in one merge request." : "Mark what you checked, on as many rows as you like, and save once.")}</span>
+            <span class="reason">{waiting ? "Waiting for your last verdicts to merge" : reason || (verdicts.length ? "Saved together, in one merge request." : "Mark what you checked, then save once.")}</span>
           </div>
           {problem}
           <PendingList saves={pending} />
@@ -369,7 +376,7 @@ function Bugs({ detail }: { detail: FeatureDetail }) {
       )}
       {problem}
       <PendingList saves={pending} />
-      <p class="muted">QA changes everything in a bug; the team that owns it changes its status. Each change is a merge request in your name.</p>
+      <p class="muted">QA changes a bug; its team changes only the status.</p>
     </section>
   );
 }

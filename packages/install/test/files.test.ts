@@ -186,6 +186,10 @@ describe("the MCP servers in config.yaml at install", () => {
     expect(c.tracker).toEqual({ type: "taskme", mirror_bugs: false, mirror_tasks: true });
     expect(Object.keys(c.mcp!)).toEqual(["taskme", "gitlab", "playwright"]);
     expect(answersOf(c).tracker).toEqual(a.tracker);
+    // A QA group with a repository of its own gets the report job there.
+    const ns = c.git.namespace;
+    expect(answersOf({ ...c, qa: [{ id: "qa-api", name: "API", checks: [c.teams[0]!.id], repo: `${ns}/qa-api` }, { id: "qa-ui", name: "UI", checks: [c.teams[0]!.id] }] }).qa).toEqual([{ id: "qa-api", name: "API", repo: "qa-api" }]);
+    expect(hubReportJob({ specs: "shop/product-specs", team: "qa-api", stage: ".post", qa: true })).toContain("--push --qa --tests passed");
   });
 
   it("are the ones chosen, those that fit the host only, and none when none", () => {

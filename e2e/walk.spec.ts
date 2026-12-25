@@ -589,7 +589,7 @@ test("a team's developer settles an open item of its design from the Questions t
   await expect(send).toBeDisabled();
   await group.locator("textarea").fill("The Security Lead holds the key; partners get a new one by email a week ahead");
   await expect(send).toBeEnabled();
-  await expect(group).toContainText("pushes feat/order-webhooks in your name");
+  await expect(group).toContainText("Pushed to feat/order-webhooks in your name");
   // The demo has no clone of the backend repository with a remote: the save says so, and nothing changes.
   await send.click();
   await expect(group.locator('[role="alert"]')).toContainText(/backend/);

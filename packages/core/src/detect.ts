@@ -565,12 +565,17 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
       case "tests-ci-green": {
         const latest = teamIds.map((id) => testRuns.filter((r) => r.team === id && r.source === "ci").sort(byTime).at(-1));
         const red = latest.flatMap((r, i) => (r?.result === "failed" ? [teamIds[i]!] : []));
+        // A QA group's own tests of these teams: a red run stops the gate; a group that did not run them yet does not.
+        for (const g of qaRepos) if (testRuns.filter((r) => r.team === g.id && r.source === "ci").sort(byTime).at(-1)?.result === "failed") red.push(g.id);
         if (red.length) return { level: "partial", blocked: `The latest CI run is red in ${red.join(", ")}` };
         const green = latest.filter((r) => r?.result === "passed").length;
         return { level: green === teamIds.length ? "full" : green ? "partial" : "none" };
       }
     }
   }
+
+  /** The groups of QA with a repository of their own that check a team of this feature. */
+  const qaRepos = (config.qa ?? []).filter((g) => g.repo && g.checks.some((t) => teamIds.includes(t)));
 
   function releaseEval(what: string): Eval {
     switch (what) {
@@ -905,7 +910,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
         })
       : [];
   states.forEach((s, i) => {
-    if (s.status === "blocked" && !impliesProgress(i) && redCi.length) s.waitingOn = redCi.flatMap((x) => (x.lead ? [x.lead] : []));
+    if (s.status === "blocked" && !impliesProgress(i)) s.waitingOn = redCi.length ? redCi.flatMap((x) => (x.lead ? [x.lead] : [])) : peopleWithRole("qa");
   });
   const released = states.at(-1)?.status === "done";
   const current = released ? "released" : lastActive?.id ?? states.find((s) => s.status === "ready")?.id ?? states.find((s) => s.status === "todo")?.id ?? "released";

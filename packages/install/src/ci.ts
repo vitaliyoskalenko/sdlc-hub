@@ -15,8 +15,8 @@ export const HUB_REPORT_FILE = "ci/hub-report.gitlab-ci.yml";
  * credential; it goes to git through its environment, never on a command line. HUB_GIT_URL overrides the server
  * address for runners that reach GitLab under another name. The hub's job may fail without turning the pipeline red.
  */
-export function hubReportJob(opts: { specs: string; team: string; stage: string }): string {
-  const run = 'node /tmp/hub-specs/hub/cli.js report --team "$HUB_TEAM" --specs-url "$HUB_GIT_BASE/$HUB_SPECS.git" --push';
+export function hubReportJob(opts: { specs: string; team: string; stage: string; /** The repository is a QA group's: only its test results are published. */ qa?: boolean }): string {
+  const run = 'node /tmp/hub-specs/hub/cli.js report --team "$HUB_TEAM" --specs-url "$HUB_GIT_BASE/$HUB_SPECS.git" --push' + (opts.qa ? " --qa" : "");
   const job = (name: string, stage: string, when: string, result: string) => `${name}:
   extends: .sdlc-hub
   stage: ${stage}

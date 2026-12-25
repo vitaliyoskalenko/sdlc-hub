@@ -1,6 +1,6 @@
 // The site's actions: a sign-off or a return of a gate, through the same save the plugin uses.
 
-import { catchUpMain, checkEdit, contractDrift, createSaver, editTeamFile, saveContract, saveDocumentEdit, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveBuild, saveHold, saveTeamRelease, saveLimits, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
+import { catchUpMain, checkEdit, contractDrift, createSaver, editTeamFile, saveContract, saveDocumentEdit, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveBuild, saveCases, saveHold, saveTeamRelease, saveLimits, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
 import type { ActionHandler } from "@sdlc-hub/server";
 import { settleChecklistItem, settleSadItem, type BugInput } from "@sdlc-hub/core";
 import type { HeadlessRun } from "./headless.ts";
@@ -162,6 +162,7 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         "/limits": () => saveLimits({ saver: s, project: ctx.project, user, team: b["team"], rules: b["rules"], noSkip: b["no_skip"] }),
         "/server": () => saveHold({ saver: s, project: ctx.project, user, server: b["server"], feature: b["feature"], tester: b["tester"], at }),
         "/team-release": () => saveTeamRelease({ saver: s, project: ctx.project, user, id: b["id"], edit: b["edit"], at }),
+        "/cases": () => saveCases({ saver: s, project: ctx.project, user, slug: b["slug"], add: b["add"], ...(b["id"] !== undefined ? { id: b["id"], edit: b["edit"] } : {}), at }),
         "/build": () => saveBuild({ ...feature, build: b["build"] }),
         "/verdicts": () => saveVerdicts({ ...feature, verdicts: b["verdicts"] }),
         "/bug": () => {

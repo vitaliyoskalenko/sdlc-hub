@@ -6,7 +6,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, type FeatureDetail } from "./api.ts";
 import { PendingList, useAction, usePending } from "./saves.tsx";
-import { listOf, useApp } from "./ui.tsx";
+import { Info, listOf, useApp } from "./ui.tsx";
 
 export function ContractCard({ detail, step }: { detail: FeatureDetail; step: string }) {
   const { me, session, project, savesEnabled, savesWhy, version } = useApp();
@@ -74,7 +74,7 @@ export function ContractCard({ detail, step }: { detail: FeatureDetail; step: st
               Push only
             </button>
           </div>
-          <span class="reason">{why ?? `Your commits are only in your clone of ${contract!.repo}. This pushes feat/${slug} from your clone, with your git access and never with force, then opens the merge request from what the remote has. If the push fails, nothing is opened.`}</span>
+          <span class="reason">{why ?? `Your commits are only in your clone: this pushes feat/${slug} first.`} <Info label="What it does">It pushes from your clone of {contract!.repo} with your git access, never with force, then opens the merge request. If the push fails, nothing is opened.</Info></span>
         </>
       ) : (
         <div class="row">

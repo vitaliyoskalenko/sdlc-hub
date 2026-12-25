@@ -36,6 +36,13 @@ One feature (`order-notes`, size M, standard route, a backend and a web team) we
 - **Cursor.** Its CLI reads `.cursor/cli.json`; whether deny wins over allow, and whether the file replaces a person's own list, is to check first.
 - **Projects that never open the page have no restrictions.** Setup does not offer them yet.
 
+## Test cases, QA groups and ways of working (revision 104)
+
+- **A QA group's repository** did not report from a real GitLab or GitHub yet: `hub-report --qa` and `HUB_FEATURE` are tested on local repositories only.
+- **`/hub:cases` did not run in a real assistant yet.**
+- **People are not in a group.** Any QA fills any column and gives the final check. Naming who is in which group, and a sign-off for each, is not built.
+- **Adapters for Spec Kit, OpenSpec, BMAD Method and Superpowers** are not written. What each covers is a short description, to check against its documentation first.
+
 ## Releases per team (revision 103)
 
 - **Not built:** release notes in several languages, a feature switch that turns a part on for all teams at once, a rule that the backend goes out before the apps, and a reason for a lower percent.

@@ -2,6 +2,28 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-12-25: Revision 104, test cases, QA groups and the ways of working
+
+### Test cases are files QA adds by hand or with the assistant
+- **Decision:** `hub/cases/TC-NNNN.yaml`, one file for each case. `/hub:cases` proposes the missing ones, and the person picks. Cases change no gate.
+- **Why:** The owner asked that QA can add cases both ways. The engine's `test-plan.md` stays the engine's document; a file for each case has its own history and does not conflict with it.
+- **By:** Owner (the need); proposed (the form).
+
+### QA can be several groups, each with its own repository
+- **Decision:** `qa:` in `config.yaml` names the groups, the teams each checks and, if it has one, its test repository. A red run there blocks the autotests step; a missing run does not.
+- **Why:** In many companies one QA department checks the clients and another the backend API. If a missing run blocked, a group with no test for a feature would stop it for ever.
+- **By:** Owner (the need); proposed (the rule).
+
+### Other ways of working are listed, not offered
+- **Decision:** Settings lists Spec Kit, OpenSpec, BMAD Method and Superpowers in grey, as needing an adapter.
+- **Why:** The owner wants people to see they are possible. None was tried with the hub.
+- **By:** Owner.
+
+### Home, Help and Your guide are shorter
+- **Decision:** Connecting tools is one line on Home and a dialog. Help is a search and a few doors. Your guide is opened from Help, not from the side panel. Longer explanations are behind an "i".
+- **Why:** The owner found the pages too long for people.
+- **By:** Owner.
+
 ## 2026-12-25: Revision 103, releases per team
 
 ### Each team ships its own release

@@ -233,6 +233,8 @@ mcp:
   gitlab: { url: "https://gitlab.example.com/api/v4/mcp", roles: [dev, qa, pm, ops], purpose: "Merge requests, pipelines and issues" }
   playwright: { command: npx, args: ["@playwright/mcp@latest"], roles: [qa, dev], steps: [implement, verify, qa-final], purpose: "A browser for checking the feature on staging" }
 notify: { to: slack, channel: "#product-hub" }
+qa:
+  - { id: qa-clients, name: Clients, checks: [web, android, ios] }
 servers:
   - { id: dev-1, url: "https://dev-1.shop.example", kind: dev, team: web, hold: true }
   - { id: dev-2, url: "https://dev-2.shop.example", kind: dev, team: web, hold: true }
@@ -292,6 +294,8 @@ export function demoFixture(): Fixture {
       hubState[`features/${slug}/tests/run-${i + 1}.json`] = testRun(team, source as "ci" | "local", failed, at, passed, ref);
     });
     owners(slug, main, authors);
+    main[`docs/features/${slug}/hub/cases/TC-0001.yaml`] = "schema_version: 1\ntitle: A support agent without access to the order sees no tasks\nac: AC-04\nsteps: |-\n  1. Sign in as a support agent\n  2. Open an order of another department\nexpect: The task block is not on the page\nrun: autotest\ntest: e2e/tasks-access.spec.ts\nfrom: BUG-0012\nby: iryna.s\nat: 2026-10-05T12:00:00Z\n";
+    main[`docs/features/${slug}/hub/cases/TC-0002.yaml`] = "schema_version: 1\ntitle: The task stays on the order after the order is edited\nac: AC-01\nexpect: The task is still linked to the order\nrun: person\nby: iryna.s\nat: 2026-10-02T12:00:00Z\n";
     // QA tests it on dev-2, and the apps came as links.
     main["docs/servers/dev-2.yaml"] = "schema_version: 1\nfeature: tasks-issues\nby: petro.v\ntester: iryna.s\nat: 2026-10-05T11:00:00Z\n";
     main[`docs/features/${slug}/hub/builds.yaml`] =

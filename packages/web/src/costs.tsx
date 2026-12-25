@@ -5,7 +5,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, type Costs as CostsData, type FeatureDetail, type Tokens } from "./api.ts";
 import { PendingList, useAction, usePending } from "./saves.tsx";
-import { personName, useApp } from "./ui.tsx";
+import { Info, personName, useApp } from "./ui.tsx";
 
 const total = (t: Tokens) => t.input + t.cache_write_5m + t.cache_write_1h + t.cache_read + t.output;
 const mtok = (n: number) => `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M`;
@@ -104,7 +104,7 @@ export function Costs({ detail }: { detail: FeatureDetail }) {
         ) : (
           <p class="muted">No step of this feature had three people or more this month.</p>
         )}
-        <p class="muted">Only steps that three people or more worked on are shown, so a total never shows one person. Estimates per step come from estimate_tokens_m in .hub/flow.yaml, set by the admin.</p>
+        <p class="muted">Steps of three people or more. <Info label="Why some steps are missing"><span>With fewer people a total would show what one person spent.</span><span>The admin sets the estimate of each step, <code>estimate_tokens_m</code> in <code>.hub/flow.yaml</code>.</span></Info></p>
       </section>
 
       {data.perPerson && (

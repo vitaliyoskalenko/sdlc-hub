@@ -32,11 +32,15 @@ export const parseVerification = (text: string, file: string) => parseYaml(verif
 
 export const verificationPath = (slug: string) => `docs/features/${slug}/hub/verification.yaml`;
 
-/** The platforms a feature is verified on: the kinds of its client teams, or of all its teams when it has none. */
+/**
+ * The platforms a feature is verified on: the kinds of its client teams, or of all its teams when it has none. A QA
+ * group that checks the backend adds it as a platform of its own.
+ */
 export function platformsOf(config: Config, state: FeatureState): string[] {
   const kinds = state.teams.map((t) => config.teams.find((c) => c.id === t.id)?.kind).filter((k): k is NonNullable<typeof k> => !!k);
   const clients = kinds.filter((k) => k !== "backend" && k !== "other");
-  return [...new Set(clients.length ? clients : kinds.length ? kinds : ["other"])];
+  const own = state.teams.filter((t) => config.qa?.some((g) => g.checks.includes(t.id))).flatMap((t) => config.teams.find((c) => c.id === t.id)?.kind ?? []);
+  return [...new Set(clients.length ? [...clients, ...own] : kinds.length ? kinds : ["other"])];
 }
 
 export interface Matrix {

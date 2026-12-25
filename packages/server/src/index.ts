@@ -8,7 +8,7 @@ import { costOf, decryptWith, DEFAULT_PRICES, PRICES_AS_OF, usageRecordSchema, t
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, resolve, sep } from "node:path";
-import { featureReleases, itemOf, notesFrom, releasable, releasedBy, releasersOf, teamReleases, watchEndOf, holdOf, holdUntil, readBuilds, type Config, loadLimits, MESSENGER, NOTIFY_STATE, parseNotifyState, adoptReportPath, contentHash, designOf, type FeatureDesign, type Signoff, editScope, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
+import { readCases, featureReleases, itemOf, notesFrom, releasable, releasedBy, releasersOf, teamReleases, watchEndOf, holdOf, holdUntil, readBuilds, type Config, loadLimits, MESSENGER, NOTIFY_STATE, parseNotifyState, adoptReportPath, contentHash, designOf, type FeatureDesign, type Signoff, editScope, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
 
 export interface OpenedProject {
   root: string;
@@ -344,6 +344,8 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         tracker: config.tracker,
         // The messenger, and how the last messages went; the address itself is only in the host's CI.
         notify: notifyOf(opened, config),
+        // The groups of QA.
+        qaGroups: config.qa ?? [],
         // The servers, each with the feature that holds it now.
         servers: (config.servers ?? []).map((x) => ({ ...x, held: heldNow(opened, config, x.id) })),
         holdUntil: holdUntil(config),
@@ -473,6 +475,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
           qa: { matrix: verificationMatrix(opened.view.specs, slug, platforms), decisions: signoffs.filter((e) => ["verify", "qa-final", "accept"].includes(e.step)) },
           release: { ...rel, watchEnds, now: opened.view.now },
           builds: readBuilds(opened.view.specs, slug),
+          cases: readCases(opened.view.specs, slug),
           // Which release takes it out in each team; null until a team release names it.
           teamReleases: featureReleases(opened.view.specs, slug)?.map((p) => ({ team: p.team, releasers: releasersOf(project.config, project.roles, p.team), ...(p.release ? { release: { id: p.release.id, version: p.release.version, stage: p.release.rollout?.stage ?? 0, ...(p.release.sent ? { sent: p.release.sent } : {}) } } : {}) })) ?? null,
         });

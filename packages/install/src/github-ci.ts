@@ -173,7 +173,7 @@ jobs:
  * hub-state of product-specs, through a deploy key of product-specs kept as the secret HUB_STATE_KEY. A repository
  * with no workflows of its own reports on every push, as passed.
  */
-export function hubReportWorkflow(opts: { specs: string; team: string; workflows: string[]; host?: string }): string {
+export function hubReportWorkflow(opts: { specs: string; team: string; workflows: string[]; host?: string; qa?: boolean }): string {
   const host = opts.host ?? "github.com";
   const trigger = opts.workflows.length
     ? `  workflow_run:\n    workflows: [${opts.workflows.map((w) => JSON.stringify(w)).join(", ")}]\n    types: [completed]`
@@ -213,7 +213,7 @@ jobs:
           CI_DEFAULT_BRANCH: \${{ github.event.repository.default_branch }}
           CI_COMMIT_SHA: ${sha}
           CI_PIPELINE_ID: ${runId}
-          CI_PIPELINE_URL: ${runUrl}
+          CI_PIPELINE_URL: ${runUrl}${opts.qa ? "\n          HUB_FEATURE: ${{ vars.HUB_FEATURE }}" : ""}
           GH_TOKEN: \${{ github.token }}
         run: |
           # The repository's branches: a feature with a branch of its own is reported from that branch only.
@@ -221,6 +221,6 @@ jobs:
           install -m 600 /dev/null /tmp/hub-key && printf '%s\\n' "$HUB_STATE_KEY" > /tmp/hub-key
           export GIT_SSH_COMMAND="ssh -i /tmp/hub-key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
           git clone --quiet --depth 1 --branch main "git@${host}:${opts.specs}.git" /tmp/hub-specs
-          node /tmp/hub-specs/hub/cli.js report --team ${JSON.stringify(opts.team)} --specs-url "git@${host}:${opts.specs}.git" --push --tests ${result}
+          node /tmp/hub-specs/hub/cli.js report --team ${JSON.stringify(opts.team)} --specs-url "git@${host}:${opts.specs}.git" --push${opts.qa ? " --qa" : ""} --tests ${result}
 `;
 }
