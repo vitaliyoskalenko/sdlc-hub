@@ -209,7 +209,8 @@ export function FlowMap({ detail, selected, pick, look }: { detail: FeatureDetai
                   <path class="loophead" d={`M${build!.x + 15} ${m.y + 6}l7 -4v8z`} />
                 </g>
               ))}
-              <text x={(check!.x + build!.x) / 2 + COL / 2} y={devLast.y + devLast.h - 2} text-anchor="middle">
+              {/* Under the line, in the columns where QA has no step: above it are the last team's squares. */}
+              <text x={build!.x + COL * 1.55} y={devLast.y + devLast.h + 15} text-anchor="middle">
                 {bugs.length} bug{bugs.length === 1 ? "" : "s"} to fix
               </text>
             </g>
