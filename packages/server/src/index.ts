@@ -739,7 +739,7 @@ function summary(slug: string, s: FeatureState, opened: OpenedProject) {
     current: s.current,
     index: released ? flow.steps.length : flow.steps.findIndex((x) => x.id === s.current) + 1,
     /** Steps before the current one that came back: changed since their sign-off, or returned. */
-    earlier: released ? [] : s.steps.slice(0, Math.max(0, s.steps.findIndex((x) => x.id === s.current))).flatMap((x) => (x.status === "signoff" || x.status === "returned" ? [{ step: x.id, status: x.status, waitingOn: x.waitingOn ?? [], reason: x.reason ?? null }] : [])),
+    earlier: released ? [] : s.steps.slice(0, Math.max(0, s.steps.findIndex((x) => x.id === s.current))).flatMap((x) => (x.status === "signoff" || x.status === "returned" ? [{ step: x.id, status: x.status, waitingOn: x.waitingOn ?? [], reason: x.reason ?? null, stale: !!x.stale }] : [])),
     status: released ? "done" : (cur?.status ?? "todo"),
     role: ballRole,
     waitingOn: cur?.waitingOn ?? [],

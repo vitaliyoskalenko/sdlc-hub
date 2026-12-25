@@ -256,7 +256,7 @@ describe("the result of a stage", () => {
     const r = await hubRecord(ctx, "order-webhooks", "tech-design");
     expect(r.text).toContain('tech-design came back from Taras M.: "Add the retry limit". Its sign-off is Taras M.\'s, not yours: do not call hub_signoff for it.');
     expect(r.text).toContain("If nothing had to change, ask them why, then call hub_reply with that reason");
-    expect((await hubSignoff(ctx, "tech-design", "order-webhooks", "reply", "The limit is in §4.2")).text).toMatch(/^Your answer to the return of tech-design is saved as branch hub\/oleh\.b\/reply-tech-design-order-webhooks-/);
+    expect((await hubSignoff(ctx, "tech-design", "order-webhooks", "reply", "The limit is in §4.2")).text).toMatch(/^Your answer to the return of tech-design: saved as branch hub\/oleh\.b\/reply-tech-design-order-webhooks-/);
   });
 
   it("after the PO's clarify, says the sign-off is her own, with the command", async () => {
@@ -315,7 +315,7 @@ describe("hub_signoff, hub_return and hub_bug", () => {
     // A second sign-off while the first waits is still refused.
     expect((await hubSignoff(ctx, "clarify", "returns-portal", "pass")).text).toMatch(/still waiting to merge/);
   });
-  it("refuses QA's sign-off of verify while a criterion fails, before anything is saved", async () => {
+  it("refuses QA's sign-off of verify while a criterion fails, before anything: saved", async () => {
     const { ctx, remote } = demo("iryna.s");
     const r = await hubSignoff(ctx, "verify", "tasks-issues", "pass");
     expect(r.isError).toBe(true);
@@ -331,7 +331,7 @@ describe("hub_signoff, hub_return and hub_bug", () => {
   });
   it("records the owner's no change needed, and the PO's only-the-wording-changed, and nothing without a recheck", async () => {
     const { ctx, remote } = demo("daria.l");
-    expect((await hubSignoff(ctx, "screens", "bulk-order-export", "confirm")).text).toMatch(/Your no change needed for screens .*saved as branch hub\/daria\.l\/confirm-screens-bulk-order-export-/);
+    expect((await hubSignoff(ctx, "screens", "bulk-order-export", "confirm")).text).toMatch(/Your no change needed for screens.*: saved as branch hub\/daria\.l\/confirm-screens-bulk-order-export-/);
     const branch = git(remote, "branch", "--list", "hub/*").replace("*", "").trim();
     expect(parseSignoffs(git(remote, "show", `${branch}:docs/features/bulk-order-export/hub/signoffs.yaml`), "s").value!.at(-1)).toMatchObject({ step: "screens", user: "daria.l", decision: "confirm", file: "docs/features/bulk-order-export/spec.md" });
     expect((await hubSignoff(demo("olena.k").ctx, "clarify", "bulk-order-export", "confirm")).text).toMatch(/Your only-the-wording-changed/);

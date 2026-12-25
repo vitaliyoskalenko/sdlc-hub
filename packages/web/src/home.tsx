@@ -46,7 +46,9 @@ export function actionsFor(me: Person, project: ProjectInfo, features: Summary[]
     for (const e of f.earlier ?? []) {
       if (!e.waitingOn.includes(me.user) || sentDecision(saves, f.slug, e.step)) continue;
       out.push(
-        e.status === "signoff"
+        e.status === "signoff" && !e.stale
+          ? { slug: f.slug, step: e.step, kind: "step", tag: "Sign off", title: `Sign off ${e.step} for ${f.slug}`, text: `${STEP[e.step]?.title ?? e.step}: ${e.reason ?? "it was never signed"}. The feature is at ${f.current} already.`, brief: `Sign off ${shortStep(e.step)}`, why: e.reason ?? "it was never signed" }
+          : e.status === "signoff"
           ? { slug: f.slug, step: e.step, kind: "step", tag: "Sign off again", bad: true, title: `Sign off ${e.step} again for ${f.slug}`, text: `${STEP[e.step]?.title ?? e.step}: it changed after the sign-off, and the feature is at ${f.current} already.`, brief: `Sign off ${shortStep(e.step)} again`, why: "it changed after the sign-off" }
           : { slug: f.slug, step: e.step, kind: "step", tag: "Returned", bad: true, title: `${e.step} came back to you`, text: `${e.reason ?? "See the step"}. The feature is at ${f.current} already.`, brief: `Rework ${shortStep(e.step)}`, ...(e.reason ? { why: e.reason } : {}) },
       );

@@ -372,7 +372,7 @@ function delegationLines(l: Loaded, s: FeatureState, step: string): string[] {
 }
 
 function outcomeText(r: SaveOutcome, what: string): ToolResult {
-  if (r.ok) return { text: `${what} is saved as ${r.save.mr ? `merge request !${r.save.mr.iid} (${r.save.mr.url})` : `branch ${r.save.branch}`}. It merges by itself when hub-guard passes.` };
+  if (r.ok) return { text: `${what}: saved as ${r.save.mr ? `merge request !${r.save.mr.iid} (${r.save.mr.url})` : `branch ${r.save.branch}`}. It merges by itself when hub-guard passes.` };
   return fail([r.error, ...(r.findings ?? []).map((f) => `- ${f.path}${f.line ? `:${f.line}` : ""}: ${f.reason}`)].join("\n"));
 }
 

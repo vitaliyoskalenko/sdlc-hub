@@ -216,7 +216,7 @@ export interface Summary {
   unpublished: boolean;
   /** The current step's evidence is only in this machine's clone of a team repository, not published yet. */
   /** Steps before the current one that came back: changed since their sign-off, or returned (absent in an older sample). */
-  earlier?: { step: string; status: "signoff" | "returned"; waitingOn: string[]; reason: string | null }[];
+  earlier?: { step: string; status: "signoff" | "returned"; waitingOn: string[]; reason: string | null; /** It changed after its sign-off; without it, the gate is still to be signed the first time. */ stale?: boolean }[];
   localOnly: boolean;
   /** That clone is pushed: only the team's pipeline is left to publish it (absent in an older sample). */
   pushed?: boolean;

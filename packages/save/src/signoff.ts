@@ -178,7 +178,9 @@ export async function saveCases(i: { saver: Saver; project: Project; user: strin
     const c = (x ?? {}) as Record<string, unknown>;
     const text = (k: string) => c[k] === undefined || typeof c[k] === "string";
     if (typeof c["title"] !== "string" || typeof c["expect"] !== "string") return "A case says what it checks and what must happen";
-    if (!["ac", "steps", "test", "from"].every(text) || (c["on"] !== undefined && !(Array.isArray(c["on"]) && c["on"].every((p) => typeof p === "string")))) return "The case is not valid";
+    const wrong = (["ac", "steps", "test", "from"] as const).find((k) => !text(k));
+    if (wrong) return `The case's ${{ ac: "criterion", steps: "steps", test: "autotest", from: "source" }[wrong]} must be text`;
+    if ((c["on"] !== undefined && !(Array.isArray(c["on"]) && c["on"].every((p) => typeof p === "string")))) return "A case's platforms are a list of names";
     if (c["run"] !== undefined && c["run"] !== "person" && c["run"] !== "autotest") return "A person or an autotest runs a case";
     const { title, ac, on, steps, expect, run, test, from } = c as unknown as CaseInput;
     return { title, expect, run: run ?? "person", ...(ac ? { ac } : {}), ...(on ? { on } : {}), ...(steps ? { steps } : {}), ...(test ? { test } : {}), ...(from ? { from } : {}) };

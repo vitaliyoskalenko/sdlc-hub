@@ -275,7 +275,7 @@ function NowStrip({ f, detail }: { f: Summary; detail: FeatureDetail }) {
     ...(f.reason && !sent ? [<span key="reason">{f.reason}</span>] : []),
     ...cameBack.map((e) => (
       <span class="recheckline" key={e.step} data-came-back={e.step}>
-        {"\u21BB"} {shortStep(e.step)} (step {steps.findIndex((s) => s.id === e.step) + 1}) {e.status === "signoff" ? "changed after its sign-off: it waits for" : "was returned to"} {names(project, e.waitingOn)}
+        {"\u21BB"} {shortStep(e.step)} (step {steps.findIndex((s) => s.id === e.step) + 1}) {e.status !== "signoff" ? "was returned to" : e.stale ? "changed after its sign-off: it waits for" : "still waits for the sign-off of"} {names(project, e.waitingOn)}
       </span>
     )),
     ...(f.rechecks.length

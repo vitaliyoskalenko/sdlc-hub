@@ -9,12 +9,17 @@ const feature = (earlier: Summary["earlier"]) =>
 
 describe("Home, when an earlier step came back while the feature went on", () => {
   it("asks for the sign-off again, on that step, though the current step is someone else's", () => {
-    const f = feature([{ step: "screens", status: "signoff", waitingOn: ["olena.k"], reason: "Changed since sign-off" }]);
+    const f = feature([{ step: "screens", status: "signoff", waitingOn: ["olena.k"], reason: "Changed since sign-off", stale: true }]);
     expect(actionsFor(olena, project, [f])).toMatchObject([{ slug: "low-stock", step: "screens", kind: "step", tag: "Sign off again", bad: true, title: "Sign off screens again for low-stock", brief: "Sign off Screens again", why: "it changed after the sign-off" }]);
     expect(actionsFor({ ...olena, user: "x" }, project, [f])).toEqual([]);
     // Her sign-off on its way to main: nothing more waits for her.
     const sent = [{ state: "pending", meta: { kind: "signoff", slug: "low-stock", step: "screens", decision: "pass" } }] as unknown as Save[];
     expect(actionsFor(olena, project, [f], sent)).toEqual([]);
+  });
+
+  it("asks for a first sign-off as one, when the teams went on before the gate was signed", () => {
+    const f = feature([{ step: "screens", status: "signoff", waitingOn: ["olena.k"], reason: null, stale: false }]);
+    expect(actionsFor(olena, project, [f])).toMatchObject([{ step: "screens", tag: "Sign off", title: "Sign off screens for low-stock", brief: "Sign off Screens", why: "it was never signed" }]);
   });
 
   it("tells whoever reworks a step that was sent back", () => {
