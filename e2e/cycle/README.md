@@ -42,6 +42,7 @@ Each step is done by the person whose step it is, with one of these:
 | `merge.ts <user> <repo> <iid>` | Merges a merge request, as the merge button does. |
 | `wait.ts <repo> <iid>` | Waits for a merge request to merge, and shows the hub-guard log if it did not. |
 | `steps.ts <user> <slug>` | Prints every step as the hub detects it on that person's machine. |
+| `again.ts` | The admin runs setup again from `config.yaml` after an upgrade that changed the hub's jobs; the leads and QA merge what it opens. Makes a QA group's repository when it is missing. |
 | `setup.ts <user>` | Sets one person's machine up with the setup script the admin generated for them, as `install.ts` does for everyone: for a person added later, or a workspace that was removed. |
 | `serve.ts <user> [port]` | Starts their site with the real assistant in the console (the hub's plugin and SDD by `--plugin-dir`, setup's stand-in `claude` left off PATH), until Ctrl+C. |
 
