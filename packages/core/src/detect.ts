@@ -14,6 +14,7 @@ import { hasErrors, type Issue, type Result } from "./issues.ts";
 import { checkEngineAgainstFlow } from "./project-check.ts";
 import { buildTeamSnapshot, isShared, parseSpecQuestions, readRoute, readSize, readTargetSurfaces, UI_SURFACES } from "./sdd.ts";
 import type { Route, Size } from "./schema/common.ts";
+import { awaitsSignoff } from "./signoff.ts";
 import { platformsOf, verificationMatrix } from "./verification.ts";
 import type { BugFile, HubEventLine } from "./files.ts";
 import type { Assignment, BugFront, Feature, Release, Signoff, TaskCheck, TeamSnapshot, TestRun } from "./schema/feature.ts";
@@ -768,6 +769,12 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     if (skippable.includes(route)) {
       s.status = "skipped";
       s.reason = `Skipped on the ${route} route`;
+    } else if (awaitsSignoff(project, { steps: [{ ...s, status: "ready" }] } as FeatureState, s.id)) {
+      // Nothing to make, only a sign-off to give (the size): it can still be given, so it is asked for, not lost.
+      s.status = "signoff";
+      s.waitingOn = stepPeople(flow.steps[i]!);
+      s.reason = `The feature went on without the sign-off of ${s.id}`;
+      warnings.push(`Missed step: ${s.id}. ${s.reason}`);
     } else {
       s.status = "missed";
       s.reason = `${s.id} has no evidence, but later steps do, and the ${route} route requires it`;

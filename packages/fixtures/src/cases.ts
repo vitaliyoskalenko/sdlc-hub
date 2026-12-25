@@ -415,7 +415,7 @@ function routeFeature(slug: string, route: string, main: Record<string, string>)
         steps: {
           specify: "done",
           clarify: "done",
-          epic: "missed",
+          epic: "signoff",
           "ux-flows": "skipped",
           "tech-design": "missed",
           "data-model": "skipped",
