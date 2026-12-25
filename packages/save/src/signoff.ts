@@ -1,7 +1,7 @@
 // A sign-off or a return of a gate, saved: checked with the same guard that runs at merge, on main as it is on the
 // remote, and only then pushed. The site's action and the plugin's hub_signoff and hub_return both use this.
 
-import { fileBytes, isBinaryPath, adoptChanges, answerQuestionChange, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, limitFiles, limitsChange, LIMIT_DO, type LimitRule, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
+import { fileBytes, isBinaryPath, adoptChanges, answerQuestionChange, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, buildChange, holdChange, limitFiles, limitsChange, LIMIT_DO, type LimitRule, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
 import { Pending, Unchanged, type Save, type Saver } from "./index.ts";
 
 export type SaveOutcome =
@@ -252,6 +252,35 @@ export async function saveLimits(i: { saver: Saver; project: Project; user: stri
       if (problem) throw new Error(problem);
       return [c, ...Object.entries(files).map(([path, next]) => ({ path, ...(main.read(path) !== undefined ? { base: main.read(path)! } : {}), ...(next !== null ? { next } : {}) }))];
     },
+    fallback: i.project,
+  });
+}
+
+/** Holds a test server for a feature, or frees it. */
+export async function saveHold(i: { saver: Saver; project: Project; user: string; server: unknown; feature: unknown; tester: unknown; at: string }): Promise<SaveOutcome> {
+  const { server, feature, tester } = i;
+  if (typeof server !== "string" || (feature !== null && typeof feature !== "string") || (tester !== undefined && typeof tester !== "string")) return { ok: false, code: "bad-input", error: "Name the server, and the feature or null to free it" };
+  return checkedSave(i.saver, i.user, {
+    label: `server-${server}`,
+    title: feature === null ? `Free ${server}` : `Hold ${server} for ${feature}`,
+    meta: { kind: "server", server },
+    build: (main, p) => holdChange(main, p.config, p.roles, server, feature === null ? "free" : { feature, ...(tester ? { tester } : {}) }, i.user, i.at),
+    fallback: i.project,
+  });
+}
+
+/** A test build for QA: a link to install it from. */
+export async function saveBuild(i: FeatureSaveInput & { build: unknown }): Promise<SaveOutcome> {
+  const slug = i.slug;
+  const b = (i.build ?? {}) as Record<string, unknown>;
+  if (typeof slug !== "string" || !i.state(slug)) return { ok: false, code: "no-feature", error: "There is no such feature" };
+  if (typeof b["team"] !== "string" || typeof b["version"] !== "string" || typeof b["url"] !== "string" || (b["fixes"] !== undefined && !(Array.isArray(b["fixes"]) && b["fixes"].every((x) => typeof x === "string")))) return { ok: false, code: "bad-input", error: "Give the team, the version and the link" };
+  const build = { team: b["team"], version: b["version"], url: b["url"], ...(b["fixes"] ? { fixes: b["fixes"] as string[] } : {}) };
+  return checkedSave(i.saver, i.user, {
+    label: `build-${build.team}-${slug}`,
+    title: `Build ${build.version} of ${build.team} for ${slug}`,
+    meta: { kind: "build", slug, team: build.team },
+    build: (main, p) => buildChange(main, p.config, slug, build, i.user, i.at),
     fallback: i.project,
   });
 }

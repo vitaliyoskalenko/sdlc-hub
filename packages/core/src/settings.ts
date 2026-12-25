@@ -4,7 +4,7 @@
 import { isMap, isSeq, parseDocument } from "yaml";
 import type { Change } from "./access.ts";
 import { parseConfig } from "./files.ts";
-import { MESSENGERS, NOTIFY_SEND, TEAM_KINDS } from "./schema/project.ts";
+import { MESSENGERS, NOTIFY_SEND, SERVER_KINDS, TEAM_KINDS } from "./schema/project.ts";
 
 export type GuardCheck = "files" | "signoffs" | "pushers" | "members";
 const CHECKS: GuardCheck[] = ["files", "signoffs", "pushers", "members"];
@@ -26,6 +26,9 @@ export interface SettingsEdit {
   removeTeam?: string;
   /** MCP servers by id: set one (the whole entry), or null to remove it. */
   mcp?: Record<string, McpEdit | null>;
+  /** The whole list of servers, and what frees a held one. */
+  servers?: { id: string; url: string; kind: (typeof SERVER_KINDS)[number]; team?: string; hold?: boolean }[];
+  hold_until?: "verify" | "qa-final";
   /** The messenger, or null to turn the messages off. Its address never comes through here. */
   notify?: { to: (typeof MESSENGERS)[number]; channel?: string; send?: (typeof NOTIFY_SEND)[number] } | null;
 }
@@ -58,7 +61,17 @@ const bools = (x: unknown, keys: readonly string[], what: string): string | unde
 /** Checks an edit that came from the site; the error says what is wrong. */
 export function settingsEdit(x: unknown): SettingsEdit | string {
   if (!isObj(x)) return "Send the settings to change";
-  for (const k of Object.keys(x)) if (!["headless", "assistants", "links", "tracker", "guard", "addTeam", "editTeam", "removeTeam", "prices", "mcp", "notify"].includes(k)) return `${k} is not changed in Settings`;
+  for (const k of Object.keys(x)) if (!["headless", "assistants", "links", "tracker", "guard", "addTeam", "editTeam", "removeTeam", "prices", "mcp", "notify", "servers", "hold_until"].includes(k)) return `${k} is not changed in Settings`;
+  if (x["hold_until"] !== undefined && x["hold_until"] !== "verify" && x["hold_until"] !== "qa-final") return "A held server is freed by the check or the final check";
+  if (x["servers"] !== undefined) {
+    if (!Array.isArray(x["servers"])) return "servers must be a list";
+    for (const s of x["servers"] as unknown[]) {
+      if (!isObj(s) || typeof s["id"] !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s["id"])) return "A server's name is lower-case words joined by hyphens, such as dev-1";
+      if (typeof s["url"] !== "string" || !/^https?:\/\/[^\s@]+$/.test(s["url"])) return `The address of ${s["id"]} must start with https:// or http://, with no user or password in it`;
+      if (!(SERVER_KINDS as readonly unknown[]).includes(s["kind"])) return `${s["id"]} is a dev, a staging or a production server`;
+      for (const k of Object.keys(s)) if (!["id", "url", "kind", "team", "hold"].includes(k)) return `A server has no ${k}`;
+    }
+  }
   if (x["notify"] !== undefined && x["notify"] !== null) {
     const n = x["notify"];
     if (!isObj(n) || !(MESSENGERS as readonly unknown[]).includes(n["to"])) return "Choose Slack, Discord or Rocket.Chat";
@@ -169,6 +182,14 @@ export function settingsChange(base: string, edit: SettingsEdit): Change | strin
     if (isMap(node) && isMap(old)) node.flow = old.flow ?? false;
     doc.set("tracker", node);
   }
+  if (edit.servers) {
+    if (edit.servers.length) {
+      const node = doc.createNode(edit.servers.map((s) => ({ id: s.id, url: s.url, kind: s.kind, ...(s.team ? { team: s.team } : {}), ...(s.hold ? { hold: true } : {}) })));
+      if (isSeq(node)) for (const item of node.items) if (isMap(item)) item.flow = true;
+      doc.set("servers", node);
+    } else doc.delete("servers");
+  }
+  if (edit.hold_until) edit.hold_until === "verify" ? doc.delete("hold_until") : doc.set("hold_until", edit.hold_until);
   if (edit.notify) {
     const node = doc.createNode({ to: edit.notify.to, ...(edit.notify.channel?.trim() ? { channel: edit.notify.channel.trim() } : {}), ...(edit.notify.send && edit.notify.send !== "needs" ? { send: edit.notify.send } : {}) });
     if (isMap(node)) node.flow = true;
@@ -205,6 +226,9 @@ export function settingsChange(base: string, edit: SettingsEdit): Change | strin
     if (edit.removeTeam) {
       if (teams.items.length === 1) return "A project needs at least one team";
       teams.items.splice(at, 1);
+      // Its servers stay on the list, for every team.
+      const servers = doc.get("servers");
+      if (isSeq(servers)) for (const s of servers.items) if (isMap(s) && s.get("team") === id) s.delete("team");
     } else {
       const e = edit.editTeam!;
       const item = teams.items[at] as import("yaml").YAMLMap;

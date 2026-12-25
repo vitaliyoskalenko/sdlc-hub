@@ -140,6 +140,8 @@ describe("the hub-report job", () => {
     const { parse } = await import("yaml");
     const ci = parse(hubReportJob({ specs: "shop/product-specs", team: "web", stage: "test" }));
     expect(Object.keys(ci).filter((k) => !k.startsWith("."))).toEqual(["hub-report"]);
+    // A deploy job of the team extends this one: unlike the report, it may stop the pipeline.
+    expect(ci[".hub-server-check"]).toMatchObject({ extends: ".sdlc-hub", allow_failure: false });
     expect(ci["hub-report"]).toMatchObject({ stage: "test", rules: [{ if: "$HUB_STATE_TOKEN", when: "always" }] });
     expect(ci["hub-report"].script[0]).toMatch(/--push --tests passed$/);
   });

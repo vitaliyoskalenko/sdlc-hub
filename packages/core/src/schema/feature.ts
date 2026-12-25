@@ -133,6 +133,24 @@ export const releaseSchema = z.strictObject({
 });
 export type Release = z.output<typeof releaseSchema>;
 
+/** docs/servers/<id>.yaml: the feature a test server is held by. */
+export const holdSchema = z.strictObject({ schema_version: schemaVersion, feature: kebab, by: z.string().min(1), /** Who tests there. */ tester: z.string().min(1).optional(), at: isoTime });
+export type Hold = z.output<typeof holdSchema>;
+
+/** hub/builds.yaml: the test builds of each team, newest last. */
+export const buildsSchema = z.array(
+  z.strictObject({
+    team: kebab,
+    version: z.string().min(1).max(60),
+    url: z.string().regex(/^https:\/\/\S+$/, "The link to a build starts with https://"),
+    by: z.string().min(1),
+    at: isoTime,
+    /** The bugs this build fixes, for the retest. */
+    fixes: z.array(z.string().regex(/^BUG-\d{4,}$/)).optional(),
+  }),
+);
+export type Build = z.output<typeof buildsSchema>[number];
+
 // --- hub-state: events, test runs, team snapshots
 
 export const eventSchema = z.strictObject({

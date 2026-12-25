@@ -51,6 +51,14 @@ ${job("hub-report", opts.stage, "always", "passed")}`;
       export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'hub-report:%s' "$HUB_STATE_TOKEN" | base64 | tr -d '\\n')"
       git clone --quiet --depth 1 --branch main "$HUB_GIT_BASE/$HUB_SPECS.git" /tmp/hub-specs
 
+# For a deploy job of this team: it stops when another feature holds the server (Settings, Servers). Extend it, set
+# HUB_SERVER, and let the deploy job need it.
+.hub-server-check:
+  extends: .sdlc-hub
+  allow_failure: false
+  script:
+    - node /tmp/hub-specs/hub/cli.js server-check "$HUB_SERVER"
+
 ${jobs}`;
 }
 

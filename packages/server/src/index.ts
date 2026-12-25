@@ -8,7 +8,7 @@ import { costOf, decryptWith, DEFAULT_PRICES, PRICES_AS_OF, usageRecordSchema, t
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, resolve, sep } from "node:path";
-import { type Config, loadLimits, MESSENGER, NOTIFY_STATE, parseNotifyState, adoptReportPath, contentHash, designOf, type FeatureDesign, type Signoff, editScope, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
+import { holdOf, holdUntil, readBuilds, type Config, loadLimits, MESSENGER, NOTIFY_STATE, parseNotifyState, adoptReportPath, contentHash, designOf, type FeatureDesign, type Signoff, editScope, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
 
 export interface OpenedProject {
   root: string;
@@ -144,6 +144,14 @@ const SECURITY = {
   "x-frame-options": "DENY",
   "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 };
+
+/** The feature a server is held by now, with its title. */
+function heldNow(opened: OpenedProject, config: Config, id: string) {
+  const h = holdOf(opened.view.specs, config, id);
+  if (!h) return null;
+  const { schema_version: _v, ...rest } = h;
+  return { ...rest, title: parseFeature(opened.view.specs.read(`docs/features/${h.feature}/hub/feature.yaml`) ?? "", "feature.yaml").value?.title ?? h.feature };
+}
 
 /** The messenger as config.yaml has it, the variable its address belongs in, and the last messages from hub-state. */
 function notifyOf(opened: OpenedProject, config: Config) {
@@ -336,6 +344,9 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         tracker: config.tracker,
         // The messenger, and how the last messages went; the address itself is only in the host's CI.
         notify: notifyOf(opened, config),
+        // The servers, each with the feature that holds it now.
+        servers: (config.servers ?? []).map((x) => ({ ...x, held: heldNow(opened, config, x.id) })),
+        holdUntil: holdUntil(config),
         // Restrictions for the assistants: the project's, and what each team added.
         limits: (({ project: p, teams }) => ({ project: p, teams }))(loadLimits(opened.view.specs, config.teams.map((t) => t.id))),
         headless: config.headless.enabled,
@@ -447,6 +458,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
           contractStep: Object.entries(project.engine.steps).find(([, es]) => es.done_when.some((r) => r.anyOf.some((a) => a.kind === "mr-contract")))?.[0] ?? null,
           qa: { matrix: verificationMatrix(opened.view.specs, slug, platforms), decisions: signoffs.filter((e) => ["verify", "qa-final", "accept"].includes(e.step)) },
           release: { ...rel, watchEnds, now: opened.view.now },
+          builds: readBuilds(opened.view.specs, slug),
         });
       }
       if (parts.length === 3 && parts[2] === "costs") {

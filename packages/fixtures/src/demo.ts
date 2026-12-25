@@ -233,6 +233,12 @@ mcp:
   gitlab: { url: "https://gitlab.example.com/api/v4/mcp", roles: [dev, qa, pm, ops], purpose: "Merge requests, pipelines and issues" }
   playwright: { command: npx, args: ["@playwright/mcp@latest"], roles: [qa, dev], steps: [implement, verify, qa-final], purpose: "A browser for checking the feature on staging" }
 notify: { to: slack, channel: "#product-hub" }
+servers:
+  - { id: dev-1, url: "https://dev-1.shop.example", kind: dev, team: web, hold: true }
+  - { id: dev-2, url: "https://dev-2.shop.example", kind: dev, team: web, hold: true }
+  - { id: api-dev-1, url: "https://api-1.shop.example", kind: dev, team: backend, hold: true }
+  - { id: staging, url: "https://staging.shop.example", kind: staging }
+  - { id: production, url: "https://shop.example", kind: production }
 `;
 
 export function demoFixture(): Fixture {
@@ -286,6 +292,12 @@ export function demoFixture(): Fixture {
       hubState[`features/${slug}/tests/run-${i + 1}.json`] = testRun(team, source as "ci" | "local", failed, at, passed, ref);
     });
     owners(slug, main, authors);
+    // QA tests it on dev-2, and the apps came as links.
+    main["docs/servers/dev-2.yaml"] = "schema_version: 1\nfeature: tasks-issues\nby: petro.v\ntester: iryna.s\nat: 2026-10-05T11:00:00Z\n";
+    main[`docs/features/${slug}/hub/builds.yaml`] =
+      "- { team: android, version: 2.31.0 (4127), url: 'https://appdistribution.example.com/android/4127', by: andrii.p, at: 2026-10-02T09:00:00Z }\n" +
+      "- { team: ios, version: 2.31.0 (513), url: 'https://testflight.apple.com/join/shopadmin', by: sofiia.h, at: 2026-10-02T09:30:00Z }\n" +
+      "- { team: android, version: 2.31.0 (4131), url: 'https://appdistribution.example.com/android/4131', by: andrii.p, at: 2026-10-04T12:00:00Z, fixes: [BUG-0012] }\n";
   }
 
   // 2. bulk-order-export: implement is running; Web, Android and iOS wait for backend T2.

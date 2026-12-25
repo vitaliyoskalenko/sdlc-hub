@@ -49,6 +49,8 @@ export interface Change {
 export type AccessResult = { ok: true; rule: string } | { ok: false; reason: string; line?: number };
 
 const F = "docs/features/*";
+/** Whoever tests or deploys holds a server and frees it; guard.ts checks whose hold it is. */
+const HOLDS = "docs/servers/*.yaml";
 
 /** The path rules init writes for each built-in role. A `roles:` entry in roles.yaml replaces the role's list. */
 export const DEFAULT_ROLE_RULES: Record<BuiltinRole, string[]> = {
@@ -67,13 +69,13 @@ export const DEFAULT_ROLE_RULES: Record<BuiltinRole, string[]> = {
     "docs/adopt/taskme.*",
     "docs/adopt/confluence.*",
   ],
-  pm: ["docs/roadmap.md", `${F}/hub/feature.yaml`, `${F}/hub/release.yaml#keys:go`, `${F}/hub/signoffs.yaml`, "docs/adopt/jira.*", "docs/adopt/taskme.*", "docs/adopt/confluence.*"],
+  pm: ["docs/roadmap.md", `${F}/hub/feature.yaml`, `${F}/hub/release.yaml#keys:go`, `${F}/hub/signoffs.yaml`, "docs/adopt/jira.*", "docs/adopt/taskme.*", "docs/adopt/confluence.*", HOLDS],
   // The designer keeps the feature's Figma page in feature.yaml, and nothing else in it.
   designer: ["docs/design-system.md", `${F}/ux-flows.md`, `${F}/screens.md`, `${F}/design/**`, `${F}/screens.pen`, `${F}/hub/feature.yaml#keys:links.figma`, `${F}/hub/signoffs.yaml`, "docs/adopt/figma.*"],
   // task-checks.yaml: the lead's check of a task a developer did, and the developer's "check it again".
-  dev: [`${F}/hub/bugs/*.md#front:status`, `${F}/hub/signoffs.yaml`, `${F}/hub/task-checks.yaml`, `${F}/hub/assignments.yaml`],
-  qa: [`${F}/test-plan.md`, `${F}/spec.md#Test plan`, `${F}/hub/bugs/**`, `${F}/hub/verification.yaml`, `${F}/hub/signoffs.yaml`],
-  ops: [`${F}/hub/release.yaml#keys:!go`, `${F}/hub/signoffs.yaml`],
+  dev: [`${F}/hub/bugs/*.md#front:status`, `${F}/hub/signoffs.yaml`, `${F}/hub/task-checks.yaml`, `${F}/hub/assignments.yaml`, `${F}/hub/builds.yaml`, HOLDS],
+  qa: [`${F}/test-plan.md`, `${F}/spec.md#Test plan`, `${F}/hub/bugs/**`, `${F}/hub/verification.yaml`, `${F}/hub/signoffs.yaml`, HOLDS],
+  ops: [`${F}/hub/release.yaml#keys:!go`, `${F}/hub/signoffs.yaml`, `${F}/hub/builds.yaml`, HOLDS],
 };
 
 /** Every lead: validation reports, and what /hub:adopt read from the team repositories. */
@@ -143,7 +145,7 @@ export function writeScope(user: string, path: string, ctx: AccessContext): Writ
 }
 
 /** Files that only grow: a new version keeps every entry of the old one. */
-const SIGNOFFS = picomatch([`${F}/hub/signoffs.yaml`, `${F}/hub/task-checks.yaml`, `${F}/hub/assignments.yaml`], { dot: true });
+const SIGNOFFS = picomatch([`${F}/hub/signoffs.yaml`, `${F}/hub/task-checks.yaml`, `${F}/hub/assignments.yaml`, `${F}/hub/builds.yaml`], { dot: true });
 const BUG = picomatch(`${F}/hub/bugs/*.md`, { dot: true });
 
 export function checkChange(user: string, change: Change, ctx: AccessContext): AccessResult {

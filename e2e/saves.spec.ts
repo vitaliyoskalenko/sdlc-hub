@@ -454,6 +454,45 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator("#limit-preset")).toHaveValue("careful");
   });
 
+  test("servers: QA holds one for a feature and its holder frees it; the admin adds one; a developer gives QA a build", async ({ page }) => {
+    await page.goto(`${DEMO}/releases?tab=servers&as=iryna.s`);
+    await expect(page.locator("#servers-free")).toHaveText("2 of 3 free");
+    await page.click('[data-hold="dev-1"]');
+    await expect(page.locator("#hd-save")).toBeDisabled();
+    await page.selectOption("#hd-feature", "bulk-order-export");
+    await page.click("#hd-save");
+    const dev1 = page.locator('[data-server="dev-1"]');
+    await expect(dev1).toHaveAttribute("data-state", "held", { timeout: 20_000 });
+    // Another team's developer sees whom to ask, and has no button.
+    await page.goto(`${DEMO}/releases?tab=servers&as=andrii.p`);
+    await expect(dev1).toContainText("Need it? Ask Iryna S.");
+    await expect(dev1.locator("button")).toHaveCount(0);
+    await page.goto(`${DEMO}/releases?tab=servers&as=iryna.s`);
+    await page.click('[data-free="dev-1"]');
+    await expect(dev1).toHaveAttribute("data-state", "free", { timeout: 20_000 });
+
+    await page.goto(`${DEMO}/settings?tab=servers&as=nazar.t`);
+    await page.click('[data-edit-server="dev-2"]');
+    await expect(page.locator("#sv-remove")).toBeDisabled();
+    await page.click("#server-dialog [data-close]");
+    await page.click("#server-add");
+    await page.fill("#sv-id", "dev-3");
+    await page.fill("#sv-url", "https://me:pw@dev-3.shop.example");
+    await expect(page.locator("#sv-save")).toBeDisabled();
+    await page.fill("#sv-url", "https://dev-3.shop.example");
+    await page.selectOption("#sv-team", "web");
+    await page.click("#sv-save");
+    await expect(page.locator('[data-server-row="dev-3"]')).toContainText("Web", { timeout: 20_000 });
+
+    await page.goto(`${DEMO}/features/tasks-issues/qa?as=sofiia.h`);
+    await expect(page.locator('[data-where="dev-2"]')).toContainText("held for this feature");
+    await page.click("#wt-build");
+    await page.fill("#bd-url", "https://testflight.apple.com/join/shopadmin2");
+    await page.fill("#bd-version", "2.31.0 (520)");
+    await page.click("#bd-save");
+    await expect(page.locator('[data-where="build-ios"]')).toContainText("2.31.0 (520)", { timeout: 20_000 });
+  });
+
   test("the admin moves the messages to Discord: the page names the variable, asks for no address, and saves", async ({ page }) => {
     await page.goto(`${DEMO}/settings?as=nazar.t`);
     const row = page.locator('[data-tool-kind="notify"]');

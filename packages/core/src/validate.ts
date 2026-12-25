@@ -5,7 +5,7 @@ import picomatch from "picomatch";
 import type { Change } from "./access.ts";
 import { loadProject } from "./detect.ts";
 import { removesHub } from "./uninstall.ts";
-import { parseBugFile, parseConfig, parseEngine, parseFeature, parseFlow, parseRelease, parseRoles, parseSignoffs } from "./files.ts";
+import { parseBuilds, parseHold, parseBugFile, parseConfig, parseEngine, parseFeature, parseFlow, parseRelease, parseRoles, parseSignoffs } from "./files.ts";
 import type { Issue, Result } from "./issues.ts";
 import type { FileSource } from "./source.ts";
 import { parseLimits, parseTeamLimits } from "./limits.ts";
@@ -17,6 +17,8 @@ const PARSERS: [string, (text: string, file: string) => Result<unknown>][] = [
   [".hub/roles.yaml", parseRoles],
   [".hub/flow.yaml", parseFlow],
   [".hub/limits.yaml", parseLimits],
+  ["docs/servers/*.yaml", parseHold],
+  [`${F}/builds.yaml`, parseBuilds],
   ["docs/limits/*.yaml", parseTeamLimits],
   [".hub/engines/*.yaml", parseEngine],
   [`${F}/feature.yaml`, parseFeature],

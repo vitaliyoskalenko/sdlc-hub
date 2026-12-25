@@ -2,6 +2,28 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-12-25: Revision 102, test servers with a hold, and test builds
+
+### One feature holds a server while it is tested
+- **Decision:** The admin lists the servers on Settings. A server marked "one feature at a time" is held through a file on `main`, `docs/servers/<server>.yaml`. The team's deploy job asks `hub server-check` first, and stops when another feature holds it.
+- **Why:** The owner's company tests on several dev servers, and a deploy of another feature destroys what QA is testing. GitLab Free has no approval for an environment, so the check is a job of the team's own pipeline.
+- **By:** Owner (the need); proposed (the form).
+
+### A hold ends by itself
+- **Decision:** The server is free when QA signs the check, or the final check if the admin chooses that. Nothing is written then: the hub works it out from the sign-offs. The holder, the tester, the lead of the server's team and the admin free it sooner.
+- **Why:** People forget to free a server. The final check often runs on staging, so the check is the default.
+- **By:** Proposed; the owner may change the default.
+
+### Asking for a server is left to people
+- **Decision:** The page names who holds the server. There is no queue, no request with an answer, and a deploy does not take the hold by itself.
+- **Why:** A team pipeline has no right to write to `main`. A queue is worth building once teams really wait.
+- **By:** Proposed.
+
+### An app reaches QA as a link
+- **Decision:** `hub/builds.yaml` of the feature lists the test builds (TestFlight, Firebase or any https link), added by a developer of the team or Ops. The QA tab shows the last one of each app.
+- **Why:** The owner asked for a place where QA finds the build. The hub keeps no app file.
+- **By:** Owner.
+
 ## 2026-12-25: Revision 101, restrictions for the code assistants
 
 ### Two levels, and a team only adds

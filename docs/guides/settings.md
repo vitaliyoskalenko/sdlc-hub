@@ -96,6 +96,22 @@ Saving the project's rules writes them, in the same merge request, into the file
 
 The rules are kept in `.hub/limits.yaml` and `docs/limits/<team>.yaml`.
 
+## Servers
+
+Where people test and where the product runs. Only addresses: no password goes here.
+
+1. Add each server: its name, address, kind (dev, staging, production) and team.
+2. Tick **One feature at a time** for a dev server. Leave it off for a shared one, such as staging.
+3. Ask each team to add the check to its deploy job. The page shows the lines to copy, under **How a held server refuses a deploy**.
+
+On **Releases, Servers** everyone sees which servers are free and who holds the others. QA, a developer, Ops or the PM holds a free one for a feature. It is free again when QA signs the check, or the final check if you choose that. Until then the holder, the tester, the lead of the server's team or the admin can free it.
+
+The check knows the feature from the branch, `feat/<slug>`. A deploy by hand, past the pipeline, is not stopped.
+
+On GitLab, a team repository set up before this version gets the `.hub-server-check` job when setup runs again.
+
+For Android and iOS, a developer of the team gives QA a link to the build (TestFlight, Firebase or another) with **Give QA a build** on the feature's QA tab.
+
 ## Other settings
 
 | Setting | What it does |

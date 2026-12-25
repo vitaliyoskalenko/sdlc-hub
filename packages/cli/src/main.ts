@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { gitIdentity, openProject, personOf, refSource, topLevel } from "@sdlc-hub/git";
 import { startServer, type ReadinessHandler, type RunningServer, type ServerOptions } from "@sdlc-hub/server";
 import { GitHub, GitLab } from "@sdlc-hub/host";
-import { isSaveBranch, setupScript } from "@sdlc-hub/core";
+import { deployCheck, isSaveBranch, setupScript } from "@sdlc-hub/core";
 import { baseTime, formatFindings, guardRepo, mergeRequestPeople, pullRequestPeople, recordRefusal } from "./guard.ts";
 import { actionHandler } from "./actions.ts";
 import { addDemoRemote, demoHost } from "./demo-host.ts";
@@ -70,6 +70,10 @@ const HELP = `SDLC Hub
   hub sync
       Pulls main and hub-state, publishes your usage encrypted, and on the admin's or the PM's machine the
       open totals. It also refreshes Claude Code's copy of the hub plugin.
+
+  hub server-check <server> [--feature <slug>] [--specs <dir>]
+      In a team's deploy job: stops it when another feature holds the server. The feature is the branch's
+      (feat/<slug>) unless named.
 
   hub connect-teams
       Run by the admin after adding a team on Settings: opens the hub-report merge request in the new team's
@@ -584,6 +588,23 @@ async function notifyCommand(f: Record<string, string>) {
   if (!r.ok) process.exit(1);
 }
 
+/**
+ * hub server-check <server> [--feature <slug>]: at the start of a team's deploy job, beside a clone of product-specs. It
+ * stops the job when another feature holds the server. The feature is the branch's (feat/<slug>) unless named.
+ */
+async function serverCheckCommand(f: Record<string, string>, server: string | undefined) {
+  if (!server || server.startsWith("--")) throw new Error("hub server-check <server> [--feature <slug>] [--specs <product-specs clone>]");
+  const root = f["specs"] ?? resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  const opened = openProject(root);
+  if (!opened.project) throw new Error(`.hub/ does not load in ${root}`);
+  const env = process.env;
+  const branch = env["CI_COMMIT_REF_NAME"] ?? env["GITHUB_HEAD_REF"]?.trim() ?? "";
+  const feature = f["feature"] ?? /^feat\/([a-z0-9][a-z0-9-]*)$/.exec(branch || (env["GITHUB_REF_NAME"] ?? ""))?.[1];
+  const r = deployCheck(opened.view.specs, opened.project.config, server, feature);
+  console.log(`${r.ok ? "\u2713" : "\u2717"} ${r.text}`);
+  if (!r.ok) process.exit(1);
+}
+
 /** hub connect-teams: the team steps of install, for a team the admin added on Settings. */
 async function connectTeamsCommand() {
   const root = topLevel(process.cwd());
@@ -694,7 +715,7 @@ async function testCommand(f: Record<string, string>, slug: string | undefined) 
 }
 
 const [command, ...rest] = process.argv.slice(2);
-const run = command === "serve" ? serve : command === "demo" ? demo : command === "init" ? init : command === "report" ? reportCommand : command === "guard" ? guardCommand : command === "mcp" ? mcp : command === "setup" ? setupCommand : command === "sync" ? syncCommand : command === "usage" ? () => usageCommand(rest[0]) : command === "upgrade" ? upgradeCommand : command === "fanout" ? fanoutCommand : command === "connect-teams" ? connectTeamsCommand : command === "recheck" ? recheckCommand : command === "notify" ? notifyCommand : command === "uninstall" ? uninstallCommand : command === "script" ? scriptCommand : command === "test" ? (f: Record<string, string>) => testCommand(f, rest[0]) : command === "doctor" ? doctorCommand : command === "tools" ? toolsCommand : command === "hook" ? (f: Record<string, string>) => hook(flags(rest.slice(1)), rest[0]) : undefined;
+const run = command === "serve" ? serve : command === "demo" ? demo : command === "init" ? init : command === "report" ? reportCommand : command === "guard" ? guardCommand : command === "mcp" ? mcp : command === "setup" ? setupCommand : command === "sync" ? syncCommand : command === "usage" ? () => usageCommand(rest[0]) : command === "upgrade" ? upgradeCommand : command === "fanout" ? fanoutCommand : command === "connect-teams" ? connectTeamsCommand : command === "recheck" ? recheckCommand : command === "notify" ? notifyCommand : command === "server-check" ? (f: Record<string, string>) => serverCheckCommand(f, rest[0]) : command === "uninstall" ? uninstallCommand : command === "script" ? scriptCommand : command === "test" ? (f: Record<string, string>) => testCommand(f, rest[0]) : command === "doctor" ? doctorCommand : command === "tools" ? toolsCommand : command === "hook" ? (f: Record<string, string>) => hook(flags(rest.slice(1)), rest[0]) : undefined;
 if (!run) {
   console.log(HELP);
   process.exit(command && command !== "help" && command !== "--help" ? 1 : 0);

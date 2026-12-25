@@ -5,6 +5,7 @@ import { useState } from "preact/hooks";
 import type { FeatureDetail, VerdictRecord } from "./api.ts";
 import { SignoffBox, PendingList, useAction, usePending } from "./saves.tsx";
 import { passWhyOf } from "./feature.tsx";
+import { WhereToTest } from "./servers.tsx";
 import { RunResult } from "./task.tsx";
 import { Pill, StatusPill, teamName, useApp } from "./ui.tsx";
 
@@ -71,6 +72,8 @@ export function QA({ detail }: { detail: FeatureDetail }) {
         ))}
         <span class="muted">cycle {detail.state.cycle}</span>
       </div>
+
+      <WhereToTest detail={detail} />
 
       <section>
         <h2>Criteria by platform</h2>

@@ -4,13 +4,35 @@
 
 import { useEffect, useState } from "preact/hooks";
 import { api, type ReleaseInfo, type Summary } from "./api.ts";
+import { ServersPage } from "./servers.tsx";
 import { Link, Pill, StatusPill, useApp } from "./ui.tsx";
+import { hereQuery } from "./where.ts";
 
 type Row = { summary: Summary; release: Omit<ReleaseInfo, "now"> };
 
 const day = (iso: string) => iso.slice(0, 10);
 
 export function Releases() {
+  const { project, go } = useApp();
+  const servers = hereQuery().get("tab") === "servers";
+  const free = (project.servers ?? []).filter((s) => s.hold && !s.held).length;
+  return (
+    <>
+      <h1>Releases</h1>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab" role="tab" data-rtab="releases" aria-selected={!servers} onClick={() => go("/releases")}>
+          Releases
+        </button>
+        <button type="button" class="tab" role="tab" data-rtab="servers" aria-selected={servers} onClick={() => go("/releases", { tab: "servers" })}>
+          Servers{project.servers?.some((s) => s.hold) ? ` · ${free} free` : ""}
+        </button>
+      </div>
+      {servers ? <ServersPage /> : <Rows />}
+    </>
+  );
+}
+
+function Rows() {
   const { version, me } = useApp();
   const [rows, setRows] = useState<{ releases: Row[]; now: string } | null>(null);
   useEffect(() => {
@@ -22,12 +44,7 @@ export function Releases() {
   }, [version]);
   return (
     <>
-      <div class="ph">
-        <div>
-          <h1>Releases</h1>
-          <p class="sub">Every feature from staging on, and a released one until its watch period ends. {me.roles.includes("ops") ? "Open a feature's Release tab to record what you did." : "Ops records each step on the feature's Release tab."}</p>
-        </div>
-      </div>
+      <p class="sub">Every feature from staging on, and a released one until its watch period ends. {me.roles.includes("ops") ? "Open a feature's Release tab to record what you did." : "Ops records each step on the feature's Release tab."}</p>
       {!rows ? (
         <p class="muted">Loading…</p>
       ) : !rows.releases.length ? (

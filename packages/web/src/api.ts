@@ -100,6 +100,15 @@ export interface AdoptSource {
 export type Messenger = "slack" | "discord" | "rocketchat";
 export type NotifySend = "needs" | "everything" | "releases";
 
+export interface ServerInfo {
+  id: string;
+  url: string;
+  kind: "dev" | "staging" | "production";
+  team?: string;
+  hold?: boolean;
+  held: { feature: string; title: string; by: string; tester?: string; at: string } | null;
+}
+
 export interface ProjectInfo {
   project: { name: string; provider: "gitlab" | "github"; host: string; namespace: string; repo: string };
   flow: { lanes: string[]; watchDays: number; steps: FlowStep[] };
@@ -122,6 +131,9 @@ export interface ProjectInfo {
   };
   /** Restrictions for the assistants: the project's, and what each team added. */
   limits?: { project: Limits; teams: Record<string, LimitRule[]> };
+  /** The servers of config.yaml, each with the feature that holds it now, and the sign-off that frees it. */
+  servers?: ServerInfo[];
+  holdUntil?: "verify" | "qa-final";
   headless: boolean;
   settings: {
     assistants: Assistant[];
@@ -363,6 +375,8 @@ export interface FeatureDetail {
   contractStep?: string | null;
   qa: { matrix: Matrix; decisions: SignoffEntry[] };
   release: ReleaseInfo;
+  /** The test builds of the apps, newest last (absent in an older sample). */
+  builds?: { team: string; version: string; url: string; by: string; at: string; fixes?: string[] }[];
 }
 
 export interface VerdictRecord {
@@ -559,7 +573,7 @@ export const api = {
   /** Who is in the group or organization on the host; an error when this machine cannot ask. */
   members: (as?: string) => get<{ users: string[] } | { error: string }>(`/api/members${asQuery(as)}`),
   /** Any other save: verdicts, bug, bug-edit, release. */
-  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "limits" | "details" | "design-system" | "task-check" | "assign" | "answer" | "edit" | "contract", as: string | undefined, body: unknown) => action(name, as, body),
+  act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "limits" | "server" | "build" | "details" | "design-system" | "task-check" | "assign" | "answer" | "edit" | "contract", as: string | undefined, body: unknown) => action(name, as, body),
   /** Settles an open item of a team's sad.md: one row, pushed to feat/<slug> of the team's repository. */
   async settle(as: string | undefined, body: { slug: string; team: string; text: string; outcome: string; remove?: boolean; work?: boolean }): Promise<{ ok: true; text: string; at: string } | { ok: false; error: string }> {
     if (SAMPLE) return { ok: false, error: SAMPLE_WHY };

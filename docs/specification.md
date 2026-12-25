@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Dec 25, 2026 · @Vitaliy · revision 101
+Dec 25, 2026 · @Vitaliy · revision 102
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -528,7 +528,7 @@ There is one site for everyone; the role decides the home page and which buttons
 | Feature: Release | Go or no-go, ordered checklist, rollout, watch period | Tick checklist items, record the rollout stage |
 | Feature: Costs | Tokens and API-equivalent cost by step, role, model and assistant, against the estimate | Per-person view for admin and PM |
 | Team | Users, roles, teams, setup state | Add or change a person, generate a setup script, download or copy it (admin) |
-| Settings | How strict `hub-guard` is, assistants, headless switch, links, the issue tracker and what is copied to it, the MCP servers of each role, prices, adding a team, and the host checklist (what install set up, read on the host with the admin's credential); the project and engine read only | Admin only |
+| Settings | How strict `hub-guard` is, assistants, headless switch, links, the issue tracker and what is copied to it, the MCP servers of each role, the servers, prices, adding a team, and the host checklist (what install set up, read on the host with the admin's credential); the project and engine read only | Admin only |
 | Your guide | What your role does in the assistant and on the site, how to start next time, and Your tools: the assistant, its sign-in, the hub's commands, the engine and the MCP servers of your role on this machine | Fix what the hub can fix (the hub's plugin, the engine, a server), copy what only you can run (installing the CLI, signing in), run `/hub:connect` in the console |
 | Import existing work | Opened from Features. For a project the hub joins mid-way: which source each role reads with `/hub:adopt`, and what each proposal found, item by item, done or not by what main has | Save a link, start a feature in the console, save the design system: each by the role it belongs to |
 
@@ -856,6 +856,27 @@ rules:
 - **Where they work.** The hub writes them into the assistants' own files: Claude Code's `permissions` (`deny`, `ask`, `disableBypassPermissionsMode`) in `.claude/settings.json`, and Codex's `.codex/rules/hub.rules` for commands. The project's rules go there with the save; `hub-fanout` writes the project's and the team's into each team repository.
 - **What is not the hub's stays.** `.claude/hub-limits.json` lists the rules the hub wrote, so it changes and removes only those. A settings file that is not valid JSON is left alone. A limits file that does not load changes nothing.
 - **Strength.** They are the assistant's own rules, not a sandbox. The page says so, and gives the same rules as Claude Code's managed settings for the company's computers.
+
+### Test servers and builds
+
+```yaml
+# .hub/config.yaml, the admin's
+servers:
+  - { id: dev-1, url: https://dev-1.shop.example, kind: dev, team: web, hold: true }
+  - { id: staging, url: https://staging.shop.example, kind: staging }
+hold_until: verify            # or qa-final
+
+# docs/servers/dev-1.yaml: present while a feature holds the server
+{ schema_version: 1, feature: order-notes, by: petro.v, tester: iryna.s, at: 2026-12-25T10:00:00Z }
+
+# docs/features/<slug>/hub/builds.yaml: append only
+- { team: ios, version: 2.14.0 (638), url: https://testflight.apple.com/join/x, by: sofiia.h, at: 2026-12-25T10:00:00Z, fixes: [BUG-0020] }
+```
+
+- **Who.** A developer, QA, Ops, the PM or the admin holds a free server in their own name. The holder, the tester, the lead of the server's team or the admin frees it. `hub-guard` refuses a change of a hold that is still active.
+- **When it ends.** At QA's pass of the step in `hold_until` made after the hold, or when the feature is gone. This is computed, never written.
+- **The deploy.** `hub server-check <server>` runs at the start of the team's deploy job (`.hub-server-check` on GitLab) and fails when another feature holds the server. The feature is the branch's, `feat/<slug>`; any other branch counts as another feature. A deploy past the pipeline is not stopped.
+- **Builds.** A developer of the team or Ops adds an https link. The QA tab shows the last build of each team, the servers the feature holds and staging.
 
 ## Integrations
 

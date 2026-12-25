@@ -36,6 +36,12 @@ One feature (`order-notes`, size M, standard route, a backend and a web team) we
 - **Cursor.** Its CLI reads `.cursor/cli.json`; whether deny wins over allow, and whether the file replaces a person's own list, is to check first.
 - **Projects that never open the page have no restrictions.** Setup does not offer them yet.
 
+## Test servers and builds (revision 102)
+
+- **`hub server-check` did not run in a real pipeline yet**, on GitLab (`.hub-server-check` in the team's `ci/hub-report.gitlab-ci.yml`) or on GitHub.
+- **Team repositories set up before this version** get the job when setup or `hub connect-teams` runs again; to check on the local GitLab.
+- **Not built:** a queue, asking the holder from the site, a hold taken by the deploy itself, and a build link sent by the pipeline.
+
 ## The console
 
 - **Windows is not exercised.** The ▸ opens Windows Terminal (`wt.exe -d <checkout> <assistant> "<command>"`), or `cmd /c start` without it; neither ran on a Windows machine yet.

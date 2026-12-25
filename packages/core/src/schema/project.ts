@@ -45,6 +45,8 @@ export type McpServerConfig = z.output<typeof mcpServer>;
 export const MESSENGERS = ["slack", "discord", "rocketchat"] as const;
 export const NOTIFY_SEND = ["needs", "everything", "releases"] as const;
 
+export const SERVER_KINDS = ["dev", "staging", "production"] as const;
+
 export const configSchema = z
   .strictObject({
     schema_version: schemaVersion,
@@ -104,6 +106,22 @@ export const configSchema = z
         send: z.enum(NOTIFY_SEND).optional(),
       })
       .optional(),
+    /** Where people test and where the product runs. Only an address: no password goes here. */
+    servers: z
+      .array(
+        z.strictObject({
+          id: kebab,
+          url: z.string().regex(/^https?:\/\/[^\s@]+$/, "A server's address starts with https:// or http://, with no user or password in it"),
+          kind: z.enum(SERVER_KINDS),
+          /** The team it is for; every team when left out. */
+          team: kebab.optional(),
+          /** One feature holds it while it is tested, and a deploy of another is refused. */
+          hold: z.boolean().optional(),
+        }),
+      )
+      .optional(),
+    /** The sign-off that frees a held server: QA's check (the default) or the final check. */
+    hold_until: z.enum(["verify", "qa-final"]).optional(),
     engine: kebab,
     headless: z.strictObject({ enabled: z.boolean() }),
     /** USD per million tokens, by model id prefix; overrides the hub's default table for those models. */
@@ -132,6 +150,13 @@ export const configSchema = z
       if (seenId.has(t.id)) ctx.addIssue({ code: "custom", path: ["teams", i, "id"], message: `Two teams use the id ${t.id}` });
       seenRepo.set(t.repo, i);
       seenId.set(t.id, i);
+    });
+    const servers = new Set<string>();
+    (c.servers ?? []).forEach((s, i) => {
+      if (servers.has(s.id)) ctx.addIssue({ code: "custom", path: ["servers", i, "id"], message: `Two servers are called ${s.id}` });
+      servers.add(s.id);
+      if (s.team && !seenId.has(s.team)) ctx.addIssue({ code: "custom", path: ["servers", i, "team"], message: `${s.id} is for the team ${s.team}, which is not listed` });
+      if (s.hold && s.kind === "production") ctx.addIssue({ code: "custom", path: ["servers", i, "hold"], message: "No feature holds production" });
     });
     const contract = c.teams.flatMap((t, i) => (t.api_contract ? [i] : []));
     for (const i of contract.slice(1))

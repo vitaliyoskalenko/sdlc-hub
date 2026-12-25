@@ -4,6 +4,8 @@ import type { Issue, Result } from "./issues.ts";
 import { parseJson, parseYaml, splitFrontMatter } from "./parse.ts";
 import {
   bugFrontSchema,
+  buildsSchema,
+  holdSchema,
   eventSchema,
   featureSchema,
   releaseSchema,
@@ -26,6 +28,8 @@ export const parseSignoffs = (text: string, file: string) => parseYaml(signoffsS
 export const parseAssignments = (text: string, file: string) => parseYaml(assignmentsSchema, text, file);
 export const parseTaskChecks = (text: string, file: string) => parseYaml(taskChecksSchema, text, file);
 export const parseRelease = (text: string, file: string) => parseYaml(releaseSchema, text, file);
+export const parseHold = (text: string, file: string) => parseYaml(holdSchema, text, file);
+export const parseBuilds = (text: string, file: string) => parseYaml(buildsSchema, text, file);
 export const parseTestRun = (text: string, file: string) => parseJson(testRunSchema, text, file);
 export const parseTeamSnapshot = (text: string, file: string) => parseJson(teamSnapshotSchema, text, file);
 
