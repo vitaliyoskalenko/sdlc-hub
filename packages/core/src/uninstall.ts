@@ -8,7 +8,7 @@ import type { FileSource } from "./source.ts";
 
 const START = "<!-- sdlc-hub:start -->";
 const END = "<!-- sdlc-hub:end -->";
-const HUBS = picomatch(["hub/**", ".hub/**", ".claude-plugin/marketplace.json", ".agents/skills/hub-*/**", ".github/workflows/hub-guard.yml", ".github/workflows/hub-recheck.yml"], { dot: true });
+const HUBS = picomatch(["hub/**", ".hub/**", ".claude-plugin/marketplace.json", ".agents/skills/hub-*/**", ".github/workflows/hub-guard.yml", ".github/workflows/hub-recheck.yml", ".github/workflows/hub-notify.yml"], { dot: true });
 /** Files the hub wrote whole, for Codex and Cursor; removed only when they still run the hub. */
 const ASSISTANT_FILES = [".codex/config.toml", ".codex/hooks.json", ".cursor/mcp.json", ".cursor/hooks.json"];
 

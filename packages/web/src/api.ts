@@ -95,6 +95,9 @@ export interface AdoptSource {
   report: string | null;
 }
 
+export type Messenger = "slack" | "discord" | "rocketchat";
+export type NotifySend = "needs" | "everything" | "releases";
+
 export interface ProjectInfo {
   project: { name: string; provider: "gitlab" | "github"; host: string; namespace: string; repo: string };
   flow: { lanes: string[]; watchDays: number; steps: FlowStep[] };
@@ -105,6 +108,16 @@ export interface ProjectInfo {
   mcp?: Record<string, McpServer>;
   mcpPresets?: { id: string; name: string; use: string; server: McpServer; suggested: boolean }[];
   tracker: { type: "none" | "jira" | "taskme"; url?: string; project_key?: string; mirror_bugs?: boolean; mirror_tasks?: boolean };
+  /** The team's messenger, the CI variable of its address, and how the last messages went. */
+  notify?: {
+    to: Messenger | null;
+    channel?: string;
+    send: NotifySend;
+    options: { id: Messenger; name: string; variable: string }[];
+    /** A message has reached this messenger. */
+    reached: boolean;
+    last: { at: string; text: string; more?: number; error?: string }[];
+  };
   headless: boolean;
   settings: {
     assistants: Assistant[];

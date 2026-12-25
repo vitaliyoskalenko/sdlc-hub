@@ -116,7 +116,27 @@ describe("hub-recheck", () => {
   it("on GitLab, runs on main when .hub/ changed", async () => {
     const { hubGuardCi } = await import("../src/ci.ts");
     const c = parse(hubGuardCi());
-    expect(c["hub-recheck"].rules).toEqual([{ if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH", changes: [".hub/**/*"] }]);
+    expect(c["hub-recheck"].rules).toEqual([{ if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "schedule"', changes: [".hub/**/*"] }]);
+  });
+});
+
+describe("hub-notify", () => {
+  it("on GitHub, runs after each merge, one at a time, with the secrets in the environment only", async () => {
+    const { hubNotifyWorkflow } = await import("../src/github-ci.ts");
+    const w = parse(hubNotifyWorkflow());
+    expect(w.on.push).toEqual({ branches: ["main"] });
+    expect(w.concurrency).toEqual({ group: "hub-notify" });
+    const step = w.jobs["hub-notify"].steps.at(-1);
+    expect(step.run).toContain("node hub/cli.js notify --github");
+    expect(step.run).not.toContain("WEBHOOK");
+    expect(step.env.HUB_DISCORD_WEBHOOK).toBe("${{ secrets.HUB_DISCORD_WEBHOOK }}");
+  });
+  it("on GitLab, runs on main as it is now, one at a time, and never turns the pipeline red", async () => {
+    const { hubGuardCi } = await import("../src/ci.ts");
+    const job = parse(hubGuardCi())["hub-notify"];
+    expect(job.rules).toEqual([{ if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH" }]);
+    expect(job).toMatchObject({ resource_group: "hub-notify", allow_failure: true });
+    expect(job.script[0]).toContain('checkout --quiet --detach "origin/$CI_DEFAULT_BRANCH"');
   });
 });
 

@@ -4,7 +4,7 @@
 import { isMap, isSeq, parseDocument } from "yaml";
 import type { Change } from "./access.ts";
 import { parseConfig } from "./files.ts";
-import { TEAM_KINDS } from "./schema/project.ts";
+import { MESSENGERS, NOTIFY_SEND, TEAM_KINDS } from "./schema/project.ts";
 
 export type GuardCheck = "files" | "signoffs" | "pushers" | "members";
 const CHECKS: GuardCheck[] = ["files", "signoffs", "pushers", "members"];
@@ -26,6 +26,8 @@ export interface SettingsEdit {
   removeTeam?: string;
   /** MCP servers by id: set one (the whole entry), or null to remove it. */
   mcp?: Record<string, McpEdit | null>;
+  /** The messenger, or null to turn the messages off. Its address never comes through here. */
+  notify?: { to: (typeof MESSENGERS)[number]; channel?: string; send?: (typeof NOTIFY_SEND)[number] } | null;
 }
 
 export interface McpEdit {
@@ -56,7 +58,14 @@ const bools = (x: unknown, keys: readonly string[], what: string): string | unde
 /** Checks an edit that came from the site; the error says what is wrong. */
 export function settingsEdit(x: unknown): SettingsEdit | string {
   if (!isObj(x)) return "Send the settings to change";
-  for (const k of Object.keys(x)) if (!["headless", "assistants", "links", "tracker", "guard", "addTeam", "editTeam", "removeTeam", "prices", "mcp"].includes(k)) return `${k} is not changed in Settings`;
+  for (const k of Object.keys(x)) if (!["headless", "assistants", "links", "tracker", "guard", "addTeam", "editTeam", "removeTeam", "prices", "mcp", "notify"].includes(k)) return `${k} is not changed in Settings`;
+  if (x["notify"] !== undefined && x["notify"] !== null) {
+    const n = x["notify"];
+    if (!isObj(n) || !(MESSENGERS as readonly unknown[]).includes(n["to"])) return "Choose Slack, Discord or Rocket.Chat";
+    for (const k of Object.keys(n)) if (!["to", "channel", "send"].includes(k)) return `The messenger has no ${k}: its address stays in the host's CI variables`;
+    if (n["send"] !== undefined && !(NOTIFY_SEND as readonly unknown[]).includes(n["send"])) return "Send what needs someone, everything or only releases";
+    if (n["channel"] !== undefined && (typeof n["channel"] !== "string" || /:\/\//.test(n["channel"]))) return "Write the channel's name, never its webhook address";
+  }
   if (x["mcp"] !== undefined) {
     if (!isObj(x["mcp"])) return "mcp must name servers";
     for (const [id, m] of Object.entries(x["mcp"])) {
@@ -160,6 +169,11 @@ export function settingsChange(base: string, edit: SettingsEdit): Change | strin
     if (isMap(node) && isMap(old)) node.flow = old.flow ?? false;
     doc.set("tracker", node);
   }
+  if (edit.notify) {
+    const node = doc.createNode({ to: edit.notify.to, ...(edit.notify.channel?.trim() ? { channel: edit.notify.channel.trim() } : {}), ...(edit.notify.send && edit.notify.send !== "needs" ? { send: edit.notify.send } : {}) });
+    if (isMap(node)) node.flow = true;
+    doc.set("notify", node);
+  } else if (edit.notify === null) doc.delete("notify");
   if (edit.guard?.mode) doc.setIn(["guard", "mode"], edit.guard.mode);
   for (const [k, v] of Object.entries(edit.guard?.checks ?? {})) doc.setIn(["guard", "checks", k], v);
   // No folding: a long flow map such as git: { ... } stays on its line.

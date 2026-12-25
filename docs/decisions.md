@@ -2,6 +2,23 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-12-25: Revision 100, Settings by kind of tool, and notifications
+
+### One choice for each kind of tool
+- **Decision:** Settings has tabs. Integrations has one row and one list for each kind of tool, and choosing a tool turns its server on for the roles that use it. The table of every server with switches is gone.
+- **Why:** The table showed every variant at once, and the tracker and its server were set in two places.
+- **By:** Owner.
+
+### Slack, Discord or Rocket.Chat hears what needs someone
+- **Decision:** The pipeline on `main` writes to one channel. The webhook's address stays in the host's CI. What was already told is kept in `hub-state`, so nothing is lost or said twice.
+- **Why:** The hub has no server, and a person's site is not always open; the pipeline is the only part that always runs.
+- **By:** Owner (the messengers); proposed (the way it is sent).
+
+### Left out of notifications for now
+- **Decision:** No quiet hours, no reminders of a step that waits long, no mention of a person, and no "Send a test" button.
+- **Why:** The first three need a schedule or a list of messenger accounts. The site has no address to test with; the greeting after the save is the test.
+- **By:** Proposed.
+
 ## 2026-12-25: Revision 99, the new look: side panel, Home and the flow diagram
 
 ### The menu is a side panel that folds

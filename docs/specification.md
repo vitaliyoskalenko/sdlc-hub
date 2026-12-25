@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Dec 25, 2026 · @Vitaliy · revision 99
+Dec 25, 2026 · @Vitaliy · revision 100
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -852,9 +852,22 @@ Only the git host is required; Jira, TaskMe, Confluence and Figma are links that
 | TaskMe | Instead of Jira: a link from each feature, and an optional one-way copy of tasks and bugs into a shared list. A copied task carries the hub's reference, so copying again updates it. Completing it in TaskMe changes nothing in the hub | `links.taskme` in `feature.yaml`; `/hub:copy` runs from the assistant through TaskMe's MCP server (`https://mcp.taskme.pro/mcp`) | No |
 | Confluence | Links to the spec page and the release notes | Link; the assistant publishes copies | No |
 | Figma | The product's file, a page per feature (`<slug> — <title>`) and the frame of each screen | `links.figma` in `config.yaml` and `feature.yaml`, frames read from `screens.md`; Figma's MCP server in the assistant (see "Tools of each role") | No |
+| Slack, Discord or Rocket.Chat | One channel hears what needs someone, everything, or only releases | An incoming webhook. The `hub-notify` job on `main` sends the messages; the address is a CI variable or secret (see "Notifications") | No |
 | Claude admin console | Seat spend per person, to cross-check the hub's numbers | Manual export | No |
 
 The hub stores no Jira, TaskMe, Confluence or Figma credential. Those connections belong to the assistant, under each person's own sign-in.
+
+### Notifications
+
+```yaml
+notify: { to: slack, channel: "#product-hub", send: needs }   # slack, discord or rocketchat; needs, everything or releases
+```
+
+- **Who sends.** The job `hub-notify` runs on `main` after each merge, and in a pipeline schedule when the project has one. It reads `main` as it is now, one run at a time.
+- **What is new.** It compares each feature's step, status, bugs, red pipelines, overdue questions, go and rollout with what the last run saw, kept in `hub-state` as `notify/state.json`. One run sends one message. A failed message changes nothing in that state except its error, so the next run says it again.
+- **The first message** is a greeting: old features are not announced one by one. A change of messenger starts with it too.
+- **The address** of the webhook is a secret: the variable `HUB_SLACK_WEBHOOK`, `HUB_DISCORD_WEBHOOK` or `HUB_ROCKETCHAT_WEBHOOK` of `product-specs` on GitLab (masked, protected) or its Actions secret on GitHub. `config.yaml` and the site refuse an address, and no log or error holds it.
+- **Text of documents** (titles, reasons) is escaped, so it can neither mention people nor add links. People are named, not mentioned: the hub does not know their messenger accounts.
 
 ## Security
 

@@ -423,6 +423,23 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator('a.btn[href="https://app.taskme.pro/list?id=l-7"]')).toHaveText("TaskMe ↗", { timeout: 20_000 });
   });
 
+  test("the admin moves the messages to Discord: the page names the variable, asks for no address, and saves", async ({ page }) => {
+    await page.goto(`${DEMO}/settings?as=nazar.t`);
+    const row = page.locator('[data-tool-kind="notify"]');
+    await expect(row.locator(".pill").first()).toHaveText("Connected");
+    await row.locator("#set-notify").selectOption("discord");
+    await expect(row.locator(".set-steps code")).toHaveText("HUB_DISCORD_WEBHOOK");
+    await page.fill("#set-channel", "https://discord.com/api/webhooks/1/x");
+    await expect(page.locator("#set-save")).toBeDisabled();
+    await page.fill("#set-channel", "#releases");
+    await page.selectOption("#set-send", "releases");
+    await page.click("#set-save");
+    await expect(page.locator("#set-bar")).toHaveCount(0, { timeout: 20_000 });
+    await page.reload();
+    await expect(row.locator("#set-notify")).toHaveValue("discord");
+    await expect(row.locator(".pill").first()).toHaveText("Needs its address");
+  });
+
   test("the admin turns a tool off for the assistants on Settings; it merges", async ({ page }) => {
     await page.goto(`${DEMO}/settings?as=nazar.t`);
     const pw = page.locator('[data-tool-kind="browser"]');

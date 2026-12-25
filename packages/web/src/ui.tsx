@@ -211,6 +211,13 @@ export function hostCompareUrl(project: ProjectInfo, repo: string, base: string,
   return project.project.provider === "github" ? `${root}/${repo}/compare/${base}...${head}` : `${root}/${repo}/-/compare/${base}...${head}`;
 }
 
+/** Where product-specs keeps the secrets of its CI, on the git host. */
+export function hostSecretsUrl(project: ProjectInfo): string {
+  const { host, namespace, repo, provider } = project.project;
+  const root = /^https?:\/\//.test(host) ? host.replace(/\/$/, "") : `https://${host}`;
+  return `${root}/${namespace}/${repo}/${provider === "github" ? "settings/secrets/actions" : "-/settings/ci_cd#js-cicd-variables-settings"}`;
+}
+
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 /** A short message at the bottom of the screen, read out by screen readers. */
 export function showToast(text: string) {

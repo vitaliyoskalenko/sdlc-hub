@@ -25,6 +25,7 @@ import { fanoutInto, fanoutPush } from "./fanout.ts";
 import { connectTeams } from "./connect-teams.ts";
 import { membersOf } from "./members.ts";
 import { checklistOf } from "./checklist.ts";
+import { notify, notifyStateEdit } from "./notify.ts";
 import { recheckGitHub, recheckGitLab } from "./recheck.ts";
 import { uninstall } from "./uninstall.ts";
 import { claudeHeadless } from "./headless.ts";
@@ -35,7 +36,7 @@ import { applyFix, readiness, readinessLines, type Readiness } from "./readiness
 import { clonesOf, teamRun } from "./team-run.ts";
 import { report, reportTests } from "./report.ts";
 import { createHubMcp, sessionContext, type ToolContext } from "@sdlc-hub/plugin";
-import { createSaver, flushEvents, puller, queueEvent } from "@sdlc-hub/save";
+import { createSaver, flushEvents, puller, queueEvent, tokenEnv, writeHubState } from "@sdlc-hub/save";
 import { gitCredentials, setupHandler } from "./setup.ts";
 import { hostSaves } from "./host-saves.ts";
 import { WEB_ASSETS } from "./web-assets.ts";
@@ -563,6 +564,26 @@ async function recheckCommand(f: Record<string, string>) {
   console.log(print(r.lines));
 }
 
+/** hub notify: in the pipeline (or workflow) on main, what changed since the last run goes to the team's messenger. */
+async function notifyCommand(f: Record<string, string>) {
+  const env = process.env;
+  const github = f["github"] !== undefined;
+  const token = github ? env["GITHUB_TOKEN"] : env["HUB_STATE_TOKEN"];
+  const server = github ? (env["GITHUB_SERVER_URL"] ?? "https://github.com") : (f["server-url"] ?? env["HUB_GIT_URL"] ?? env["CI_SERVER_URL"]);
+  const repo = github ? env["GITHUB_REPOSITORY"] : env["CI_PROJECT_PATH"];
+  if (!token || !server || !repo) throw new Error(`hub notify runs in the pipeline on main of product-specs, with ${github ? "GITHUB_TOKEN" : "HUB_STATE_TOKEN"} set`);
+  const opened = openProject(process.cwd());
+  if (!opened.project) throw new Error(".hub/ does not load");
+  const r = await notify({
+    project: opened.project,
+    view: opened.view,
+    env,
+    write: (state) => void writeHubState({ url: `${server.replace(/\/+$/, "")}/${repo}.git`, env: tokenEnv(token, env, github ? "x-access-token" : "oauth2"), message: "hub-notify: what the messenger was told", edit: notifyStateEdit(state) }),
+  });
+  console.log(print(r.lines));
+  if (!r.ok) process.exit(1);
+}
+
 /** hub connect-teams: the team steps of install, for a team the admin added on Settings. */
 async function connectTeamsCommand() {
   const root = topLevel(process.cwd());
@@ -673,7 +694,7 @@ async function testCommand(f: Record<string, string>, slug: string | undefined) 
 }
 
 const [command, ...rest] = process.argv.slice(2);
-const run = command === "serve" ? serve : command === "demo" ? demo : command === "init" ? init : command === "report" ? reportCommand : command === "guard" ? guardCommand : command === "mcp" ? mcp : command === "setup" ? setupCommand : command === "sync" ? syncCommand : command === "usage" ? () => usageCommand(rest[0]) : command === "upgrade" ? upgradeCommand : command === "fanout" ? fanoutCommand : command === "connect-teams" ? connectTeamsCommand : command === "recheck" ? recheckCommand : command === "uninstall" ? uninstallCommand : command === "script" ? scriptCommand : command === "test" ? (f: Record<string, string>) => testCommand(f, rest[0]) : command === "doctor" ? doctorCommand : command === "tools" ? toolsCommand : command === "hook" ? (f: Record<string, string>) => hook(flags(rest.slice(1)), rest[0]) : undefined;
+const run = command === "serve" ? serve : command === "demo" ? demo : command === "init" ? init : command === "report" ? reportCommand : command === "guard" ? guardCommand : command === "mcp" ? mcp : command === "setup" ? setupCommand : command === "sync" ? syncCommand : command === "usage" ? () => usageCommand(rest[0]) : command === "upgrade" ? upgradeCommand : command === "fanout" ? fanoutCommand : command === "connect-teams" ? connectTeamsCommand : command === "recheck" ? recheckCommand : command === "notify" ? notifyCommand : command === "uninstall" ? uninstallCommand : command === "script" ? scriptCommand : command === "test" ? (f: Record<string, string>) => testCommand(f, rest[0]) : command === "doctor" ? doctorCommand : command === "tools" ? toolsCommand : command === "hook" ? (f: Record<string, string>) => hook(flags(rest.slice(1)), rest[0]) : undefined;
 if (!run) {
   console.log(HELP);
   process.exit(command && command !== "help" && command !== "--help" ? 1 : 0);

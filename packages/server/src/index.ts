@@ -8,7 +8,7 @@ import { costOf, decryptWith, DEFAULT_PRICES, PRICES_AS_OF, usageRecordSchema, t
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, resolve, sep } from "node:path";
-import { adoptReportPath, contentHash, designOf, type FeatureDesign, type Signoff, editScope, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
+import { type Config, MESSENGER, NOTIFY_STATE, parseNotifyState, adoptReportPath, contentHash, designOf, type FeatureDesign, type Signoff, editScope, adoptRoles, adoptState, MCP_PRESETS, readAdoptions, awaitsSignoff, CONTRACT_LEAD_RULES, guardSettings, parseSignoffs, platformsOf, releaseView, verificationMatrix, parsePersonState, personStatePath, scriptName, setupScript, type FileSource, DEFAULT_ROLE_RULES, detectFeature, LEAD_RULES, listDocuments, listFeatures, parseFeature, type FeatureState, type Issue, type Project, type ProjectView } from "@sdlc-hub/core";
 
 export interface OpenedProject {
   root: string;
@@ -144,6 +144,13 @@ const SECURITY = {
   "x-frame-options": "DENY",
   "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 };
+
+/** The messenger as config.yaml has it, the variable its address belongs in, and the last messages from hub-state. */
+function notifyOf(opened: OpenedProject, config: Config) {
+  const text = opened.view.hubState?.read(NOTIFY_STATE);
+  const st = text ? parseNotifyState(text).value : undefined;
+  return { ...(config.notify ?? { to: null }), send: config.notify?.send ?? "needs", options: Object.entries(MESSENGER).map(([id, m]) => ({ id, ...m })), reached: !!config.notify && st?.to === config.notify.to, last: config.notify ? (st?.last ?? []) : [] };
+}
 
 export function startServer(opts: ServerOptions): Promise<RunningServer> {
   const token = randomBytes(32).toString("hex");
@@ -327,6 +334,8 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
           return server ? [{ id: x.id, name: x.name, use: x.use, server, suggested: x.suggested(config) }] : [];
         }),
         tracker: config.tracker,
+        // The messenger, and how the last messages went; the address itself is only in the host's CI.
+        notify: notifyOf(opened, config),
         headless: config.headless.enabled,
         // What Settings shows and the admin changes.
         settings: { assistants: config.assistants, links: config.links ?? {}, guard: guardSettings(config), autoMerge: config.git.auto_merge !== false, engine: config.engine, prices: { asOf: PRICES_AS_OF, defaults: DEFAULT_PRICES, overrides: config.prices ?? {} } },

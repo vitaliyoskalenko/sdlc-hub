@@ -232,6 +232,7 @@ mcp:
   atlassian: { url: "https://mcp.atlassian.com/v1/mcp", roles: [po, pm, qa], purpose: "The feature's Jira issue and Confluence pages" }
   gitlab: { url: "https://gitlab.example.com/api/v4/mcp", roles: [dev, qa, pm, ops], purpose: "Merge requests, pipelines and issues" }
   playwright: { command: npx, args: ["@playwright/mcp@latest"], roles: [qa, dev], steps: [implement, verify, qa-final], purpose: "A browser for checking the feature on staging" }
+notify: { to: slack, channel: "#product-hub" }
 `;
 
 export function demoFixture(): Fixture {
@@ -239,7 +240,18 @@ export function demoFixture(): Fixture {
   main[".hub/config.yaml"] += DEMO_TOOLS;
   // A small team's admin is often its PM too: one person with two roles.
   main[".hub/roles.yaml"] = main[".hub/roles.yaml"]!.replace("name: Nazar T., role: admin", "name: Nazar T., roles: [admin, pm]");
-  const hubState: Files = {};
+  const hubState: Files = {
+    "notify/state.json": JSON.stringify({
+      schema_version: 1,
+      to: "slack",
+      features: {},
+      last: [
+        { at: "2026-10-05T10:02:00Z", text: "Tasks & issues in the Marketplace admin came back to Check: BUG-0012 reproduces on all three clients" },
+        { at: "2026-10-03T10:01:00Z", text: "Tasks & issues in the Marketplace admin needs a sign-off: Final check", more: 1 },
+        { at: "2026-09-01T09:00:00Z", text: "SDLC Hub writes here from now on." },
+      ],
+    }),
+  };
   const teams: Record<string, Files> = { android: {} };
   const authors: Record<string, string> = {};
 

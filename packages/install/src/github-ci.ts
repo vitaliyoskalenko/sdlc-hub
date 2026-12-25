@@ -48,6 +48,43 @@ jobs:
 
 export const FANOUT_WORKFLOW = ".github/workflows/hub-fanout.yml";
 export const RECHECK_WORKFLOW = ".github/workflows/hub-recheck.yml";
+export const NOTIFY_WORKFLOW = ".github/workflows/hub-notify.yml";
+
+/** After each change of the default branch: what is new goes to the team's messenger, when Settings names one. */
+export function hubNotifyWorkflow(): string {
+  return `# Written by SDLC Hub. After each merge, what changed since the last run goes to the team's messenger, when Settings
+# names one. Its webhook address is a secret of this repository: HUB_SLACK_WEBHOOK, HUB_DISCORD_WEBHOOK or
+# HUB_ROCKETCHAT_WEBHOOK. Start it by hand from the Actions tab to try again.
+name: hub-notify
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: hub-notify
+jobs:
+  hub-notify:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: if grep -q '^notify:' .hub/config.yaml; then node hub/cli.js notify --github; else echo "No messenger is chosen on Settings"; fi
+        env:
+          GITHUB_TOKEN: \${{ github.token }}
+          HUB_SLACK_WEBHOOK: \${{ secrets.HUB_SLACK_WEBHOOK }}
+          HUB_DISCORD_WEBHOOK: \${{ secrets.HUB_DISCORD_WEBHOOK }}
+          HUB_ROCKETCHAT_WEBHOOK: \${{ secrets.HUB_ROCKETCHAT_WEBHOOK }}
+`;
+}
 
 /** After .hub/ changes on the default branch, every open pull request runs hub-guard again under the new rules. */
 export function hubRecheckWorkflow(): string {

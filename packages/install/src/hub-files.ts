@@ -5,7 +5,7 @@
 import { hubPackageJson } from "@sdlc-hub/core";
 import { agentSkillFiles, codexFiles, cursorFiles, marketplaceFile, pluginFiles, withClaudeSettings } from "@sdlc-hub/plugin/files";
 import { AGENTS_BLOCK, CLAUDE_BLOCK, withBlock, withIgnore } from "./answers.ts";
-import { GUARD_WORKFLOW, hubGuardWorkflow, hubRecheckWorkflow, RECHECK_WORKFLOW } from "./github-ci.ts";
+import { GUARD_WORKFLOW, hubGuardWorkflow, hubNotifyWorkflow, hubRecheckWorkflow, NOTIFY_WORKFLOW, RECHECK_WORKFLOW } from "./github-ci.ts";
 
 export interface HubOwnedInput {
   host: "gitlab" | "github";
@@ -51,6 +51,7 @@ export async function hubOwnedFiles(o: HubOwnedInput): Promise<Record<string, st
   if (o.host === "github") {
     files[GUARD_WORKFLOW] = hubGuardWorkflow();
     files[RECHECK_WORKFLOW] = hubRecheckWorkflow();
+    files[NOTIFY_WORKFLOW] = hubNotifyWorkflow();
   }
   return files;
 }

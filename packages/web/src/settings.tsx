@@ -4,11 +4,11 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "./api.ts";
-import type { GuardCheck, Price, ProjectInfo } from "./api.ts";
+import type { GuardCheck, Messenger, NotifySend, Price, ProjectInfo } from "./api.ts";
 import { hereQuery } from "./where.ts";
 import { PendingList, useAction } from "./saves.tsx";
 import { roleOf } from "./text.ts";
-import { Info, Pill, useApp } from "./ui.tsx";
+import { CopyButton, hostSecretsUrl, Info, Pill, useApp } from "./ui.tsx";
 
 const CHECKS: [GuardCheck, string, string][] = [
   ["files", "Files by role", "Who may change which files, from roles.yaml. Off: anyone in roles.yaml may change any file."],
@@ -24,7 +24,7 @@ const ASSISTANTS: [string, string][] = [
 
 const TRACKER = { none: "None", jira: "Jira", taskme: "TaskMe" };
 
-type Form = { mode: "enforce" | "advisory"; checks: Record<GuardCheck, boolean>; codex: boolean; cursor: boolean; headless: boolean; confluence: string; figma: string; tracker: ProjectInfo["tracker"]["type"]; jiraUrl: string; jiraKey: string; copyTasks: boolean; copyBugs: boolean; docs: boolean; mcp: Servers };
+type Form = { mode: "enforce" | "advisory"; checks: Record<GuardCheck, boolean>; codex: boolean; cursor: boolean; headless: boolean; confluence: string; figma: string; tracker: ProjectInfo["tracker"]["type"]; jiraUrl: string; jiraKey: string; copyTasks: boolean; copyBugs: boolean; docs: boolean; mcp: Servers; messenger: Messenger | "none"; channel: string; send: NotifySend };
 type Server = NonNullable<ProjectInfo["mcp"]>[string];
 type Servers = Record<string, Server>;
 
@@ -44,7 +44,12 @@ const formOf = (p: ProjectInfo): Form => ({
   // Jira and Confluence share one server, so documents are chosen by their link, or by that server without Jira.
   docs: !!p.settings.links.confluence || (!!p.mcp?.["atlassian"] && p.tracker.type !== "jira"),
   mcp: { ...(p.mcp ?? {}) },
+  messenger: p.notify?.to ?? "none",
+  channel: p.notify?.channel ?? "",
+  send: p.notify?.send ?? "needs",
 });
+
+const notifyOf = (f: Form) => (f.messenger === "none" ? null : { to: f.messenger, ...(f.channel.trim() ? { channel: f.channel.trim() } : {}), send: f.send });
 
 /** The tracker as config.yaml keeps it: only what this kind of tracker has. */
 const trackerOf = (f: Form) => ({
@@ -69,6 +74,7 @@ function editOf(was: Form, f: Form): Record<string, unknown> {
   if (Object.keys(links).length) edit["links"] = links;
   const tracker = trackerOf(f);
   if (JSON.stringify(tracker) !== JSON.stringify(trackerOf(was))) edit["tracker"] = tracker;
+  if (JSON.stringify(notifyOf(f)) !== JSON.stringify(notifyOf(was))) edit["notify"] = notifyOf(f);
   const ids = [...new Set([...Object.keys(was.mcp), ...Object.keys(f.mcp)])].filter((id) => JSON.stringify(was.mcp[id]) !== JSON.stringify(f.mcp[id]));
   if (ids.length) edit["mcp"] = Object.fromEntries(ids.map((id) => [id, f.mcp[id] ?? null]));
   return edit;
@@ -312,7 +318,7 @@ function Roles({ id, f, setF, disabled }: { id: string; f: Form; setF: SetForm; 
 }
 
 /** One kind of tool: its name, a list to choose one from, and whether the assistants reach it. */
-function Tool({ id, title, text, value, options, pick, on, disabled, must, children }: { id: string; title: string; text: string; value: string; options: [string, string][]; pick: (v: string) => void; on: boolean; disabled: boolean; /** Something in the details has to be filled in. */ must?: boolean; children?: ComponentChildren }) {
+function Tool({ id, title, text, value, options, pick, on, state, disabled, must, children }: { id: string; title: string; text: string; value: string; options: [string, string][]; pick: (v: string) => void; on: boolean; /** The badge, when it is not about the assistants. */ state?: ComponentChildren; disabled: boolean; /** Something in the details has to be filled in. */ must?: boolean; children?: ComponentChildren }) {
   // A new choice opens its details, so what it still needs is in sight.
   const [open, setOpen] = useState(false);
   return (
@@ -328,7 +334,7 @@ function Tool({ id, title, text, value, options, pick, on, disabled, must, child
           </option>
         ))}
       </select>
-      <span class="toolrow-state">{value === "none" ? <span class="muted">Not used</span> : on ? <Pill kind="ok">On for the project</Pill> : <Pill kind="warn">Assistants do not have it</Pill>}</span>
+      <span class="toolrow-state">{value === "none" ? <span class="muted">Not used</span> : state ? state : on ? <Pill kind="ok">On for the project</Pill> : <Pill kind="warn">Assistants do not have it</Pill>}</span>
       {value !== "none" && (
         <details class="more toolrow-more" open={open || !!must} onToggle={(e) => setOpen(e.currentTarget.open)}>
           <summary>Details</summary>
@@ -336,6 +342,104 @@ function Tool({ id, title, text, value, options, pick, on, disabled, must, child
         </details>
       )}
     </div>
+  );
+}
+
+/** Where to make the webhook of each messenger: its own page for people who may. */
+const WEBHOOK: Record<Messenger, { how: string; href?: string }> = {
+  slack: { how: "Add an incoming webhook to a Slack app and pick the channel", href: "https://api.slack.com/apps" },
+  discord: { how: "In the channel's settings: Integrations, Webhooks, New webhook" },
+  rocketchat: { how: "In Administration: Integrations, New, Incoming, and pick the channel" },
+};
+const SEND: [NotifySend, string, string][] = [
+  ["needs", "Only what needs someone", "A step is ready, came back or needs a sign-off; a new bug or a retest; a red pipeline; an overdue question."],
+  ["everything", "Everything", "All of that, every step, every bug's status, and releases."],
+  ["releases", "Only releases", "The go or no-go, each stage of the rollout, and the release."],
+];
+
+/** The messenger: which one, where its address belongs, what is sent, and how the last messages went. */
+function Notifications({ f, setF, disabled }: { f: Form; setF: SetForm; disabled: boolean }) {
+  const { project } = useApp();
+  const n = project.notify;
+  if (!n) return null;
+  const m = n.options.find((x) => x.id === f.messenger);
+  const host = project.project.provider === "github" ? { n: "GitHub", v: "secret" } : { n: "GitLab", v: "variable" };
+  const saved = !!m && n.to === m.id;
+  const failed = saved ? n.last[0]?.error : undefined;
+  const state = failed ? <Pill kind="bad">Last message failed</Pill> : saved && n.reached ? <Pill kind="ok">Connected</Pill> : <Pill kind="warn">{saved ? "Needs its address" : "Not saved yet"}</Pill>;
+  const steps = m && (
+    <ol class="set-steps">
+      <li>
+        {WEBHOOK[m.id].how}
+        {WEBHOOK[m.id].href && (
+          <>
+            {" "}
+            <a href={WEBHOOK[m.id].href} target="_blank" rel="noreferrer">
+              Open {m.name} ↗
+            </a>
+          </>
+        )}
+      </li>
+      <li>
+        Keep its address in {host.n} as the {host.v} <code>{m.variable}</code> <CopyButton text={m.variable} />{" "}
+        <a href={hostSecretsUrl(project)} target="_blank" rel="noreferrer">
+          Open {host.v}s ↗
+        </a>{" "}
+        <Info label="How to keep the address">
+          <span>Anyone who has the address can write to the channel, so it never goes into a file or this site.</span>
+          {host.v === "variable" && <span>Tick Masked and Protected, and untick Expand variable reference.</span>}
+          <span>The pipeline on main sends the messages, so they arrive even when nobody has the site open.</span>
+        </Info>
+      </li>
+      <li>Save here. After the merge the channel gets its first message.</li>
+    </ol>
+  );
+  return (
+    <Tool id="notify" title="Notifications" text="Messages to the team's channel" value={f.messenger} options={[["none", "None"], ...n.options.map((x): [string, string] => [x.id, x.name])]} pick={(v) => setF({ ...f, messenger: v as Form["messenger"] })} on state={state} disabled={disabled}>
+      {failed && <p class="reason">{failed}</p>}
+      {saved && n.reached ? (
+        <details class="more">
+          <summary>Change the address</summary>
+          <div>{steps}</div>
+        </details>
+      ) : (
+        steps
+      )}
+      <div class="form">
+        <label class="fld">
+          <span>Channel name</span>
+          <input type="text" id="set-channel" value={f.channel} disabled={disabled} maxLength={80} placeholder="#product-hub" onInput={(e) => setF({ ...f, channel: e.currentTarget.value })} />
+        </label>
+        <label class="fld">
+          <span>What to send</span>
+          <select id="set-send" value={f.send} disabled={disabled} onChange={(e) => setF({ ...f, send: e.currentTarget.value as NotifySend })}>
+            {SEND.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <span class="muted">{SEND.find(([v]) => v === f.send)![2]}</span>
+      {saved && n.last.length > 0 && (
+        <details class="more" id="set-last-messages">
+          <summary>Last messages ({n.last.length})</summary>
+          <ul class="set-last">
+            {n.last.map((x) => (
+              <li key={x.at + x.text}>
+                <Pill kind={x.error ? "bad" : "ok"}>{x.error ? "Failed" : "Sent"}</Pill>
+                <span>
+                  {x.text}
+                  {x.more ? <span class="muted"> and {x.more} more</span> : null}
+                </span>
+                <span class="muted nw">{x.at.slice(0, 10)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </Tool>
   );
 }
 
@@ -435,6 +539,7 @@ function Integrations({ f, setF, disabled }: { f: Form; setF: SetForm; disabled:
             <Roles id={code} f={f} setF={setF} disabled={disabled} />
           </Tool>
         )}
+        <Notifications f={f} setF={setF} disabled={disabled} />
       </div>
       {others.length > 0 && (
         <details class="card fold" id="set-others">
@@ -558,7 +663,7 @@ export function Settings() {
   const edit = editOf(was, f);
   const changed = Object.keys(edit).length > 0;
   const dis = !admin || busy;
-  const why = !admin ? `Only the admin changes Settings. As ${me.roles.map((r) => roleOf(r).n).join(" and ")} you can read them.` : !savesEnabled ? "This checkout has no remote to save to." : !changed ? "Change something first." : f.tracker === "jira" && (!f.jiraUrl.trim() || !f.jiraKey.trim()) ? "Jira needs an address and a project key." : pending.length ? "Your earlier change to Settings is still waiting to merge." : "";
+  const why = !admin ? `Only the admin changes Settings. As ${me.roles.map((r) => roleOf(r).n).join(" and ")} you can read them.` : !savesEnabled ? "This checkout has no remote to save to." : !changed ? "Change something first." : f.tracker === "jira" && (!f.jiraUrl.trim() || !f.jiraKey.trim()) ? "Jira needs an address and a project key." : f.channel.includes("://") ? "Write the channel's name, not its address." : pending.length ? "Your earlier change to Settings is still waiting to merge." : "";
   const host = project.project.provider === "github" ? { n: "GitHub", cr: "pull request" } : { n: "GitLab", cr: "merge request" };
   const g = project.settings.guard;
   const off = CHECKS.filter(([k]) => !g.checks[k]).map(([, t]) => t.toLowerCase());

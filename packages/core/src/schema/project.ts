@@ -42,6 +42,9 @@ const mcpServer = z
   });
 export type McpServerConfig = z.output<typeof mcpServer>;
 
+export const MESSENGERS = ["slack", "discord", "rocketchat"] as const;
+export const NOTIFY_SEND = ["needs", "everything", "releases"] as const;
+
 export const configSchema = z
   .strictObject({
     schema_version: schemaVersion,
@@ -88,6 +91,19 @@ export const configSchema = z
     assistants: z.array(z.enum(["claude", "codex", "cursor"])).min(1),
     /** The MCP servers of the project, by the name each assistant gives them. */
     mcp: z.record(kebab, mcpServer).optional(),
+    /**
+     * The messenger the pipeline on main writes to. Its webhook address is a secret: it stays in the host's CI, in the
+     * variable the hub names (HUB_SLACK_WEBHOOK), and is refused here.
+     */
+    notify: z
+      .strictObject({
+        to: z.enum(MESSENGERS),
+        /** The channel's name, for people; the webhook decides where a message goes. */
+        channel: z.string().min(1).max(80).refine((c) => !/:\/\//.test(c), "Write the channel's name here, never its webhook address").optional(),
+        /** needs: only what waits for someone (the default); everything; releases: the go, the rollout, the release. */
+        send: z.enum(NOTIFY_SEND).optional(),
+      })
+      .optional(),
     engine: kebab,
     headless: z.strictObject({ enabled: z.boolean() }),
     /** USD per million tokens, by model id prefix; overrides the hub's default table for those models. */

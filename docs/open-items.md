@@ -24,6 +24,12 @@ One feature (`order-notes`, size M, standard route, a backend and a web team) we
 - **GitHub: ship's evidence.** The GitHub report workflow sets no `CI_OPEN_MERGE_REQUESTS`, so a team snapshot on GitHub carries no pull request and ship has no evidence there. Not exercised in the cycle, which ran on GitLab.
 - **The person's confirmation in the chat.** Sign-offs, verdicts and release records went through the hub's MCP tools directly (what the assistant does once the person said yes): a one-turn headless run cannot answer the skill's question.
 
+## Notifications (revision 100)
+
+- **No real channel was written to yet.** The bodies follow the vendors' documentation and are tested against a stand-in; the first real Slack, Discord and Rocket.Chat channels are to check, and so is `hub-notify` on a real GitLab and on github.com.
+- **Team pipelines are told late.** What changes only in `hub-state` waits for the next merge into product-specs, or for a pipeline schedule the admin adds by hand.
+- **Not built:** quiet hours, reminders, mentions, choosing single events.
+
 ## The console
 
 - **Windows is not exercised.** The ▸ opens Windows Terminal (`wt.exe -d <checkout> <assistant> "<command>"`), or `cmd /c start` without it; neither ran on a Windows machine yet.

@@ -133,7 +133,7 @@ hub-guard:
 hub-recheck:
   image: node:22-alpine
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "schedule"
       changes: [".hub/**/*"]
   allow_failure: true
   script:
@@ -150,5 +150,24 @@ hub-fanout:
     - |
       apk add --no-cache git >/dev/null
       node hub/cli.js fanout --server-url "\${HUB_GIT_URL:-$CI_SERVER_URL}"
+
+# On main, and in a pipeline schedule when the project has one: what changed since the last run goes to the team's
+# messenger, when Settings names one. Its webhook address is a protected, masked variable (HUB_SLACK_WEBHOOK,
+# HUB_DISCORD_WEBHOOK or HUB_ROCKETCHAT_WEBHOOK). One run at a time, on main as it is now, so nothing is said twice.
+hub-notify:
+  image: node:22-alpine
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  allow_failure: true
+  resource_group: hub-notify
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - |
+      grep -q '^notify:' .hub/config.yaml || { echo "No messenger is chosen on Settings"; exit 0; }
+      apk add --no-cache git >/dev/null
+      git fetch --quiet origin "+refs/heads/$CI_DEFAULT_BRANCH:refs/remotes/origin/$CI_DEFAULT_BRANCH" "+refs/heads/hub-state:refs/remotes/origin/hub-state"
+      git checkout --quiet --detach "origin/$CI_DEFAULT_BRANCH"
+      node hub/cli.js notify --server-url "\${HUB_GIT_URL:-$CI_SERVER_URL}"
 `;
 }

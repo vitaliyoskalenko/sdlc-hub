@@ -46,6 +46,36 @@ guard:
     members: true
 ```
 
+## Integrations
+
+The first tab of Settings has one row for each kind of tool: tasks, design, documents, a browser for tests, code and notifications. Choose one tool from the list, or None. **Details** holds what the tool needs and which roles use it. All the changes of the tab go in one save.
+
+### Notifications
+
+The pipeline on `main` writes to one channel of Slack, Discord or Rocket.Chat, so messages arrive even when nobody has the site open.
+
+1. Make an incoming webhook in the messenger and pick its channel there. The webhook decides where messages go; the channel name on Settings is only for people.
+2. Keep the webhook's address on the git host, never in a file or on the site: anyone who has it can write to the channel.
+
+   | Messenger | Name of the variable or secret |
+   |---|---|
+   | Slack | `HUB_SLACK_WEBHOOK` |
+   | Discord | `HUB_DISCORD_WEBHOOK` |
+   | Rocket.Chat | `HUB_ROCKETCHAT_WEBHOOK` |
+
+   On GitLab it is a CI/CD variable of `product-specs`: tick Masked and Protected, and untick Expand variable reference. On GitHub it is an Actions secret of `product-specs`.
+3. Choose the messenger on Settings and save. After the merge the channel gets its first message.
+
+| What to send | What arrives |
+|---|---|
+| Only what needs someone (default) | A step is ready, came back, is stopped or needs a sign-off; a new bug or a retest; a red pipeline; overdue questions |
+| Everything | All of that, every step, every bug's status, and releases |
+| Only releases | The go or no-go, each stage of the rollout, and the release |
+
+One run sends one message with all that changed. If a message does not arrive, Settings shows why under **Last messages**, and the next run sends it again. On GitLab, what comes from the team repositories (a red pipeline, a finished build) is told at the next merge into `product-specs`; to hear of it sooner, add a pipeline schedule on `main`, such as every hour.
+
+A project installed before this version gets the `hub-notify` job by running setup again on GitLab, or `hub upgrade` on GitHub.
+
 ## Other settings
 
 | Setting | What it does |
@@ -57,7 +87,7 @@ guard:
 
 ## MCP servers for the assistants
 
-Each role's assistant uses a few servers beside the hub's own: Figma, Jira and Confluence, TaskMe, the git host, a browser for staging. **MCP servers for the assistants** lists the ones the hub knows, on or off, with the roles that get each. Turning one on writes its address in `config.yaml` (`mcp:`), with no token: each person signs in from their own assistant.
+Each role's assistant uses a few servers beside the hub's own: Figma, Jira and Confluence, TaskMe, the git host, a browser for staging. Choosing a tool under Integrations turns its server on, with the roles that get it. That writes its address in `config.yaml` (`mcp:`), with no token: each person signs in from their own assistant.
 
 | Server | Address | Roles by default | For |
 |---|---|---|---|
