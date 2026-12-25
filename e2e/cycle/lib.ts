@@ -27,6 +27,8 @@ export const NAMES: Record<string, string> = {
   "petro.v": "Petro V.",
   "iryna.s": "Iryna S.",
   "bohdan.r": "Bohdan R.",
+  "sofiia.h": "Sofiia H.",
+  "andrii.k": "Andrii K.",
 };
 
 export const root = () => new GitLab(URL_, secrets.rootToken);

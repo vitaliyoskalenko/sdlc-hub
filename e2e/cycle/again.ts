@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { parseConfig } from "@sdlc-hub/core";
+import { parseConfig, parseRoles } from "@sdlc-hub/core";
 import { answersOf, install } from "@sdlc-hub/install";
 import { as, GROUP, projectId, REPO_ROOT, secrets, settle, URL_, wait } from "./lib.ts";
 
@@ -17,7 +17,8 @@ const api = async (method: string, path: string, body?: object) => {
   const r = await fetch(`${URL_}/api/v4${path}`, { method, headers: { "PRIVATE-TOKEN": secrets.rootToken, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
   return r.status === 404 || r.status === 204 ? undefined : ((await r.json()) as { id: number });
 };
-const leads: Record<string, string> = Object.fromEntries([["backend", "taras.m"], ["web-admin", "petro.v"]]);
+const people = parseRoles((await admin.file(specs, ".hub/roles.yaml", "main"))!, "roles").value!.people;
+const leads: Record<string, string> = Object.fromEntries(config.teams.map((t) => [t.repo.slice(GROUP.length + 1), people.find((p) => p.team === t.id && p.lead)!.user]));
 for (const g of config.qa ?? []) {
   if (!g.repo) continue;
   const repo = g.repo.slice(GROUP.length + 1);
