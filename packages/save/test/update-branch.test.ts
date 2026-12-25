@@ -68,6 +68,15 @@ describe("bringing a feature's branch up to date before a stage", () => {
     expect(updateFeatureBranch(a, "notes")).toMatchObject({ ok: true, merged: [], text: expect.stringContaining("already") });
   });
 
+  it("does the same for another feature's shared files, which come in the same fan-out", () => {
+    const { a, onMain } = team();
+    const other = "docs/features/orders";
+    commit(a, { [`${other}/spec.md`]: "old\n", [`${other}/_handoff.md`]: "at 1\n\n- `spec.md`\n" });
+    onMain({ [`${other}/spec.md`]: "new\n", [`${other}/_handoff.md`]: "at 2\n\n- `spec.md`\n" });
+    expect(updateFeatureBranch(a, "notes")).toMatchObject({ ok: true, settled: [`${other}/_handoff.md`, `${other}/spec.md`] });
+    expect(read(a, `${other}/spec.md`)).toBe("new\n");
+  });
+
   it("keeps both developers' rows of the tracker, after a push that was refused", async () => {
     const { a, b } = team();
     commit(a, { [`${F}/tasks/tracker.md`]: tracker("done", "todo") });

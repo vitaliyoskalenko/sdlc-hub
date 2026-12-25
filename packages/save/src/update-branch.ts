@@ -29,9 +29,10 @@ export function updateFeatureBranch(dir: string, slug: string): UpdateResult {
   const main = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD").stdout.trim() || "origin/main";
   if (!has(`refs/remotes/${main}`)) return { ok: false, error: `The remote of ${name} has no ${main.replace(/^origin\//, "")}` };
   const feature = `docs/features/${slug}`;
-  const note = `${feature}/_handoff.md`;
-  // The note lists the shared files, one "- `path`" a line, as main has them.
-  const shared = new Set([note, ...[...git("show", `${main}:${note}`).stdout.matchAll(/^- `([^`]+)`$/gm)].map((m) => `${feature}/${m[1]!}`)]);
+  // Each feature's note lists its shared files, one "- `path`" a line, as main has them. Every feature's, not only this
+  // one's: a fan-out brings them all, and another feature's copy conflicts on this branch too.
+  const notes = git("ls-tree", "-r", "--name-only", main, "--", "docs/features").stdout.split("\n").filter((p) => /^docs\/features\/[^/]+\/_handoff\.md$/.test(p));
+  const shared = new Set(notes.flatMap((note) => [note, ...[...git("show", `${main}:${note}`).stdout.matchAll(/^- `([^`]+)`$/gm)].map((m) => note.replace("_handoff.md", m[1]!))]));
   const stage = (n: 1 | 2 | 3, path: string) => {
     const r = git("show", `:${n}:${path}`);
     return r.status === 0 ? r.stdout : undefined;
