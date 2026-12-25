@@ -30,6 +30,12 @@ One feature (`order-notes`, size M, standard route, a backend and a web team) we
 - **Team pipelines are told late.** What changes only in `hub-state` waits for the next merge into product-specs, or for a pipeline schedule the admin adds by hand.
 - **Not built:** quiet hours, reminders, mentions, choosing single events.
 
+## Restrictions for the assistants (revision 101)
+
+- **Not run against the assistants yet.** The rule syntax is from the documentation of Claude Code and Codex read on 25 December 2026; a real session of each that meets a rule is to check. Codex marks its rules experimental.
+- **Cursor.** Its CLI reads `.cursor/cli.json`; whether deny wins over allow, and whether the file replaces a person's own list, is to check first.
+- **Projects that never open the page have no restrictions.** Setup does not offer them yet.
+
 ## The console
 
 - **Windows is not exercised.** The ▸ opens Windows Terminal (`wt.exe -d <checkout> <assistant> "<command>"`), or `cmd /c start` without it; neither ran on a Windows machine yet.

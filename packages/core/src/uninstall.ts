@@ -4,6 +4,7 @@
 
 import picomatch from "picomatch";
 import type { Change } from "./access.ts";
+import { LIMIT_FILES, limitFiles } from "./limits.ts";
 import type { FileSource } from "./source.ts";
 
 const START = "<!-- sdlc-hub:start -->";
@@ -29,7 +30,10 @@ export function uninstallChanges(main: FileSource): Change[] {
     const rest = (text.slice(0, s) + text.slice(e + END.length)).replace(/\n{3,}/g, "\n\n").trim();
     out.push(rest ? { path: p, base: text, next: `${rest}\n` } : { path: p, base: text });
   }
-  const settings = main.read(".claude/settings.json");
+  // The restrictions the hub wrote for the assistants go with it.
+  const cleared = limitFiles((p) => main.read(p), { rules: [] }, { codex: false }).files;
+  for (const p of LIMIT_FILES.filter((x) => x !== ".claude/settings.json" && cleared[x] === null)) out.push({ path: p, base: main.read(p)! });
+  const settings = cleared[".claude/settings.json"] ?? main.read(".claude/settings.json");
   if (settings !== undefined) {
     try {
       const s = JSON.parse(settings) as Record<string, unknown>;
@@ -38,7 +42,7 @@ export function uninstallChanges(main: FileSource): Change[] {
         delete enabled["hub@product-specs"];
         const next = { ...s, enabledPlugins: enabled };
         if (!Object.keys(enabled).length) delete (next as Record<string, unknown>)["enabledPlugins"];
-        out.push({ path: ".claude/settings.json", base: settings, next: `${JSON.stringify(next, null, 2)}\n` });
+        out.push({ path: ".claude/settings.json", base: main.read(".claude/settings.json")!, next: `${JSON.stringify(next, null, 2)}\n` });
       }
     } catch {
       /* not JSON: left for the admin */

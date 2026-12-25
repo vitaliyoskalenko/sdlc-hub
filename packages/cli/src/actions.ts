@@ -1,6 +1,6 @@
 // The site's actions: a sign-off or a return of a gate, through the same save the plugin uses.
 
-import { catchUpMain, checkEdit, contractDrift, createSaver, editTeamFile, saveContract, saveDocumentEdit, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
+import { catchUpMain, checkEdit, contractDrift, createSaver, editTeamFile, saveContract, saveDocumentEdit, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveLimits, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
 import type { ActionHandler } from "@sdlc-hub/server";
 import { settleChecklistItem, settleSadItem, type BugInput } from "@sdlc-hub/core";
 import type { HeadlessRun } from "./headless.ts";
@@ -159,6 +159,7 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         "/signoff": () => saveSignoff({ ...feature, step: b["step"], decision: b["decision"], reason: b["reason"], bugs: b["bugs"] }),
         "/person": () => savePeople({ saver: s, project: ctx.project, local: ctx.specs, user, edit: b }),
         "/settings": () => saveSettings({ saver: s, project: ctx.project, user, edit: b["edit"] }),
+        "/limits": () => saveLimits({ saver: s, project: ctx.project, user, team: b["team"], rules: b["rules"], noSkip: b["no_skip"] }),
         "/verdicts": () => saveVerdicts({ ...feature, verdicts: b["verdicts"] }),
         "/bug": () => {
           const state = typeof b["slug"] === "string" ? ctx.state(b["slug"]) : undefined;

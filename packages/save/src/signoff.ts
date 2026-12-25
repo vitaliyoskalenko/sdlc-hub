@@ -1,7 +1,7 @@
 // A sign-off or a return of a gate, saved: checked with the same guard that runs at merge, on main as it is on the
 // remote, and only then pushed. The site's action and the plugin's hub_signoff and hub_return both use this.
 
-import { fileBytes, isBinaryPath, adoptChanges, answerQuestionChange, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
+import { fileBytes, isBinaryPath, adoptChanges, answerQuestionChange, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, limitFiles, limitsChange, LIMIT_DO, type LimitRule, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
 import { Pending, Unchanged, type Save, type Saver } from "./index.ts";
 
 export type SaveOutcome =
@@ -222,6 +222,36 @@ export async function savePeople(i: PeopleSaveInput): Promise<SaveOutcome> {
     title: `${verb} ${who} on the Team page`,
     meta: { kind: "person", person: who, action: verb.toLowerCase() },
     build: (main, p) => peopleChange(main, p.config, edit),
+    fallback: i.project,
+  });
+}
+
+/**
+ * Saves the restrictions for the assistants: the project's, by the admin, with the assistants' files of product-specs in
+ * the same request; or a team's, by its lead or the admin, which hub-fanout takes to the team's repository.
+ */
+export async function saveLimits(i: { saver: Saver; project: Project; user: string; team: unknown; rules: unknown; noSkip: unknown }): Promise<SaveOutcome> {
+  const bad = (error: string): SaveOutcome => ({ ok: false, code: "bad-input", error });
+  const { team, rules } = i;
+  if (team !== undefined && team !== null && (typeof team !== "string" || !i.project.config.teams.some((t) => t.id === team))) return bad("There is no such team");
+  if (!Array.isArray(rules) || !rules.every((r: unknown) => !!r && typeof r === "object" && (LIMIT_DO as readonly unknown[]).includes((r as LimitRule).do) && typeof (r as LimitRule).which === "string" && ((r as LimitRule).why === undefined || typeof (r as LimitRule).why === "string"))) return bad("Send the restrictions as a list");
+  const me = i.project.roles.people.find((p) => p.user === i.user);
+  const admin = !!me?.roles.includes("admin");
+  if (!admin && !(typeof team === "string" && me?.lead && me.team === team)) return { ok: false, code: "refused", error: typeof team === "string" ? "The team's lead or the admin adds restrictions for a team" : "Only the admin sets the restrictions of the whole project" };
+  const edit = { ...(typeof team === "string" ? { team } : {}), rules: rules as LimitRule[], ...(i.noSkip === true ? { no_skip: true } : {}) };
+  return checkedSave(i.saver, i.user, {
+    label: typeof team === "string" ? `limits-${team}` : "limits",
+    title: typeof team === "string" ? `Change the assistants' restrictions of ${team}` : "Change the assistants' restrictions",
+    meta: { kind: "limits", ...(typeof team === "string" ? { team } : {}) },
+    build: (main, p) => {
+      const c = limitsChange(main, edit);
+      if (c === "Nothing to change") throw new Unchanged("Nothing to save: main already has these restrictions");
+      if (typeof c === "string") throw new Error(c);
+      if (edit.team) return c;
+      const { files, problem } = limitFiles((x) => main.read(x), { rules: edit.rules, ...(edit.no_skip ? { no_skip: true } : {}) }, { codex: p.config.assistants.includes("codex") });
+      if (problem) throw new Error(problem);
+      return [c, ...Object.entries(files).map(([path, next]) => ({ path, ...(main.read(path) !== undefined ? { base: main.read(path)! } : {}), ...(next !== null ? { next } : {}) }))];
+    },
     fallback: i.project,
   });
 }

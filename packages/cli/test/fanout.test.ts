@@ -35,6 +35,24 @@ function setup() {
 }
 
 describe("hub fanout", () => {
+  it("takes the project's and the team's restrictions to a team, even one no feature names, beside what the team wrote", () => {
+    const { root, dir } = setup();
+    writeFileSync(join(root, ".hub/limits.yaml"), "schema_version: 1\nrules:\n  - { do: read, which: .env, when: never }\n");
+    mkdirSync(join(root, "docs/limits"), { recursive: true });
+    writeFileSync(join(root, "docs/limits/web.yaml"), "schema_version: 1\nrules:\n  - { do: run, which: npm publish, when: never }\n");
+    git(root, "add", ".");
+    git(root, "commit", "-q", "-m", "limits");
+    const web = join(dir, "seed-web-admin");
+    mkdirSync(join(web, ".claude"));
+    writeFileSync(join(web, ".claude/settings.json"), '{"permissions":{"allow":["Bash(npm test *)"]}}');
+    git(web, "add", ".");
+    git(web, "commit", "-q", "-m", "ours");
+    expect(fanoutInto({ specs: refSource(root, "HEAD"), sha: "abc", team: "web", dir: web, env }).changed).toBe(true);
+    expect(JSON.parse(readFileSync(join(web, ".claude/settings.json"), "utf8"))).toEqual({ permissions: { allow: ["Bash(npm test *)"], deny: ["Read(.env)", "Bash(npm publish *)"] } });
+    expect(git(web, "show", "--stat", "--format=", "HEAD")).toContain(".claude/hub-limits.json");
+    expect(fanoutInto({ specs: refSource(root, "HEAD"), sha: "abc", team: "web", dir: web, env }).changed).toBe(false);
+  });
+
   it("on GitLab, proposes each team's shared files on hub/fanout with that team's token, and nothing twice", () => {
     const { root, server } = setup();
     const tokens = Object.fromEntries(["backend", "web"].map((t) => [fanoutTokenVariable(t), "t"]));

@@ -76,6 +76,26 @@ One run sends one message with all that changed. If a message does not arrive, S
 
 A project installed before this version gets the `hub-notify` job by running setup again on GitLab, or `hub upgrade` on GitHub.
 
+## Restrictions for the assistants
+
+What no code assistant may do. **Whole project** is the admin's and applies in `product-specs` and in every team repository. A team lead chooses the team and adds rules for its repository. A team can only add: the strictest rule wins.
+
+| Kind | Example | What it does |
+|---|---|---|
+| Secrets | `.env`, `**/secrets/**` | The assistant does not open these files |
+| Files | `/hub/**`, `migrations/**` | It may read them, but not change them |
+| Commands | `git push --force` | Written by its start: `git push` also covers `git push origin main` |
+| Internet | `example.com`, or any site | Sites it opens by itself |
+| Skip all questions | | Switches off Claude Code's mode that asks nothing |
+
+Each rule is **Never** or **Ask first**. **How strict** fills in a ready set: Open (only secrets), Careful (recommended) or Strict (every command asks). **Try it** says what a rule would do to a command, a file or a site.
+
+Saving the project's rules writes them, in the same merge request, into the files the assistants read in `product-specs`. `hub-fanout` brings them to each team repository, in the merge request its lead merges. What a team wrote itself in `.claude/settings.json` stays.
+
+**Does it hold?** Claude Code follows all the rules. Codex follows the commands, once the person trusts the folder. Cursor is not covered yet. The rules stop mistakes; they are not a wall: a script can still open a file, and a person can change files on their own machine. To make them firm, your IT installs the file that the page gives as Claude Code's managed settings on every computer.
+
+The rules are kept in `.hub/limits.yaml` and `docs/limits/<team>.yaml`.
+
 ## Other settings
 
 | Setting | What it does |

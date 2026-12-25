@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Dec 25, 2026 · @Vitaliy · revision 100
+Dec 25, 2026 · @Vitaliy · revision 101
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -614,7 +614,7 @@ The admin assigns roles in `roles.yaml`, and a CI job on protected `main` is wha
 | PM | `docs/roadmap.md`, `hub/feature.yaml`, the go or no-go in `hub/release.yaml`; sign-offs and returns at epic and sprint |
 | Designer | `docs/design-system.md`, `ux-flows.md`, `screens.md`, `design/**` and `screens.pen` of a feature, the field `links.figma` of `feature.yaml` (the feature's Figma page), `docs/adopt/figma.*`; confirmations on their own steps. The PO and the PM also write `docs/adopt/jira.*`, `docs/adopt/taskme.*` and `docs/adopt/confluence.*`; every lead `docs/adopt/repos.*` |
 | Developer | The status of bugs on their team; confirmations on their team's steps; "check it again" in `hub/task-checks.yaml` for their team's tasks |
-| Team lead (a developer with `lead: true`) | Also `hub/validation/**`. The lead of the contract team also `docs/features/*/sad.md`, `docs/features/*/data-model.md` and `docs/features/*/contracts/**`, the only files of steps 5 to 7 that live in product-specs (the PO also keeps `feature_size:` in `sad.md`); a developer the lead gave one of those steps to writes that step's file. With no contract team, no one but the admin may write them. Leads sign off and return at the Engineering gates of the steps of their feature (see "The twenty steps") |
+| Team lead (a developer with `lead: true`) | Also `hub/validation/**` and `docs/limits/<own team>.yaml`. The lead of the contract team also `docs/features/*/sad.md`, `docs/features/*/data-model.md` and `docs/features/*/contracts/**`, the only files of steps 5 to 7 that live in product-specs (the PO also keeps `feature_size:` in `sad.md`); a developer the lead gave one of those steps to writes that step's file. With no contract team, no one but the admin may write them. Leads sign off and return at the Engineering gates of the steps of their feature (see "The twenty steps") |
 | QA | `test-plan.md`, the `## Test plan` section of `spec.md`, `hub/bugs/**`, `hub/verification.yaml`; sign-offs and returns at plan-tests and verify, and the decision at `qa-final` |
 | Ops | `hub/release.yaml` except the go or no-go and, by merge request to the admin, the `hub-ci` project |
 
@@ -840,6 +840,22 @@ Usage records are encrypted with `age` (X25519 keys, armored) before they are pu
 Open totals are published by the admin's or the PM's machine during sync, which decrypts every person's month. They are kept per dimension: feature, step, role, team, model, assistant, and feature with step. A group of fewer than three people is merged into "other", and an "other" that still has fewer than three people is left out, so a total never shows one person; the event log carries no username. When the PM, an admin or a key changes, `hub usage rekey` on an admin's or a PM's machine re-encrypts the records it can open for the readers `main` names now; a record that no key on that machine opens stays as it is. See `docs/guides/keys.md`. The former PM can still read what was encrypted before; that is accepted.
 
 Prices are the API list prices, by model, from Anthropic's pricing page on a known date, carried in the hub; `prices` in `config.yaml` overrides any model. Not modelled: fast mode, US-only inference, batch, and Haiku 5.5's higher tier for long prompts. Estimates: the admin sets `estimate_tokens_m` per step in `flow.yaml`; the PM sets the feature's `estimate.tokens_m` in `feature.yaml` on its Costs screen.
+
+### Restrictions for the assistants
+
+```yaml
+# .hub/limits.yaml, the admin's; docs/limits/<team>.yaml has the same rules, without no_skip, and is the team lead's
+schema_version: 1
+no_skip: true
+rules:
+  - { do: read, which: .env, when: never }
+  - { do: run, which: npm publish, when: ask, why: Only the pipeline publishes }
+```
+
+- **Rules** forbid or ask, never allow, so a team's file can only add. `do` is `read`, `change`, `run` or `open`.
+- **Where they work.** The hub writes them into the assistants' own files: Claude Code's `permissions` (`deny`, `ask`, `disableBypassPermissionsMode`) in `.claude/settings.json`, and Codex's `.codex/rules/hub.rules` for commands. The project's rules go there with the save; `hub-fanout` writes the project's and the team's into each team repository.
+- **What is not the hub's stays.** `.claude/hub-limits.json` lists the rules the hub wrote, so it changes and removes only those. A settings file that is not valid JSON is left alone. A limits file that does not load changes nothing.
+- **Strength.** They are the assistant's own rules, not a sandbox. The page says so, and gives the same rules as Claude Code's managed settings for the company's computers.
 
 ## Integrations
 

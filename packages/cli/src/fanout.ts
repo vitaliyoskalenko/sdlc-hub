@@ -9,14 +9,23 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { FANOUT_BRANCH, fanoutFiles, isBinaryPath, fanoutTokenVariable, loadProject, type FileSource } from "@sdlc-hub/core";
+import { FANOUT_BRANCH, fanoutFiles, isBinaryPath, fanoutTokenVariable, limitFiles, loadLimits, loadProject, PROJECT_LIMITS, teamLimitsPath, type FileSource, type Limits, type Project } from "@sdlc-hub/core";
 import { tokenEnv, type Line } from "@sdlc-hub/save";
 
 const TITLE = "Shared files from product-specs (hub-fanout)";
 export { fanoutTokenVariable };
 
+/** The restrictions for the assistants in a team's repository: the project's and the team's own. None when nobody set any. */
+export function teamLimits(specs: FileSource, project: Project, team: string): { limits: Limits; codex: boolean } | undefined {
+  if (specs.read(PROJECT_LIMITS) === undefined && specs.read(teamLimitsPath(team)) === undefined) return undefined;
+  const l = loadLimits(specs, [team]);
+  // A file that does not load changes nothing: an empty list would lift every rule.
+  if (l.issues.some((i) => i.level === "error")) return undefined;
+  return { limits: { ...l.project, rules: [...l.project.rules, ...(l.teams[team] ?? [])] }, codex: project.config.assistants.includes("codex") };
+}
+
 /** Writes the files into a checkout and commits them on hub/fanout; false when the checkout already has them. */
-export function writeFanout(dir: string, files: Record<string, string>, env: NodeJS.ProcessEnv): boolean {
+export function writeFanout(dir: string, files: Record<string, string>, env: NodeJS.ProcessEnv, restrict?: ReturnType<typeof teamLimits>): boolean {
   const git = (...a: string[]) => execFileSync("git", a, { cwd: dir, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   git("checkout", "-q", "-B", FANOUT_BRANCH);
   const bytes = (p: string) => (isBinaryPath(p) ? Buffer.from(files[p]!, "base64") : Buffer.from(files[p]!));
@@ -32,7 +41,20 @@ export function writeFanout(dir: string, files: Record<string, string>, env: Nod
     writeFileSync(join(dir, p), isBinaryPath(p) ? Buffer.from(text, "base64") : text);
   }
   // Only the copies: the team's own files in the same folders are not touched.
-  git("add", "--", ...Object.keys(files));
+  if (Object.keys(files).length) git("add", "--", ...Object.keys(files));
+  // The assistants' restrictions go into files the team also owns, so only the hub's rules in them change.
+  if (restrict) {
+    const { files: rules } = limitFiles((p) => (existsSync(join(dir, p)) ? readFileSync(join(dir, p), "utf8") : undefined), restrict.limits, { codex: restrict.codex });
+    for (const [p, text] of Object.entries(rules)) {
+      if (text === null) git("rm", "-q", "--ignore-unmatch", "--", p);
+      else {
+        mkdirSync(dirname(join(dir, p)), { recursive: true });
+        writeFileSync(join(dir, p), text);
+        // A team may ignore .claude/: these are for everyone.
+        git("add", "--force", "--", p);
+      }
+    }
+  }
   if (spawnSync("git", ["diff", "--cached", "--quiet"], { cwd: dir, env }).status === 0) return false;
   git("commit", "-q", "-m", TITLE);
   return true;
@@ -47,7 +69,8 @@ export function fanoutPush(o: { specs: FileSource; sha: string; serverUrl: strin
   if (!project) return { ok: false, lines: [{ ok: false, text: ".hub/ does not load on main" }] };
   for (const t of project.config.teams) {
     const files = fanoutFiles(o.specs, project.config, t.id, o.sha.slice(0, 12));
-    if (!Object.keys(files).length) {
+    const restrict = teamLimits(o.specs, project, t.id);
+    if (!Object.keys(files).length && !restrict) {
       lines.push({ ok: true, text: `${t.id}: no feature names this team yet`, blocking: false });
       continue;
     }
@@ -64,7 +87,7 @@ export function fanoutPush(o: { specs: FileSource; sha: string; serverUrl: strin
       execFileSync("git", ["init", "-q"], { cwd: dir, env });
       execFileSync("git", ["fetch", "-q", "--depth", "1", url, head], { cwd: dir, env });
       execFileSync("git", ["checkout", "-q", "FETCH_HEAD"], { cwd: dir, env });
-      if (!writeFanout(dir, files, env)) {
+      if (!writeFanout(dir, files, env, restrict)) {
         lines.push({ ok: true, text: `${t.id}: ${t.repo} has the shared files already`, blocking: false });
         continue;
       }
@@ -97,6 +120,7 @@ export function fanoutInto(o: { specs: FileSource; sha: string; team: string; di
   if (!project) throw new Error(".hub/ does not load on main of product-specs");
   if (!project.config.teams.some((t) => t.id === o.team)) throw new Error(`config.yaml has no team ${o.team}`);
   const files = fanoutFiles(o.specs, project.config, o.team, o.sha.slice(0, 12));
-  if (!Object.keys(files).length || !existsSync(join(o.dir, ".git"))) return { changed: false, files: 0 };
-  return { changed: writeFanout(o.dir, files, authorEnv(o.env)), files: Object.keys(files).length };
+  const restrict = teamLimits(o.specs, project, o.team);
+  if ((!Object.keys(files).length && !restrict) || !existsSync(join(o.dir, ".git"))) return { changed: false, files: 0 };
+  return { changed: writeFanout(o.dir, files, authorEnv(o.env), restrict), files: Object.keys(files).length };
 }

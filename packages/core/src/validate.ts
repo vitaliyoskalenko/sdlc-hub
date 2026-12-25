@@ -8,6 +8,7 @@ import { removesHub } from "./uninstall.ts";
 import { parseBugFile, parseConfig, parseEngine, parseFeature, parseFlow, parseRelease, parseRoles, parseSignoffs } from "./files.ts";
 import type { Issue, Result } from "./issues.ts";
 import type { FileSource } from "./source.ts";
+import { parseLimits, parseTeamLimits } from "./limits.ts";
 import { parseVerification } from "./verification.ts";
 
 const F = "docs/features/*/hub";
@@ -15,6 +16,8 @@ const PARSERS: [string, (text: string, file: string) => Result<unknown>][] = [
   [".hub/config.yaml", parseConfig],
   [".hub/roles.yaml", parseRoles],
   [".hub/flow.yaml", parseFlow],
+  [".hub/limits.yaml", parseLimits],
+  ["docs/limits/*.yaml", parseTeamLimits],
   [".hub/engines/*.yaml", parseEngine],
   [`${F}/feature.yaml`, parseFeature],
   [`${F}/signoffs.yaml`, parseSignoffs],

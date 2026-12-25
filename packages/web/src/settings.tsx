@@ -6,6 +6,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api } from "./api.ts";
 import type { GuardCheck, Messenger, NotifySend, Price, ProjectInfo } from "./api.ts";
 import { hereQuery } from "./where.ts";
+import { Restrictions } from "./limits.tsx";
 import { PendingList, useAction } from "./saves.tsx";
 import { roleOf } from "./text.ts";
 import { CopyButton, hostSecretsUrl, Info, Pill, useApp } from "./ui.tsx";
@@ -648,6 +649,7 @@ const TABS: [string, string][] = [
   ["integrations", "Integrations"],
   ["checks", "Checks"],
   ["assistants", "Assistants"],
+  ["limits", "Restrictions"],
   ["teams", "Teams"],
   ["prices", "Prices"],
   ["host", ""],
@@ -673,7 +675,7 @@ export function Settings() {
   const tab = tabs.some(([id]) => id === asked) ? asked : "integrations";
   const n = Object.keys(edit).length;
   // The choices of every tab but Teams and Prices, which save row by row, go in one save.
-  const bar = admin && ((changed && tab !== "teams" && tab !== "prices") || busy);
+  const bar = admin && ((changed && tab !== "teams" && tab !== "prices" && tab !== "limits") || busy);
   return (
     <>
       <h1>Settings</h1>
@@ -684,7 +686,7 @@ export function Settings() {
           </button>
         ))}
       </div>
-      {!admin && <p class="note">{why}</p>}
+      {!admin && !(tab === "limits" && me.lead) && <p class="note">{why}</p>}
       {admin && !savesEnabled && <p class="note warn">{why}</p>}
       <PendingList saves={pending} />
       {tab === "integrations" && <Integrations f={f} setF={setF} disabled={dis} />}
@@ -751,6 +753,7 @@ export function Settings() {
             <p class="muted">The site starts the person's own assistant, read only, with a limit.</p>
           </div>
       )}
+      {tab === "limits" && <Restrictions host={host} />}
       {tab === "prices" && <Prices />}
       {tab === "host" && <HostChecklist host={host} />}
       {tab === "teams" && (

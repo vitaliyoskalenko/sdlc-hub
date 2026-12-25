@@ -115,6 +115,8 @@ function rulesFor(person: Person, ctx: AccessContext): Rule[] {
   }
   if (person.lead && person.roles.includes("dev")) {
     sources.push(...LEAD_RULES);
+    // Restrictions for the assistants in the team's own repository: a lead adds to the project's.
+    if (person.team) sources.push(`docs/limits/${person.team}.yaml`);
     if (person.team && contractTeam(ctx.config)?.id === person.team) sources.push(...CONTRACT_LEAD_RULES);
   }
   return sources.map(parseRule);

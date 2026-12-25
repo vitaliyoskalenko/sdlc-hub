@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Data model, validators, engine adapter, roles and step detection. Pure: reads data only through the view interfaces.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./limits-rules": "./src/limits-rules.ts"
   },
   "dependencies": {
     "picomatch": "^4.0.7",

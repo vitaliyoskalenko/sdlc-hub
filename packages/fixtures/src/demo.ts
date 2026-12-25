@@ -238,6 +238,8 @@ notify: { to: slack, channel: "#product-hub" }
 export function demoFixture(): Fixture {
   const main: Files = base();
   main[".hub/config.yaml"] += DEMO_TOOLS;
+  main[".hub/limits.yaml"] = "schema_version: 1\nno_skip: true\nrules:\n  - { do: read, which: .env, when: never }\n  - { do: read, which: '*.pem', when: never }\n  - { do: change, which: /hub/**, when: never }\n  - { do: run, which: git push --force, when: never }\n  - { do: run, which: terraform apply, when: never }\n  - { do: run, which: git push, when: ask }\n  - { do: open, which: '*', when: ask }\n";
+  main["docs/limits/web.yaml"] = "schema_version: 1\nrules:\n  - { do: change, which: src/generated/**, when: never }\n  - { do: run, which: npm publish, when: never, why: Only the pipeline publishes }\n";
   // A small team's admin is often its PM too: one person with two roles.
   main[".hub/roles.yaml"] = main[".hub/roles.yaml"]!.replace("name: Nazar T., role: admin", "name: Nazar T., roles: [admin, pm]");
   const hubState: Files = {

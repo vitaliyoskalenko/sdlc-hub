@@ -423,6 +423,37 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator('a.btn[href="https://app.taskme.pro/list?id=l-7"]')).toHaveText("TaskMe ↗", { timeout: 20_000 });
   });
 
+  test("restrictions: a lead adds one for the team and cannot touch the project's; the admin picks a preset", async ({ page }) => {
+    await page.goto(`${DEMO}/settings?tab=limits&as=petro.v`);
+    // A lead starts at their own team.
+    await expect(page.locator("#limit-scope")).toHaveValue("web");
+    await expect(page.locator("#limits-project [data-drop]")).toHaveCount(0);
+    await page.fill("#try-text", "npm run deploy -- --prod");
+    await expect(page.locator("#try-answer")).toContainText("No restriction");
+    await page.click("#limit-add");
+    await expect(page.locator("#lm-add")).toBeDisabled();
+    await page.fill("#lm-which", "npm run deploy");
+    await page.fill("#lm-why", "Only the pipeline deploys");
+    await page.click("#lm-add");
+    await expect(page.locator("#try-answer")).toContainText("Only the pipeline deploys");
+    await page.click("#limit-save");
+    await expect(page.locator("#limit-bar")).toHaveCount(0, { timeout: 20_000 });
+    await page.reload();
+    await expect(page.locator("#limits")).toContainText("npm run deploy");
+    await page.selectOption("#limit-scope", "project");
+    await expect(page.locator("#limits h2")).toHaveText("What no assistant may do");
+    await expect(page.locator("#limit-add")).toHaveCount(0);
+
+    await page.goto(`${DEMO}/settings?tab=limits&as=nazar.t`);
+    await expect(page.locator("#limit-preset")).toHaveValue("own");
+    await page.selectOption("#limit-preset", "careful");
+    await expect(page.locator('[data-limit="Commands"]')).toContainText("npm publish");
+    await page.click("#limit-save");
+    await expect(page.locator("#limit-bar")).toHaveCount(0, { timeout: 20_000 });
+    await page.reload();
+    await expect(page.locator("#limit-preset")).toHaveValue("careful");
+  });
+
   test("the admin moves the messages to Discord: the page names the variable, asks for no address, and saves", async ({ page }) => {
     await page.goto(`${DEMO}/settings?as=nazar.t`);
     const row = page.locator('[data-tool-kind="notify"]');

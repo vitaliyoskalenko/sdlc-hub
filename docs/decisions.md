@@ -2,6 +2,23 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-12-25: Revision 101, restrictions for the code assistants
+
+### Two levels, and a team only adds
+- **Decision:** The admin sets the project's restrictions; a team lead adds the team's. Rules only forbid or ask. The hub writes them into the files each assistant reads.
+- **Why:** The owner wants limits on both levels. With no "allow" rule there is nothing a team could loosen, so the guard needs no comparison of the two.
+- **By:** Owner (the levels); proposed (the form).
+
+### The team's file is outside `.hub/`
+- **Decision:** `docs/limits/<team>.yaml`, which that team's lead may change.
+- **Why:** `.hub/` stays the admin's in every guard mode.
+- **By:** Proposed.
+
+### Cursor is not covered, and exceptions are not built
+- **Decision:** The page says Cursor is not covered. There are no timed exceptions for a person.
+- **Why:** Cursor's documentation does not say that a deny wins, and a project file may replace people's own lists. An exception for one person cannot be written into a file the whole team shares.
+- **By:** Proposed.
+
 ## 2026-12-25: Revision 100, Settings by kind of tool, and notifications
 
 ### One choice for each kind of tool
