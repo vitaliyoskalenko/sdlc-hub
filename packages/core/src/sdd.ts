@@ -239,6 +239,7 @@ export function buildTeamSnapshot(input: SnapshotInput): Result<TeamSnapshot> {
   const REPORT = "contracts/api-sync-report.md";
   const report = input.source.read(`${dir}/${REPORT}`);
   const openItems = [...(sad !== undefined ? parseSadOpenItems(sad) : []), ...(report !== undefined ? parseStageOpenQuestions(report, "api").map((x) => ({ ...x, file: REPORT })) : [])];
+  const settled = [...parseSettledWork(sad ?? ""), ...parseSettledWork(report ?? "")];
   const tasksChanged = tasks ? input.source.history?.changedAt(`${dir}/tasks.json`) : undefined;
 
   return {
@@ -251,6 +252,7 @@ export function buildTeamSnapshot(input: SnapshotInput): Result<TeamSnapshot> {
       files,
       target_surfaces: sad === undefined ? null : (readTargetSurfaces(sad) ?? null),
       ...(openItems.length ? { open_items: openItems } : {}),
+      ...(settled.length ? { settled_work: settled } : {}),
       tasks,
       ...(tasksChanged ? { tasks_changed_at: tasksChanged } : {}),
       tracker,
@@ -359,12 +361,47 @@ export function parseSadOpenItems(text: string): SadOpenItem[] {
   return sadRiskRows(text.split("\n")).flatMap((r) => (r.item ? [r.item] : []));
 }
 
+/** How an open item is settled. work: the answer asks for work the split does not have, with the time it was given. */
+export interface Settlement {
+  outcome: string;
+  by: string;
+  date: string;
+  /** "10:05", in UTC. */
+  work?: string;
+  remove?: boolean;
+}
+const settledBy = (how: Settlement) => `${how.date}${how.work ? ` at ${how.work} UTC` : ""} by ${how.by}${how.work ? ", needs a task" : ""}`;
+
+/** An answer that needs a task: what was asked, what was decided, by whom and when. */
+export interface SettledWork {
+  text: string;
+  outcome: string;
+  by: string;
+  at: string;
+}
+
+/**
+ * The settled items of sad.md or of a stage's report whose answer asks for work ("Settled on 2026-12-24 at 10:05 UTC by
+ * taras.m, needs a task: …"): the team's tasks are checked again until the split changes after that time.
+ */
+export function parseSettledWork(text: string): SettledWork[] {
+  return text.split("\n").flatMap((line): SettledWork[] => {
+    const m = /\bsettled on (\d{4}-\d{2}-\d{2}) at (\d{2}:\d{2}) UTC by ([^\s,:]+), needs a task: (.+)$/i.exec(line);
+    if (!m) return [];
+    const row = /^\s*\|/.test(line);
+    const asked = row ? cells(line).find((c) => c && !/^(settled\b.*|#?\d+)$/i.test(c)) : line.slice(0, m.index).replace(/^\s*[-*+]\s+\[[xX]\]\s+/, "").replace(/\s+—\s*$/, "").replace(/\*\*/g, "");
+    const outcome = row ? m[4]!.split(CELL_SPLIT)[0]! : m[4]!;
+    // To the end of that minute: a split finished before the answer, in the same minute, does not have it.
+    return [{ text: (asked ?? "").trim(), outcome: outcome.replace(/\\\|/g, "|").trim(), by: m[3]!, at: `${m[1]}T${m[2]}:59Z` }];
+  });
+}
+
 /**
  * Settles one open item of sad.md's risks table, found by its text: its severity becomes "Settled" and its mitigation
  * the outcome, with who settled it and when, so it is no longer open; or, with `remove`, the row goes. Every other line
  * stays as it was. @assumed-sdd-format: the same table parseSadOpenItems reads.
  */
-export function settleSadItem(text: string, item: string, how: { outcome: string; by: string; date: string; remove?: boolean }): string {
+export function settleSadItem(text: string, item: string, how: Settlement): string {
   const lines = text.split("\n");
   const rows = sadRiskRows(lines).filter((r) => r.item?.text === item.trim());
   if (rows.length !== 1) throw new Error(rows.length ? `sad.md has "${item}" more than once` : `sad.md has no open item "${item}"`);
@@ -376,7 +413,7 @@ export function settleSadItem(text: string, item: string, how: { outcome: string
   else {
     const c = [...r.cells];
     if (r.cols.severity >= 0) c[r.cols.severity] = "Settled";
-    if (r.cols.mitigation >= 0) c[r.cols.mitigation] = `Settled on ${how.date} by ${how.by}: ${outcome}`;
+    if (r.cols.mitigation >= 0) c[r.cols.mitigation] = `Settled on ${settledBy(how)}: ${outcome}`;
     lines[r.line] = `| ${c.join(" | ")} |`;
   }
   return lines.join("\n");
@@ -464,7 +501,7 @@ export function parseStageOpenQuestions(text: string, step: string): SadOpenItem
 }
 
 /** Settles one open item of a stage's report: ticked, with the outcome, who and when; or, with `remove`, the line goes. */
-export function settleChecklistItem(text: string, item: string, how: { outcome: string; by: string; date: string; remove?: boolean }): string {
+export function settleChecklistItem(text: string, item: string, how: Settlement): string {
   const lines = text.split("\n");
   const rows = stageItems(lines, "").filter((r) => r.item.text === item.trim());
   if (rows.length !== 1) throw new Error(rows.length ? `The report has "${item}" more than once` : `The report has no open item "${item}"`);
@@ -472,7 +509,7 @@ export function settleChecklistItem(text: string, item: string, how: { outcome: 
   if (!outcome) throw new Error("Write the outcome: what was decided, and by whom");
   const r = rows[0]!;
   if (how.remove) lines.splice(r.line, 1);
-  else lines[r.line] = `${lines[r.line]!.replace("[ ]", "[x]").trimEnd()} — settled on ${how.date} by ${how.by}: ${outcome}`;
+  else lines[r.line] = `${lines[r.line]!.replace("[ ]", "[x]").trimEnd()} — settled on ${settledBy(how)}: ${outcome}`;
   return lines.join("\n");
 }
 

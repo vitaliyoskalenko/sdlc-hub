@@ -579,6 +579,13 @@ describe("settling an open item of a team's design from the site", () => {
     expect(git(remote, "log", "-1", "--format=%an %s", "feat/notes")).toBe("taras.m Settle an open item of notes: Events are not versioned");
   });
 
+  it("marks an answer that needs a task, which keeps its row", async () => {
+    const { remote, ctx, handler } = setup();
+    expect(await handler.handle("POST", "/settle", "taras.m", { ...body, work: true, remove: true }, ctx)).toMatchObject({ status: 400 });
+    expect((await handler.handle("POST", "/settle", "taras.m", { ...body, work: true }, ctx)).status).toBe(200);
+    expect(git(remote, "show", "feat/notes:docs/features/notes/sad.md")).toContain("Settled on 2026-10-20 at 10:00 UTC by taras.m, needs a task: Agreed with");
+  });
+
   it("refuses anyone outside the team, an item that is not open, and an empty outcome, and pushes nothing", async () => {
     const { remote, ctx, handler } = setup();
     const before = git(remote, "rev-parse", "feat/notes");

@@ -6,6 +6,7 @@ import {
   memorySource,
   parseSadOpenItems,
   settleSadItem,
+  parseSettledWork,
   parseStageOpenQuestions,
   settleChecklistItem,
   parseSpecQuestions,
@@ -234,6 +235,16 @@ describe("open questions", () => {
       expect(parseSadOpenItems(next).map((x) => x.text)).toEqual(["Per variant thresholds"]);
     });
 
+    it("marks an answer that needs a task, with its time, and reads it back", () => {
+      const next = settleSadItem(SAD, "Events are not versioned", { ...how, work: "10:05", outcome: "Add a version | a retry" });
+      expect(next.split("\n")[6]).toBe("| Events are not versioned | Settled | Settled on 2026-10-20 at 10:05 UTC by taras.m, needs a task: Add a version \\| a retry | taras.m (Backend lead) |");
+      expect(parseSettledWork(next)).toEqual([{ text: "Events are not versioned", outcome: "Add a version | a retry", by: "taras.m", at: "2026-10-20T10:05:59Z" }]);
+      expect(parseSettledWork(settleSadItem(SAD, "Events are not versioned", { ...how, outcome: "Nothing to build" }))).toEqual([]);
+      const snapshot = buildTeamSnapshot({ team: "backend", slug: "notes", source: memorySource({ "docs/features/notes/sad.md": next }), commit: null, now: "2026-10-20T10:10:00Z" }).value!;
+      expect(snapshot.settled_work).toHaveLength(1);
+      expect(parseTeamSnapshot(JSON.stringify(snapshot), "x").issues).toEqual([]);
+    });
+
     it("removes the row when it no longer applies", () => {
       const next = settleSadItem(SAD, "Per variant thresholds", { ...how, outcome: "Answered in the spec: per product", remove: true });
       expect(next).toBe(SAD.replace("| Per variant thresholds | Open question | Resolve before `data-model` | olena.k (PO) |\n", ""));
@@ -282,6 +293,7 @@ describe("open questions", () => {
       const item = "OQ-API-1: Draw the branches the contract already answers: product not found in flows 3 and 5. Add `invalid_request` to SAD §8's error kinds.";
       const next = settleChecklistItem(REPORT, item, how);
       expect(next.split("\n")[6]).toBe(`${REPORT.split("\n")[6]!.replace("- [ ]", "- [x]")} — settled on 2026-10-21 by oleh.b: Flows 3 and 5 drawn; invalid_request added to §8`);
+      expect(parseSettledWork(settleChecklistItem(REPORT, item, { ...how, work: "09:00" }))).toEqual([{ text: expect.stringMatching(/^OQ-API-1: Draw the branches/), outcome: how.outcome, by: "oleh.b", at: "2026-10-21T09:00:59Z" }]);
       expect(parseStageOpenQuestions(next, "api").map((q) => q.text.slice(0, 8))).toEqual(["OQ-API-2"]);
       expect(settleChecklistItem(REPORT, item, { ...how, remove: true }).split("\n")).toHaveLength(REPORT.split("\n").length - 1);
       expect(() => settleChecklistItem(REPORT, "OQ-API-9: nothing", how)).toThrow(/no open item/);

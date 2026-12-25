@@ -206,6 +206,8 @@ export const teamSnapshotSchema = z.strictObject({
   target_surfaces: z.array(z.string()).nullable().optional(),
   /** The open items of sad.md's risks table: what must be settled, by whom, before which step. */
   open_items: z.array(z.strictObject({ text: z.string(), severity: z.string(), mitigation: z.string(), owner: z.string().optional(), before: z.string().optional(), gate: z.string().optional(), file: z.string().optional() })).optional(),
+  /** Answers given after the design that ask for work: the tasks are checked again until the split is newer. */
+  settled_work: z.array(z.strictObject({ text: z.string(), outcome: z.string(), by: z.string(), at: isoTime })).optional(),
   tasks: z.array(sddTaskSchema).nullable(),
   /** When tasks.json last changed on the reported branch, from its git history: the time the team's tasks count from. */
   tasks_changed_at: isoTime.nullable().optional(),

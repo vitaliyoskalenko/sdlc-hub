@@ -113,6 +113,9 @@ function Settle({ detail, q }: { detail: FeatureDetail; q: OpenQuestion }) {
   const [open, setOpen] = useState(false);
   const [outcome, setOutcome] = useState("");
   const [remove, setRemove] = useState(false);
+  // Once the tasks are split, an answer that asks for work has to reach them: the person says which it is.
+  const split = (detail.state.teams.find((t) => t.id === q.from)?.snapshot?.tasks?.length ?? 0) > 0;
+  const [work, setWork] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const id = `settle-${q.from}-${detail.state.questions.indexOf(q)}`;
@@ -122,7 +125,7 @@ function Settle({ detail, q }: { detail: FeatureDetail; q: OpenQuestion }) {
   const send = async () => {
     setBusy(true);
     setProblem("");
-    const r = await api.settle(session.demo ? me.user : undefined, { slug, team: q.from, text: q.text, outcome, ...(remove ? { remove: true } : {}) });
+    const r = await api.settle(session.demo ? me.user : undefined, { slug, team: q.from, text: q.text, outcome, ...(work ? { work: true } : remove ? { remove: true } : {}) });
     setBusy(false);
     if (!r.ok) return setProblem(r.error);
     const mark = { team: q.from, text: q.text, at: r.at };
@@ -149,12 +152,18 @@ function Settle({ detail, q }: { detail: FeatureDetail; q: OpenQuestion }) {
               </button>
             </div>
           ))}
-          {(detail.state.teams.find((t) => t.id === q.from)?.snapshot?.tasks?.length ?? 0) > 0 && (
-            <p class="muted small" data-after-tasks={q.from}>
-              The {team?.name ?? q.from} tasks are split already, and they do not know this answer. If it asks for work, add a task for it: {hubCmd(assistant, "run", `tasks ${slug}`)} updates the split.
-            </p>
+          {split && (
+            <fieldset class="settlehow" data-after-tasks={q.from}>
+              <legend class="k">The {team?.name ?? q.from} tasks are split already. Does this answer ask for work?</legend>
+              <label>
+                <input type="radio" name={`${id}-work`} data-work="no" checked={work === false} onChange={() => setWork(false)} /> No, what is built or planned stays as it is
+              </label>
+              <label>
+                <input type="radio" name={`${id}-work`} data-work="yes" checked={work === true} onChange={() => (setWork(true), setRemove(false))} /> Yes, it needs a task: the team's lead gets the tasks to recheck, with <code>{hubCmd(assistant, "run", `tasks ${slug}`)}</code>
+              </label>
+            </fieldset>
           )}
-          <fieldset class="settlehow">
+          <fieldset class="settlehow" disabled={work === true}>
             <label>
               <input type="radio" name={`${id}-how`} checked={!remove} onChange={() => setRemove(false)} /> Keep the row, marked settled with this outcome
             </label>
@@ -163,10 +172,10 @@ function Settle({ detail, q }: { detail: FeatureDetail; q: OpenQuestion }) {
             </label>
           </fieldset>
           <div class="row">
-            <button type="button" class="btn pri" data-send-settle={q.text} disabled={!outcome.trim() || busy} onClick={() => void send()}>
+            <button type="button" class="btn pri" data-send-settle={q.text} disabled={!outcome.trim() || busy || (split && work === null)} onClick={() => void send()}>
               Save to feat/{slug}
             </button>
-            <span class="reason">{busy ? "Pushing…" : `Changes this row of sad.md in ${team?.name ?? q.from}'s repository and pushes feat/${slug} in your name. If it changes a decision, update its ADR through the assistant too.`}</span>
+            <span class="reason">{busy ? "Pushing…" : split && work === null && outcome.trim() ? "Say whether it asks for work." : `Changes this row of sad.md in ${team?.name ?? q.from}'s repository and pushes feat/${slug} in your name. If it changes a decision, update its ADR through the assistant too.`}</span>
           </div>
           {problem && (
             <div class="problem" role="alert">

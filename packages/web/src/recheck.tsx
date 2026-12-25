@@ -21,6 +21,7 @@ export function causeText(project: ProjectInfo, slug: string, r: Recheck): strin
   const dir = `docs/features/${slug}/`;
   return r.because
     .map((c) => {
+      if (c.answer) return `"${c.answer.text}" was settled on ${c.at.slice(0, 10)}${c.by ? ` by ${personName(project, c.by)}` : ""} as "${c.answer.outcome}", and it needs a task`;
       const file = c.file.startsWith(dir) ? c.file.slice(dir.length) : c.file;
       const what = c.ids.length ? `${c.ids.join(", ")} changed in ${file}` : `${file} changed`;
       return `${what} on ${c.at.slice(0, 10)}${c.by ? ` by ${personName(project, c.by)}` : ""}`;

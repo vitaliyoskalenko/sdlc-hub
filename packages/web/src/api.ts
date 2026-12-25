@@ -212,7 +212,7 @@ export interface Recheck {
   /** The document's repository path, or the team for one team's tasks. */
   file: string;
   team?: string;
-  because: { file: string; ids: string[]; at: string; by?: string; texts?: SpecChange[] }[];
+  because: { file: string; ids: string[]; at: string; by?: string; texts?: SpecChange[]; /** A settled item of the team's design that needs a task. */ answer?: { text: string; outcome: string } }[];
 }
 
 export interface TrackerRow {
@@ -540,7 +540,7 @@ export const api = {
   /** Any other save: verdicts, bug, bug-edit, release. */
   act: (name: "verdicts" | "bug" | "bug-edit" | "release" | "signoff" | "estimate" | "validation" | "settings" | "details" | "design-system" | "task-check" | "assign" | "answer" | "edit" | "contract", as: string | undefined, body: unknown) => action(name, as, body),
   /** Settles an open item of a team's sad.md: one row, pushed to feat/<slug> of the team's repository. */
-  async settle(as: string | undefined, body: { slug: string; team: string; text: string; outcome: string; remove?: boolean }): Promise<{ ok: true; text: string; at: string } | { ok: false; error: string }> {
+  async settle(as: string | undefined, body: { slug: string; team: string; text: string; outcome: string; remove?: boolean; work?: boolean }): Promise<{ ok: true; text: string; at: string } | { ok: false; error: string }> {
     if (SAMPLE) return { ok: false, error: SAMPLE_WHY };
     const r = await fetch(`/api/actions/settle${asQuery(as)}`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const data = (await r.json().catch(() => ({}))) as { text?: string; at?: string; error?: string };

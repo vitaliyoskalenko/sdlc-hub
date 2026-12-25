@@ -342,7 +342,7 @@ function delegationLines(l: Loaded, s: FeatureState, step: string): string[] {
   const person = l.project.roles.people.find((p) => p.user === l.user);
   const mine = s.delegated.filter((d) => d.owner === l.user && d.check !== "accepted");
   const out: string[] = [];
-  out.push("", "Before the first task: read the rows of sad.md's risks table marked Settled. An answer given after the split has no task of its own. When one asks for work that no task covers, tell the person and add the task first.");
+  out.push("", "Before the first task: read the rows of sad.md's risks table marked Settled. An answer given after the split has no task of its own; one marked \"needs a task\" waits until the lead runs the tasks step again. When another asks for work that no task covers, tell the person and add the task first.");
   if (mine.length) {
     out.push("", `Your lead gave you these tasks of ${mine[0]!.team}. Do these only, not the other tasks of the tracker:`);
     for (const d of mine) out.push(`  ${d.task}${d.title ? ` ${d.title}` : ""}${d.check === "returned" ? ` (returned by the lead: ${d.reason ?? "see the site"}; fix it, then ask for the check again on the site's Tasks screen)` : d.check === "awaits" ? " (done; waits for the lead's check)" : ""}`);
@@ -382,7 +382,7 @@ export function hubStatus(ctx: ToolContext, slug?: string): ToolResult {
       lines.push(`Spec change ${id}: ${t.before === undefined ? "added" : `was "${t.before}"`}${t.after === undefined ? ", removed" : `${t.before === undefined ? "" : ","} now "${t.after}"`}.`);
     for (const r of s.rechecks) {
       const who = recheckRole(l.project, r, l.user);
-      const what = r.because.map((c) => `${c.ids.length ? `${c.ids.join(", ")} in ` : ""}${c.file.split("/").pop()} changed on ${c.at.slice(0, 10)}`).join("; ");
+      const what = r.because.map((c) => c.answer ? `"${c.answer.text}" was settled on ${c.at.slice(0, 10)} as "${c.answer.outcome}" and needs a task` : `${c.ids.length ? `${c.ids.join(", ")} in ` : ""}${c.file.split("/").pop()} changed on ${c.at.slice(0, 10)}`).join("; ");
       lines.push(`To recheck: ${r.team ? `${r.team}'s tasks` : r.step} (${what})${who === "owner" ? ` — yours: run ${hubCmd(ctx.assistant, "run", `${r.step} ${slug}`)} again, or hub_confirm if nothing needs to change` : who === "team" ? " — your lead's" : ""}.`);
     }
     if (s.current !== "released") lines.push(`For you: ${planText(ctx, l, s, nextFor(l.project, s, l.user)).split("\n")[0]}`);

@@ -953,7 +953,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
             // The later of when its tasks.json last changed (hub-report reads its history) and when its people last
             // finished the tasks stage: a rerun that left the tasks as they were also counts.
             const finished = [t.snapshot?.tasks_changed_at ?? undefined, tasksFinishedBy(t.id)].filter((v): v is string => !!v).sort().at(-1);
-            return { id: t.id, acs: t.snapshot?.tasks ? t.snapshot.tasks.flatMap((x) => x.acs) : null, ...(finished ? { finished } : {}) };
+            return { id: t.id, acs: t.snapshot?.tasks ? t.snapshot.tasks.flatMap((x) => x.acs) : null, ...(finished ? { finished } : {}), ...(t.snapshot?.settled_work ? { settled: t.snapshot.settled_work } : {}) };
           }),
           ...(contractId ? { contractTeam: contractId } : {}),
           ...(times.find((t) => t.step === "tasks")?.finished ? { tasksFinished: times.find((t) => t.step === "tasks")!.finished! } : {}),

@@ -52,8 +52,8 @@ export function actionHandler(o: ActionOptions): ActionHandler {
 
   /** Settles an open item of a team's sad.md: who may, which item, and the push to the team's feat/<slug>. */
   function settle(user: string, b: Record<string, unknown>, ctx: Parameters<ActionHandler["handle"]>[4]) {
-    const { slug, team, text, outcome, remove } = b;
-    if (typeof slug !== "string" || typeof team !== "string" || typeof text !== "string" || typeof outcome !== "string" || (remove !== undefined && typeof remove !== "boolean"))
+    const { slug, team, text, outcome, remove, work } = b;
+    if (typeof slug !== "string" || typeof team !== "string" || typeof text !== "string" || typeof outcome !== "string" || (remove !== undefined && typeof remove !== "boolean") || (work !== undefined && typeof work !== "boolean"))
       return { status: 400, body: { error: "Give the feature, the team, the item and the outcome" } };
     const state = ctx.state(slug);
     if (!state) return { status: 404, body: { error: "There is no such feature" } };
@@ -67,6 +67,7 @@ export function actionHandler(o: ActionOptions): ActionHandler {
     const file = item.file ?? "sad.md";
     const settleIn = file === "sad.md" ? settleSadItem : settleChecklistItem;
     if (!outcome.trim()) return { status: 400, body: { error: "Write the outcome: what was decided, and by whom" } };
+    if (work && remove) return { status: 400, body: { error: "An answer that needs a task keeps its row: the task is written from it" } };
     const short = text.length > 60 ? `${text.slice(0, 59)}…` : text;
     const r = editTeamFile({
       clone: teamCloneDir(o.root, repo.repo),
@@ -75,7 +76,7 @@ export function actionHandler(o: ActionOptions): ActionHandler {
       identity: o.identity(user),
       now,
       message: `${remove ? "Remove" : "Settle"} an open item of ${slug}: ${short}`,
-      edit: (t) => settleIn(t, text, { outcome, by: user, date: iso(now()).slice(0, 10), ...(remove ? { remove: true } : {}) }),
+      edit: (t) => settleIn(t, text, { outcome, by: user, date: iso(now()).slice(0, 10), ...(work ? { work: iso(now()).slice(11, 16) } : {}), ...(remove ? { remove: true } : {}) }),
     });
     return r.ok ? { status: 200, body: { text: r.text, at: iso(now()) } } : { status: 409, body: { error: r.error } };
   }

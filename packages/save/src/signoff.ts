@@ -123,7 +123,8 @@ async function saveConfirm(i: SignoffInput, slug: string, step: string): Promise
   if (!r) return { ok: false, code: "not-waiting", error: wording ? `No document of ${slug} waits on a change of its spec` : `Nothing ${step} of ${slug} is built on changed since it landed` };
   if (i.saver.refresh().some((x) => x.state === "pending" && x.user === i.user && x.meta?.["kind"] === "signoff" && x.meta?.["slug"] === slug && x.meta?.["step"] === step))
     return { ok: false, code: "pending", error: `Your save for ${step} of ${slug} is still waiting to merge` };
-  const action: SignoffAction = { decision: "confirm", step, file: wording ? spec : r.because[0]!.file };
+  // An answer settled in the team's design is not in product-specs: the confirmation then names the spec.
+  const action: SignoffAction = { decision: "confirm", step, file: wording ? spec : (r.because.find((c) => !c.answer)?.file ?? spec) };
   return checkedSave(i.saver, i.user, {
     label: `confirm-${step}-${slug}`,
     title: wording ? `Only the wording of ${slug}'s spec changed` : `Confirm ${step} of ${slug} still holds`,

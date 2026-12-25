@@ -6,6 +6,7 @@
 import { contentHash } from "./content/hash.ts";
 import type { Signoff } from "./schema/feature.ts";
 import type { Project } from "./detect.ts";
+import type { SettledWork } from "./sdd.ts";
 import type { FileSource } from "./source.ts";
 
 /** One document to check again, and what changed under it. */
@@ -27,6 +28,8 @@ export interface RecheckCause {
   by?: string;
   /** For the spec: each id's text before and after (absent when added or removed), to tell a new meaning from new words. */
   texts?: { id: string; before?: string; after?: string }[];
+  /** An open item of the team's design that was settled, and asks for work: its question and what was decided. */
+  answer?: { text: string; outcome: string };
 }
 
 const ID = String.raw`(?:AC|US|SCR|FR|NFR)-\d+[a-z]?`;
@@ -108,7 +111,7 @@ export interface RecheckInput {
   done: Set<string>;
   signoffs: Signoff[];
   /** Each team of the feature: the criteria its tasks name, when known, and when its people last finished the tasks stage. */
-  teams: { id: string; acs: string[] | null; finished?: string }[];
+  teams: { id: string; acs: string[] | null; finished?: string; settled?: SettledWork[] }[];
   contractTeam?: string;
   /** When the tasks stage last finished, from the stage events. */
   tasksFinished?: string;
@@ -210,6 +213,7 @@ export function rechecksFor(x: RecheckInput): Recheck[] {
       const since = [t.finished ?? tasksAt, confirmed("tasks", t.id)].filter((v): v is string => !!v).sort().at(-1)!;
       const because = causes("tasks", t.id, on, since, t.acs ? new Set(t.acs) : null);
       if (t.id !== x.contractTeam && x.contractTeam) because.push(...folderChanged(`${dir}/contracts`, since));
+      for (const a of t.settled ?? []) if (a.at > since) because.push({ file: `${dir}/sad.md`, ids: [], at: a.at, by: a.by, answer: { text: a.text, outcome: a.outcome } });
       if (because.length) out.push({ step: "tasks", file: t.id, team: t.id, because });
     }
   return out;

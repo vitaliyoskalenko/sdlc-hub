@@ -57,6 +57,17 @@ const input = (over: Partial<RecheckInput> = {}): RecheckInput => ({
   ...over,
 });
 
+describe("an answer settled after the task split", () => {
+  const answer = { text: "Events are not versioned", outcome: "Add a version", by: "taras.m", at: "2026-10-05T10:05:59Z" };
+  const tasks = (finished: string, signoffs: RecheckInput["signoffs"] = []) =>
+    rechecksFor(input({ done: new Set(["tasks"]), tasksFinished: "2026-10-04T09:00:00Z", signoffs, teams: [{ id: "backend", acs: [], finished, settled: [answer] }, { id: "web", acs: [], finished }], teamOf: () => "backend" }));
+  it("asks that team's lead to recheck the tasks, until the split is newer or the lead confirms it", () => {
+    expect(tasks("2026-10-04T09:00:00Z")).toEqual([{ step: "tasks", file: "backend", team: "backend", because: [{ file: `${dir}/sad.md`, ids: [], at: answer.at, by: "taras.m", answer: { text: answer.text, outcome: answer.outcome } }] }]);
+    expect(tasks("2026-10-05T11:00:00Z")).toEqual([]);
+    expect(tasks("2026-10-04T09:00:00Z", [{ step: "tasks", user: "taras.m", at: "2026-10-05T12:00:00Z", decision: "confirm", file: `${dir}/spec.md`, hash: "x" }] as unknown as RecheckInput["signoffs"])).toEqual([]);
+  });
+});
+
 describe("documents built on an older spec", () => {
   const AC02 = {
     id: "AC-02",
