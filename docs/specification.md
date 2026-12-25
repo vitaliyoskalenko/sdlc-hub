@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Dec 25, 2026 · @Vitaliy · revision 105
+Dec 25, 2026 · @Vitaliy · revision 106
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -140,7 +140,7 @@ Two choices in this tree matter:
 
 ## Data model
 
-State is kept in small text files: one per bug, per test run and per person-month of usage, so two people rarely write the same file. `signoffs.yaml` is shared and append-only. `release.yaml` is shared and checked field by field (see "Guard rules"). When two saves meet in either file, the local server rebases and retries once before asking the person.
+State is kept in small text files: one per bug, per test run and per person-month of usage, so two people rarely write the same file. `signoffs.yaml` is shared and append-only. `release.yaml` is shared and checked field by field (see "Guard rules"). When two saves meet in `release.yaml`, the local server moves the later one onto the newest `main` once before asking the person. Records that only grow (`signoffs.yaml`, and QA's `verification.yaml`) never ask: the new record is added after the newest ones, as often as `main` moves, so several leads can sign one step in the same minute.
 
 | File | Branch | Written by | Holds |
 | --- | --- | --- | --- |
@@ -438,7 +438,7 @@ A gate of Engineering is signed by people, not approved on the host, because Git
 
 **Shared files behind.** `hub-report` publishes the content hash of each shared file the team's branch has (`shared` in the snapshot). At a step of the team repositories, when a team that has not finished its part has an older copy than `main` of product-specs, or none, its lead gets a first action on Home: merge hub-fanout's merge request, then go on. The step's panel says which files, with a link to it. The contract team's own `contracts/` are not compared. A snapshot from an older hub has no hashes, and nothing is said.
 
-**A team that is done before the others.** `tasks`, `implement`, `review` and `ship` run in every team's repository. While other teams are still at one of them, a team that is done goes on with the next of these steps in a row: after `implement` its review, then ship. Home and `/hub:next` give it to the lead, or to the developer the lead gave that step to. The feature's current step stays where the other teams are, and the sign-offs of `review` and `ship` open once every team is there.
+**A team that is done before the others.** `tasks`, `implement`, `review` and `ship` run in every team's repository. While other teams are still at one of them, a team that is done goes on with the next of these steps in a row: after `implement` its review, then ship. Home and `/hub:next` give it to the lead, or to the developer the lead gave that step to. The feature's current step stays where the other teams are, also when one of them is back at an earlier step because its review asked for changes: that team is given its fixes, not the step the others went on to. The sign-offs of `review` and `ship` open once every team is there.
 
 **Tasks a lead gives to a developer.** On the feature's Tasks screen the lead of a team picks, for each of its tasks, a developer of the team or keeps it; the choice is an entry of `hub/assignments.yaml` through a merge request, which `hub-guard` lets only that lead make, and it shows on every site once it merges. The `Owner` column of the team's `tasks/tracker.md` also counts, where the site has no choice for the task; where they differ, the site's wins and the Tasks screen shows what the tracker says. A task without an owner, or with the lead, stays the lead's. The developer sees "T2 is yours" on Home, and `/hub:next` at implement gives them their tasks only, with the lead's reason for any that came back. Once a delegated task is done in the tracker, it waits for the lead's check: on the Tasks screen and on Home the lead accepts it, or returns it with what has to change. The developer fixes a returned task and asks for the check again. Each answer is an entry of `hub/task-checks.yaml` through a merge request: `hub-guard` lets only the lead of that team accept or return, and only a developer of that team ask again. Implement is done when every task is done and every delegated one is accepted; until then it waits on each owner and on the lead for the tasks to check. The review gate is unchanged: the lead still signs the review of the team's merge request.
 
@@ -484,7 +484,7 @@ The statuses are: done, running, waiting for sign-off, returned, blocked, ready 
 
 - **Skipped.** SDD leaves no marker when it skips a stage by route. A step with no evidence while a later step has evidence shows as skipped when the feature's route is in the step's `skippable_on` list.
 - **No user interface.** When `feature.yaml` says `ui: false`, ux-flows and screens show as skipped on every route. SDD records no signal of its own before ux-flows: its "no human-facing UI" condition is judged in a stage's handoff, and only screens has a recorded signal, `target_surfaces` in the front matter of `sad.md` (none of `web-frontend`, `mobile-app`, `desktop-app`), which appears at step 5. The hub compares the two and warns when they disagree.
-- **Missed.** The same case on a route that requires the step shows as missed, with a warning that names the step and the route. A missed step is never counted as done. A step with no evidence and no later evidence is still to do.
+- **Missed.** The same case on a route that requires the step shows as missed, with a warning that names the step and the route. A missed step is never counted as done. Where only a sign-off is missing (the size, the sprint), the step waits for that sign-off instead: it can still be given. A step with no evidence and no later evidence is still to do.
 - **Sign-off.** A step whose evidence holds but whose sign-off is missing, or whose content hash no longer matches, shows as waiting for sign-off, with the person's name.
 - **Running.** A started event without a finished event shows the step as running.
 - **Returned.** The latest return entry of a gate shows that step as returned, with the reason, until the next decision.
@@ -520,7 +520,7 @@ There is one site for everyone; the role decides the home page and which buttons
 | --- | --- | --- |
 | Home | Your first action, large, then the others in a few words each; your features with their step, progress and who is next; the numbers of the whole project folded at the bottom | Open an action as a task page over the screen, copy a command, sign off, open a feature |
 | Features | Every feature in two views. List: stage, progress, what it waits on, cost. Graph: the role-lane flow with one track per feature | Switch between list and graph, open a feature at a chosen step |
-| Feature: Flow | The flow as a diagram from left to right: a lane per role and, in Engineering, a row per team when several teams build the feature. Each mark has its live status: done, running, waiting for sign-off, returned, blocked, waiting for another team, skipped, missed. The column of the current step is marked now; the bugs to fix draw the way back from Check to the team that has them; under the steps, the time each took. On a phone, a list | Open a step for its files, the prompt for your assistant and the sign-off |
+| Feature: Flow | The flow as a diagram from left to right: a lane per role and, in Engineering, a row per team when several teams build the feature. Each mark has its live status, and the mark of a team that builds shows its tasks done of all (2/3): done, running, waiting for sign-off, returned, blocked, waiting for another team, skipped, missed. The column of the current step is marked now; the bugs to fix draw the way back from Check to the team that has them; under the steps, the time each took. On a phone, a list | Open a step for its files, the prompt for your assistant and the sign-off |
 | Feature: Documents | Rendered documents with "needs validation" and "changed since sign-off" badges | Light edits by whoever keeps the document, checked as they are typed (see "Light edits of a document"); start a validation |
 | Feature: Questions | The spec's open questions and the open items of each team's `sad.md`, grouped by where they are settled, each with its owner and the step it must be settled before; the answered ones folded. The tab's label counts the open ones, red once one is overdue | The PO answers a spec question; a developer of the team settles one of its `sad.md` items, pushed to `feat/<slug>` |
 | Feature: Tasks | Dependency graph and list per team, with cross-team waits from the `<team-id>:<task-id>` references. An unknown reference shows as a warning | Filter by team, open the task file |
@@ -917,7 +917,7 @@ hold_until: verify            # or qa-final
 - **Who.** A developer, QA, Ops, the PM or the admin holds a free server in their own name. The holder, the tester, the lead of the server's team or the admin frees it. `hub-guard` refuses a change of a hold that is still active.
 - **When it ends.** At QA's pass of the step in `hold_until` made after the hold, or when the feature is gone. This is computed, never written.
 - **The line.** Whoever needs a held server takes a place in `next`, in their own name. When the hold ends, or is freed, the first in line holds it. Only the person who asked, or the admin, gives a place up.
-- **The deploy.** `hub server-check <server>` runs at the start of the team's deploy job (`.hub-server-check` on GitLab) and fails when another feature holds the server. The feature is the branch's, `feat/<slug>`; any other branch counts as another feature. A deploy past the pipeline is not stopped.
+- **The deploy.** `hub server-check <server>` runs at the start of the team's deploy job (`.hub-server-check` on GitLab) and fails when another feature holds the server. The feature is the branch's, `feat/<slug>`; any other branch counts as another feature. A deploy past the pipeline is not stopped. The check and the deploy are one job: a check job of its own would hold up the pipeline while it waits to be started, or stop nothing once it may fail.
 - **Builds.** A developer of the team or Ops adds an https link. The QA tab shows the last build of each team, the servers the feature holds and staging.
 
 ## Integrations

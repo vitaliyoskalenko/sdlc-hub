@@ -2,6 +2,40 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-12-25: Revision 106, what two features played on the local GitLab changed
+
+One feature with two teams and the real engine, and one with four teams (backend, web, Android, iOS) and stub stages, were played through the steps by their own people.
+
+### A record that only grows is added, never merged by lines
+- **Decision:** A sign-off or a verdict that meets a newer `main` is put after the newest records, as often as `main` moves. The person is not asked.
+- **Why:** Three leads signed one step in the same minute. The line-by-line merge mixed two of them into one record, `hub-guard` refused it, and two sign-offs were lost.
+- **By:** Proposed.
+
+### The feature stays with the team that is furthest behind
+- **Decision:** A team that merges ahead does not move the feature's current step past a team whose review asked for changes.
+- **Why:** The feature read as merging, and the lead who had to fix the review was told that merging cannot start yet.
+- **By:** Proposed.
+
+### A passed-by sign-off can still be given
+- **Decision:** A step that needs only a person's sign-off waits for it, also when the feature went on. Missed is for a result nobody made.
+- **Why:** The size was passed by, and then nobody could sign it: the feature could never be complete.
+- **By:** Proposed.
+
+### The assistant takes the newest main before it answers
+- **Decision:** The tools that say where a feature is, or sign a gate, fetch `main` and `hub-state` first, and say so when they cannot. The site shows the same line.
+- **Why:** QA was told that the tasks were not signed, a minute after they were.
+- **By:** Proposed.
+
+### The server check and the deploy are one job
+- **Decision:** The deploy job extends `.hub-server-check` and starts its script with the check.
+- **Why:** As a job of its own, a manual check that must pass blocks the pipeline, so the hub never hears that the tests passed. One that may fail lets the deploy go on.
+- **By:** Proposed.
+
+### Which team waits, not Blocked
+- **Decision:** The header says that a team waits. In the flow, a team that can work shows as working with its count of tasks, and only the team with nothing left to do shows as waiting.
+- **Why:** Three of four teams were building while the page said Blocked in red.
+- **By:** Owner (the need: several clients at once must be visible); proposed (the form).
+
 ## 2026-12-25: Revision 105, a line for a busy server, quiet hours, reminders, people of QA groups
 
 ### A held server has a line
