@@ -249,6 +249,8 @@ interface Eval {
   level: Level;
   source?: StepState["source"];
   by?: string;
+  /** Holds only because the route asks for nothing here: no sign that the step was worked on. */
+  waived?: boolean;
   /** Roles whose record is missing, when only a person's record is missing. */
   humanMissing?: string[];
   blocked?: string;
@@ -559,7 +561,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
       case "release":
         return releaseEval(atom.what);
       case "route":
-        return route === atom.route ? { level: "full", source: "specs" } : { level: "none" };
+        return route === atom.route ? { level: "full", source: "specs", waived: true } : { level: "none" };
       case "finished":
         return lastEvent(atom.step)?.event === "finished" ? { level: "full", source: "hub-state" } : { level: "none" };
       case "tests-ci-green": {
@@ -638,7 +640,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
     const reqs = es ? es.done_when : step.evidence ?? [];
     const where = es ? es.in : "specs";
     const evals = reqs.map((r) => requirementEval(r, where));
-    const level: Level = evals.every((e) => e.level === "full") ? "full" : evals.some((e) => e.level !== "none") ? "partial" : "none";
+    const level: Level = evals.every((e) => e.level === "full") ? "full" : evals.some((e) => e.level !== "none" && !e.waived) ? "partial" : "none";
     evidenceOf.push(level);
     // The status is set in every branch below; "todo" is only the starting value.
     const state: StepState = { id: step.id, role: step.role, status: "todo" };

@@ -513,3 +513,15 @@ describe("the contract step before its merge request to product-specs", () => {
     expect(api.awaitsContract).toBeUndefined();
   });
 });
+
+describe("a small feature on the quick route", () => {
+  it("has only a spec: it is still at the start, and a requirement the route waives is no progress of a later step", () => {
+    const f = fixtures["demo"]!;
+    const dir = "docs/features/tiny";
+    const main: Files = { ...f.main, [`${dir}/spec.md`]: "# Tiny\n", [`${dir}/.size`]: "S", [`${dir}/.route`]: "quick", [`${dir}/hub/feature.yaml`]: "title: Tiny\nowner: olena.k\n" };
+    main[".hub/engines/sdd.yaml"] = main[".hub/engines/sdd.yaml"]!.replace(/tech-design:.*/, 'tech-design: { stages: [design, sequences], in: contract, done_when: ["file:sad.md", "file:_sequences-log.md | route:quick"] }');
+    const st = detectFeature(loadProject(memorySource(main)).value!, viewOf({ ...f, main }), "tiny");
+    expect(st.warnings).toEqual([]);
+    expect(st.steps.filter((x) => x.status !== "todo").map((x) => [x.id, x.status])).toEqual([["specify", "done"], ["clarify", "ready"]]);
+  });
+});
