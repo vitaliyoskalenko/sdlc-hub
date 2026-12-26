@@ -80,7 +80,8 @@ export function staleText(r: Awaited<ReturnType<typeof pullMain>>, what = "This 
 
 /**
  * One pull at a time, and none sooner than gapMs after the last one: a page opened twice, or the timer and a page at
- * once, fetch once.
+ * once, fetch once. A fresh pull always fetches: something was just published from here, and a fetch that already runs
+ * may have started before it.
  */
 export function puller(root: string, gapMs = 10_000, now: () => number = Date.now) {
   let running: ReturnType<typeof pullMain> | undefined;
@@ -88,9 +89,9 @@ export function puller(root: string, gapMs = 10_000, now: () => number = Date.no
   return {
     /** Why the page may show an older main, after the last try; undefined when it is up to date. */
     stale: () => (last ? staleText(last.r) : undefined),
-    pull(): ReturnType<typeof pullMain> {
-      if (running) return running;
-      if (last && now() - last.at < gapMs) return Promise.resolve(last.r);
+    pull(o: { fresh?: boolean } = {}): ReturnType<typeof pullMain> {
+      if (running) return o.fresh ? running.then(() => this.pull(o)) : running;
+      if (!o.fresh && last && now() - last.at < gapMs) return Promise.resolve(last.r);
       running = pullMain(root).then((r) => {
         last = { at: now(), r };
         running = undefined;

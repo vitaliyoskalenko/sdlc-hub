@@ -31,7 +31,7 @@ export interface ActionOptions {
   /** The tests of a team or a QA group, from their clone on this computer, recorded as a local run. */
   runTests?: (run: { slug: string; team: string; server?: string }) => Promise<{ ok: boolean; text: string }>;
   /** Fetches main and hub-state and catches the checkout up; a page asks for it when it opens. */
-  pull?: () => Promise<{ result: string }>;
+  pull?: (o?: { fresh?: boolean }) => Promise<{ result: string }>;
 }
 
 const STATUS: Record<Exclude<SaveOutcome, { ok: true }>["code"], number> = { "bad-input": 400, "no-feature": 404, "not-waiting": 409, pending: 409, unchanged: 409, refused: 403, failed: 502 };
@@ -126,7 +126,7 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         testing = true;
         try {
           const r = await o.runTests({ slug, team: place.id, ...(typeof server === "string" ? { server } : {}) });
-          await o.pull?.();
+          await o.pull?.({ fresh: true });
           ctx.emit("changed");
           return { status: 200, body: r };
         } finally {

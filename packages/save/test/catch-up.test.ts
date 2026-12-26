@@ -84,4 +84,18 @@ describe("pulling main into the checkout", () => {
     expect(await p.pull()).toEqual({ result: "moved", kept: false });
     expect(readFileSync(join(clone, "b.md"), "utf8")).toBe("b\n");
   });
+
+  it("fetches at once when this computer just published something, also while an earlier fetch runs", async () => {
+    const { clone, merge } = setup();
+    const p = puller(clone, 10_000, () => 0);
+    await p.pull();
+    merge("run.md", "1\n");
+    expect(await p.pull({ fresh: true })).toEqual({ result: "moved", kept: false });
+    const before = p.pull({ fresh: true });
+    const after = p.pull({ fresh: true });
+    expect(after).not.toBe(before);
+    merge("run2.md", "2\n");
+    await after;
+    expect(readFileSync(join(clone, "run2.md"), "utf8")).toBe("2\n");
+  });
 });

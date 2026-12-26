@@ -188,7 +188,7 @@ async function serve(f: Record<string, string>) {
   };
   if (pulls && every > 0) setInterval(() => void pulls.pull().then(moveSaves).catch(() => undefined), every * 60_000).unref();
   // Headless validation starts the person's own Claude Code, read-only; only when the admin turned it on.
-  const actions = hasRemote ? actionHandler({ root, runTests: testsHere(root), ...(pulls ? { pull: () => pulls.pull(), stale: () => pulls.stale() } : {}), identity: () => gitIdentity(root), headless: claudeHeadless(), hubBehind: () => hubBehind(root), members: membersOf(first.project.config), checklist: checklistOf(first.project.config), ...hostSaves(first.project.config) }) : undefined;
+  const actions = hasRemote ? actionHandler({ root, runTests: testsHere(root), ...(pulls ? { pull: (p) => pulls.pull(p), stale: () => pulls.stale() } : {}), identity: () => gitIdentity(root), headless: claudeHeadless(), hubBehind: () => hubBehind(root), members: membersOf(first.project.config), checklist: checklistOf(first.project.config), ...hostSaves(first.project.config) }) : undefined;
   // The per-person costs the admin and the PM may see are decrypted with this machine's usage key.
   const usageKey = () => {
     try {
