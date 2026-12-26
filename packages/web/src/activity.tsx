@@ -76,7 +76,7 @@ export function ActivityTab({ detail }: { detail: FeatureDetail }) {
                 <time dateTime={a.at}>{timeOf(a.at)}</time>
                 <span class="act-dot" aria-hidden="true" />
                 <span>
-                  {a.user && <b>{personName(project, a.user)}</b>} {a.text}
+                  {a.user ? <b>{personName(project, a.user)}</b> : a.team && a.kind !== "test" && <b>{teamName(project, a.team)}</b>} {a.text}
                   {a.team && a.user && a.kind !== "release" && <span class="muted"> · {teamName(project, a.team)}</span>}
                   {a.url && (
                     <>

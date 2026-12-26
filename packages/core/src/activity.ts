@@ -143,7 +143,7 @@ export function activityOf(project: Pick<Project, "config" | "flow">, view: Proj
   for (const v of view.hubState?.versions?.(`features/${slug}/teams`) ?? []) {
     const now = parseTeamSnapshot(v.text, v.path).value;
     if (!now) continue;
-    for (const m of moved(last.get(now.team), now)) out.push({ at: v.at, user: v.user, team: now.team, ...m });
+    for (const m of moved(last.get(now.team), now)) out.push({ at: v.at, ...(v.user === "hub-report" ? {} : { user: v.user }), team: now.team, ...m });
     last.set(now.team, now);
   }
 

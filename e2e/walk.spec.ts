@@ -481,7 +481,7 @@ test("the Activity tab tells who did what, by kind and by person", async ({ page
   await page.click('[data-akind="all"]');
   await page.selectOption("#activity-who", "maksym.d");
   await expect(lines.first()).toContainText("Maksym D.");
-  await expect(page.locator("#activity")).not.toContainText("Iryna S. ");
+  await expect(lines.filter({ hasNotText: "Maksym D." })).toHaveCount(0);
 });
 
 test("the test report lists each test for everyone; a case shows its test's result", async ({ page }) => {
