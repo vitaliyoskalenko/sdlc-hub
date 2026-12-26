@@ -2,6 +2,28 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-12-26: Revision 107, activity, the test report and QA's own repository
+
+### A feature has an Activity tab
+- **Decision:** One list of who did what, for everyone, read from git. Nobody writes it and no new record is kept.
+- **Why:** The owner asked to see everything that is done with a feature. Git has it all: the titles of the hub's commits, the sign-offs, the stage events and the changes of each team's snapshot.
+- **By:** Owner.
+
+### The test report comes from JUnit XML
+- **Decision:** The hub reads the tests of a run from a JUnit XML file and keeps the names, results and first lines of each failure on `hub-state`, up to 1000 tests a run.
+- **Why:** The owner asked that the whole team sees what passed and what failed. Nearly every test tool writes this format, on every platform.
+- **By:** Owner asked, the format is proposed.
+
+### QA runs its tests from the site, on its own computer
+- **Decision:** The button starts the command the admin set, in the person's clone. The page sends only which tests and which server. Production servers are refused, and the run is local: it opens no gate.
+- **Why:** The owner asked for it. A command typed in the page would let a page run anything on a person's machine.
+- **By:** Owner asked, the limits are proposed.
+
+### A QA repository without tests reports nothing
+- **Decision:** Its report job runs only after tests. A run named for a feature that does not exist fails and is not recorded.
+- **Why:** On the local GitLab an empty QA repository would have published "passed" for a feature nobody tested, and a misspelled `HUB_FEATURE` was lost in silence.
+- **By:** Proposed.
+
 ## 2026-12-25: Revision 106, what two features played on the local GitLab changed
 
 One feature with two teams and the real engine, and one with four teams (backend, web, Android, iOS) and stub stages, were played through the steps by their own people.

@@ -24,11 +24,12 @@ function Tests({ list }: { list: TestLine[] }) {
   );
 }
 
-const when = (at: string) => at.replace("T", " ").slice(0, 16);
+/** The time as the reader's clock has it. */
+export const when = (at: string) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function TestReport({ runs, nameOf }: { runs: TestRun[]; nameOf: (team: string) => string }) {
   const { project } = useApp();
-  const withTests = runs.filter((r) => r.tests?.length);
+  const withTests = runs.filter((r) => r.tests?.length).sort((a, b) => Number(a.source === "local") - Number(b.source === "local"));
   if (!withTests.length)
     return (
       <p class="muted" id="no-report">
@@ -139,13 +140,20 @@ export function RunHere({ detail }: { detail: FeatureDetail }) {
                 </select>
               </label>
               <p class="muted">
-                Runs <code>{chosen.test}</code> in your copy of the repository, on the branch it is on. Everyone sees the result as a local run; only CI opens the Autotests step.
+                Runs in your copy of the repository. Everyone sees the result; only CI opens the Autotests step.{" "}
+                <Info label="What runs">
+                  <code>{chosen.test}</code>
+                </Info>
               </p>
             </>
           )}
           {answer && (
             <div class={answer.ok ? "note" : "problem"} role="status" id="run-answer">
-              <pre>{answer.text}</pre>
+              <b>{answer.ok ? "All passed." : /: failed/.test(answer.text) ? "Some tests failed." : "The tests did not run."}</b> {/: (passed|failed)/.test(answer.text) && "The report has the list."}
+              <details class="more" open={!answer.ok && !/: failed/.test(answer.text)}>
+                <summary>Output</summary>
+                <pre>{answer.text}</pre>
+              </details>
             </div>
           )}
           <div class="row">

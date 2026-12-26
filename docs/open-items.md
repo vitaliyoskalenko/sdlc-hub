@@ -38,7 +38,8 @@ One feature (`order-notes`, size M, standard route, a backend and a web team) we
 
 ## Test cases, QA groups and ways of working (revision 104)
 
-- **A QA group's repository** did not report from a real GitLab or GitHub yet: `hub-report --qa` and `HUB_FEATURE` are tested on local repositories only.
+- **A QA group's repository** reports from a real GitLab since 26 December 2026: a red run with its list of tests stopped the autotests step. It did not run on GitHub.
+- **The test report on GitHub** is not read: `hub-report` runs in a workflow of its own there and does not download the artifacts of the tests. Only passed or failed shows.
 - **`/hub:cases`** ran in Claude Code on 25 December 2026: five cases proposed, confirmed and saved as one merge request. Codex and Cursor did not run it.
 - **One sign-off for all QA groups.** A group names its people since revision 105, but any QA fills any column and gives the final check. A sign-off for each group is not built.
 - **Adapters for Spec Kit, OpenSpec, BMAD Method and Superpowers** are not written. What each covers is a short description, to check against its documentation first.

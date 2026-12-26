@@ -7,7 +7,7 @@ import { SignoffBox, PendingList, useAction, usePending } from "./saves.tsx";
 import { passWhyOf } from "./feature.tsx";
 import { Cases } from "./cases.tsx";
 import { WhereToTest } from "./servers.tsx";
-import { RunHere, TestReport } from "./testreport.tsx";
+import { RunHere, TestReport, when } from "./testreport.tsx";
 import { RunResult } from "./task.tsx";
 import { Info, Pill, StatusPill, teamName, useApp } from "./ui.tsx";
 
@@ -48,11 +48,10 @@ export function QA({ detail }: { detail: FeatureDetail }) {
   const nameOf = (id: string) => groups.find((g) => g.id === id)?.name.replace(/^/, "QA ") ?? teamName(project, id);
   const latestCi = [...detail.state.teams.map((t) => t.id), ...groups.map((g) => g.id)].map((id) => ({ team: id, run: [...detail.state.testRuns].filter((r) => r.team === id && r.source === "ci").sort((a, b) => (a.at < b.at ? -1 : 1)).at(-1) }));
 
-  // The newest run of each team and source shows; the earlier ones fold away.
+  // The newest run of each team and source is in the report; all of them fold away.
   const runs = [...detail.state.testRuns].sort((a, b) => (a.at < b.at ? 1 : -1));
   const seen = new Set<string>();
   const latestRuns = runs.filter((r) => !seen.has(`${r.team}|${r.source}`) && seen.add(`${r.team}|${r.source}`));
-  const earlierRuns = runs.filter((r) => !latestRuns.includes(r));
   const runRow = (r: (typeof runs)[number], k: number) => (
     <tr key={k} data-run={r.source}>
       <td class="nw">{r.source === "ci" ? (r.url ? <a href={r.url} target="_blank" rel="noopener noreferrer">CI ↗</a> : "CI") : `local${r.user ? ` · ${r.user}` : ""}`}</td>
@@ -63,7 +62,7 @@ export function QA({ detail }: { detail: FeatureDetail }) {
       <td class="nw">
         <code>{r.ref ?? ""}</code>
       </td>
-      <td class="nw muted">{r.at.replace("T", " ").slice(0, 16)}</td>
+      <td class="nw muted">{when(r.at)}</td>
     </tr>
   );
 
@@ -102,33 +101,26 @@ export function QA({ detail }: { detail: FeatureDetail }) {
         <div class="row">
           {latestCi.map(({ team, run }) => (
             <span class="row" key={team}>
-              {nameOf(team)} {run ? <RunResult run={run} /> : <Pill kind="mute">no CI run</Pill>}
+              {nameOf(team)} {run ? run.url ? <a href={run.url} target="_blank" rel="noopener noreferrer" aria-label={`${nameOf(team)}: the CI run`}><RunResult run={run} /></a> : <RunResult run={run} /> : <Pill kind="mute">no CI run</Pill>}
             </span>
           ))}
         </div>
         <TestReport runs={latestRuns} nameOf={nameOf} />
-        <div class="scroll">
-          <table id="runs">
-            <thead>
-              <tr>
-                <th>Source</th>
-                <th>Team</th>
-                <th>Result</th>
-                <th>Commit</th>
-                <th>When</th>
-              </tr>
-            </thead>
-            <tbody>{latestRuns.map(runRow)}</tbody>
-          </table>
-        </div>
-        {earlierRuns.length > 0 && (
-          <details class="more" id="earlier-runs">
-            <summary>
-              Earlier runs ({earlierRuns.length})
-            </summary>
+        {runs.length > 0 && (
+          <details class="more" id="all-runs">
+            <summary>All runs ({runs.length})</summary>
             <div class="scroll">
-              <table>
-                <tbody>{earlierRuns.map(runRow)}</tbody>
+              <table id="runs">
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th>Team</th>
+                    <th>Result</th>
+                    <th>Commit</th>
+                    <th>When</th>
+                  </tr>
+                </thead>
+                <tbody>{runs.map(runRow)}</tbody>
               </table>
             </div>
           </details>

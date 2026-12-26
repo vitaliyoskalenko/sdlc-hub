@@ -474,7 +474,7 @@ function routeFeature(slug: string, route: string, main: Record<string, string>)
       "local-green": {
         current: "autotests",
         steps: { ...DONE_THROUGH_SHIP, staging: "done", verify: "done", autotests: "blocked" },
-        reasons: { autotests: /red in web/ },
+        reasons: { autotests: /red in Web/ },
       },
     },
   };
