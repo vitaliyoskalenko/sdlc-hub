@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
-import { type LineChange, contentHash, loadProject, type FileHistory, type FileSource, type Issue, type Project, type ProjectView, type Roles } from "@sdlc-hub/core";
+import { type Commit, type LineChange, contentHash, loadProject, type FileHistory, type FileSource, type Issue, type Project, type ProjectView, type Roles } from "@sdlc-hub/core";
 
 const calls: Record<string, number> = {};
 /** How many times each git subcommand ran since the last reset; for tests that keep the number of calls bounded. */
@@ -66,6 +66,44 @@ function authorsOf(cwd: string, ref: string, who: Resolve): Map<string, string> 
     } else if (line && !map.has(line)) map.set(line, current);
   }
   return map;
+}
+
+const isoUtc = (s: string) => new Date(s).toISOString().replace(/\.\d+Z$/, "Z");
+
+/** The commits of `ref` that changed any of these paths, newest first, from one `git log`. */
+function commitsOf(cwd: string, ref: string, paths: string[], who: Resolve): Commit[] {
+  if (!paths.length) return [];
+  const out = git(cwd, ["log", "--no-merges", "--no-renames", "--name-only", "--full-diff", "--format=%x01%an%x00%ae%x00%cI%x00%s", ref, "--", ...paths]) ?? "";
+  return out.split("\x01").filter(Boolean).map((rec) => {
+    const [head, ...files] = rec.split("\n");
+    const [name, email, at, subject] = head!.split("\0");
+    return { at: isoUtc(at!), user: who(name ?? "", email ?? ""), subject: subject ?? "", files: files.filter(Boolean) };
+  });
+}
+
+/** Every text the files under a folder had on `ref`, oldest first: one `git log` and one `git cat-file --batch`. */
+function versionsOf(cwd: string, ref: string, prefix: string, who: Resolve): { path: string; at: string; user: string; text: string }[] {
+  const out = git(cwd, ["log", "--no-merges", "--no-renames", "--reverse", "--raw", "--no-abbrev", "--format=%x01%an%x00%ae%x00%cI", ref, "--", prefix]) ?? "";
+  const rows = out.split("\x01").filter(Boolean).flatMap((rec) => {
+    const [head, ...lines] = rec.split("\n");
+    const [name, email, at] = head!.split("\0");
+    return lines.flatMap((l) => {
+      const m = /^:\d+ \d+ [0-9a-f]+ ([0-9a-f]+) [AM]\t(.+)$/.exec(l);
+      return m ? [{ blob: m[1]!, path: m[2]!, at: isoUtc(at!), user: who(name ?? "", email ?? "") }] : [];
+    });
+  });
+  if (!rows.length) return [];
+  const blobs = [...new Set(rows.map((r) => r.blob))];
+  const buf = gitBytes(cwd, ["cat-file", "--batch"], `${blobs.join("\n")}\n`);
+  const texts = new Map<string, string>();
+  for (let i = 0; buf && i < buf.length; ) {
+    const nl = buf.indexOf(10, i);
+    const m = nl < 0 ? null : /^([0-9a-f]+) blob (\d+)$/.exec(buf.subarray(i, nl).toString("utf8"));
+    if (!m) break;
+    texts.set(m[1]!, buf.subarray(nl + 1, nl + 1 + Number(m[2])).toString("utf8"));
+    i = nl + 2 + Number(m[2]);
+  }
+  return rows.flatMap(({ blob, ...r }) => (texts.has(blob) ? [{ ...r, text: texts.get(blob)! }] : []));
 }
 
 /** The author of every line of one file at `ref`, from one `git blame --porcelain`. */
@@ -164,6 +202,8 @@ export function workingTreeSource(root: string, who: Resolve = (n) => n): FileSo
       return authors.get(path);
     },
     history: historyOf(base),
+    commits: (paths) => commitsOf(base, "HEAD", paths, who),
+    versions: (prefix) => versionsOf(base, "HEAD", prefix, who),
   };
 }
 
@@ -213,6 +253,8 @@ export function refSource(root: string, ref: string, who: Resolve = (n) => n): F
       authors ??= authorsOf(root, ref, who);
       return authors.get(key);
     },
+    commits: (paths) => commitsOf(root, ref, paths, who),
+    versions: (prefix) => versionsOf(root, ref, prefix, who),
   };
 }
 

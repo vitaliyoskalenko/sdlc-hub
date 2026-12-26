@@ -32,7 +32,7 @@ try {
     for (let i = 0; i < 72 && (state === "pending" || state === "queued"); i++) {
       await wait(5000);
       const saves = (await fetch(`${base}/api/saves`, { headers }).then((x) => x.json())) as { saves: { branch: string; state: string }[] };
-      state = saves.saves.find((x) => x.branch === out.save!.branch)?.state ?? state;
+      state = saves.saves?.find((x) => x.branch === out.save!.branch)?.state ?? state;
     }
     console.log(`${user} · ${action}: ${out.save.mr ? `merge request !${out.save.mr.iid}` : out.save.branch} ${state}`);
     if (state !== "merged") process.exitCode = 1;

@@ -8,6 +8,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { detectFeature, listFeatures } from "@sdlc-hub/core";
 import { gitIdentity, openProject, personOf } from "@sdlc-hub/git";
 import { writeHubState } from "./hub-state.ts";
+import { readTestReport } from "./test-report.ts";
 /** One line of what a command did: ok, or why not; a line that is not blocking is a warning. */
 export interface Line {
   ok: boolean;
@@ -18,8 +19,10 @@ export interface Line {
 export interface LocalTestOptions {
   root: string;
   slug: string;
-  /** One team; by default the person's own team, or every team of the feature that has a clone here. */
+  /** One team or QA group; by default the person's own, or every team of the feature that has a clone here. */
   team?: string;
+  /** The server to test, by its name in Settings: the tests read its address in HUB_TEST_URL. */
+  server?: string;
   now?: () => Date;
   /** Keep the command's output out of the terminal (tests, the MCP server). */
   quiet?: boolean;
@@ -43,16 +46,24 @@ export function localTests(o: LocalTestOptions): { ok: boolean; lines: Line[] } 
   const user = personOf(o.root, project.roles);
   const person = project.roles.people.find((p) => p.user === user);
   const featureTeams = detectFeature(project, opened.view, o.slug).teams.map((t) => t.id);
-  const ids = o.team ? [o.team] : person?.team && featureTeams.includes(person.team) ? [person.team] : featureTeams;
-  const runs: { team: string; result: "passed" | "failed"; ref?: string }[] = [];
+  // A QA group with a repository of its own is tested like a team: its tests are in its clone.
+  const groups = (project.config.qa ?? []).flatMap((g) => (g.repo && g.checks.some((t) => featureTeams.includes(t)) ? [{ id: g.id, repo: g.repo, test: g.test, people: g.people }] : []));
+  const mine = person?.roles.includes("qa") ? groups.filter((g) => g.test && (!g.people || g.people.includes(person.user))).map((g) => g.id) : [];
+  const ids = o.team ? [o.team] : person?.team && featureTeams.includes(person.team) ? [person.team] : mine.length ? mine : featureTeams;
+  const server = o.server === undefined ? undefined : project.config.servers?.find((s) => s.id === o.server);
+  if (o.server !== undefined && (!server || server.kind === "production")) {
+    say(false, server ? `${o.server} is a production server: tests do not run against it` : `There is no server ${o.server} in Settings`);
+    return { ok: false, lines };
+  }
+  const runs: ({ team: string; result: "passed" | "failed"; ref?: string } & Partial<NonNullable<ReturnType<typeof readTestReport>>>)[] = [];
   for (const id of ids) {
-    const team = project.config.teams.find((t) => t.id === id);
+    const team = project.config.teams.find((t) => t.id === id) ?? groups.find((g) => g.id === id);
     if (!team) {
       say(false, `There is no team ${id}`);
       continue;
     }
     if (!team.test) {
-      say(false, `${id} has no test command: the admin sets teams[].test in .hub/config.yaml`, !!o.team);
+      say(false, `${id} has no test command: the admin adds it in Settings`, !!o.team);
       continue;
     }
     const clone = join(dirname(resolve(o.root)), basename(team.repo));
@@ -61,12 +72,14 @@ export function localTests(o: LocalTestOptions): { ok: boolean; lines: Line[] } 
       continue;
     }
     const shell = process.platform === "win32" ? ["cmd", ["/c", team.test]] : ["sh", ["-c", team.test]];
-    const r = spawnSync(shell[0] as string, shell[1] as string[], { cwd: clone, stdio: o.quiet ? "pipe" : "inherit", encoding: "utf8" });
+    const started = Date.now() - 1000;
+    const r = spawnSync(shell[0] as string, shell[1] as string[], { cwd: clone, stdio: o.quiet ? "pipe" : "inherit", encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...(server ? { env: { ...process.env, HUB_TEST_URL: server.url } } : {}) });
+    const report = readTestReport(clone, process.env["HUB_TEST_REPORT"], started);
     const result = r.status === 0 ? "passed" : "failed";
     const branch = spawnSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: clone, encoding: "utf8" }).stdout.trim();
     const sha = spawnSync("git", ["rev-parse", "--short=7", "HEAD"], { cwd: clone, encoding: "utf8" }).stdout.trim();
-    runs.push({ team: id, result, ...(branch && sha ? { ref: `${branch}@${sha}` } : {}) });
-    say(result === "passed", result === "passed" ? `${id}: passed` : `${id}: failed (exit code ${r.status ?? "none"})`, false);
+    runs.push({ team: id, result, ...(report ?? {}), ...(branch && sha ? { ref: `${branch}@${sha}` } : {}) });
+    say(result === "passed", `${id}: ${result}${report ? `, ${report.passed} passed, ${report.failed} failed` : result === "failed" ? ` (exit code ${r.status ?? "none"})` : ""}`, false);
   }
   if (runs.length) {
     const at = iso((o.now ?? (() => new Date()))());
@@ -82,7 +95,7 @@ export function localTests(o: LocalTestOptions): { ok: boolean; lines: Line[] } 
           for (const r of runs) {
             const path = join(dir, "features", o.slug, "tests", `local-${r.team}-${user ?? "unknown"}-${stamp}.json`);
             mkdirSync(dirname(path), { recursive: true });
-            writeFileSync(path, `${JSON.stringify({ source: "local", team: r.team, result: r.result, at, ...(user ? { user } : {}), ...(r.ref ? { ref: r.ref } : {}) }, null, 2)}\n`);
+            writeFileSync(path, `${JSON.stringify({ source: "local", ...r, at, ...(user ? { user } : {}), ...(server ? { server: server.id } : {}) }, null, 2)}\n`);
           }
           return true;
         },

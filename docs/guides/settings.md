@@ -172,6 +172,32 @@ On **Teams**, under **QA groups**. A small team needs none. Add groups when one 
 
 The hub learns the feature from the branch, `feat/<slug>`. For tests that run after a deploy, set the CI variable `HUB_FEATURE` to the feature's slug. A name that is no feature is not recorded: the `hub-tests` job turns orange and says so. A red run stops the autotests step.
 
+## Show each test on the site
+
+The QA tab of a feature lists each test of the latest run, the failed first, for everyone. The hub reads it from a JUnit XML file, which nearly every test tool can write.
+
+1. Let the tests write the file: `node --test --test-reporter=junit --test-reporter-destination=junit.xml`, `npx playwright test --reporter=junit`, `pytest --junitxml=junit.xml`. Gradle writes it by itself.
+2. On GitLab, keep the file for the next job, also when a test fails:
+
+```yaml
+api-tests:
+  stage: test
+  script:
+    - node --test --test-reporter=junit --test-reporter-destination=junit.xml
+  artifacts:
+    when: always
+    paths: [junit.xml]
+    reports: { junit: junit.xml }
+```
+
+The hub looks for `junit.xml`, `report.xml`, `test-results/`, `reports/` and Gradle's `build/test-results/`. For another place, set the CI variable `HUB_TEST_REPORT` to the file or folder. The list goes to `hub-state`, so a test's message must not hold a password or a customer's data. On GitHub the list is not read yet: only passed or failed shows.
+
+Put a case's number in the name of its test, such as `TC-0001 a paid order shows where it is`. The case on the QA tab then shows that test's result.
+
+## Run the tests on your computer
+
+On the QA tab, **Run on this computer** runs the test command of your team or QA group in your clone and shares the result as a local run. You can choose a server: the tests read its address in `HUB_TEST_URL`. Production is not offered. A local run never opens the autotests step. The admin sets the command on Settings, **Teams**. In a terminal: `node hub/cli.js test <slug> [--team <id>] [--server <name>]`.
+
 ## Add a team after install
 
 On Settings, **Add a team** with its name, its repository in the group or organization, and its kind. That is a save on `config.yaml`. When it has merged, run this in your clone of `product-specs`:

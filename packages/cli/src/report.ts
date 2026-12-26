@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from "node:path";
 import { buildTeamSnapshot, parseTeamSnapshot, type TeamSnapshot, carryWaits } from "@sdlc-hub/core";
 import { workingTreeSource } from "@sdlc-hub/git";
-import { writeHubState } from "@sdlc-hub/save";
+import { readTestReport, writeHubState } from "@sdlc-hub/save";
 
 export interface ReportOptions {
   team: string;
@@ -169,7 +169,8 @@ export function reportTests(o: TestsOptions): { slugs: string[]; pushed: boolean
   const id = o.env.CI_PIPELINE_ID ?? o.now.replace(/\D/g, "");
   const branch = o.env.CI_COMMIT_REF_NAME;
   const sha = o.env.CI_COMMIT_SHA?.slice(0, 7);
-  const run = { source: "ci", team: o.team, result: o.result, at: o.now, ...(o.env.CI_PIPELINE_URL ? { url: o.env.CI_PIPELINE_URL } : {}), ...(branch && sha ? { ref: `${branch}@${sha}` } : {}) };
+  const report = readTestReport(o.cwd, o.env["HUB_TEST_REPORT"]);
+  const run = { source: "ci", team: o.team, result: o.result, at: o.now, ...(report ?? {}), ...(o.env.CI_PIPELINE_URL ? { url: o.env.CI_PIPELINE_URL } : {}), ...(branch && sha ? { ref: `${branch}@${sha}` } : {}) };
   const pushed = writeHubState({
     url: o.specsUrl,
     message: `hub-report: ${o.team} pipeline ${id} ${o.result}`,

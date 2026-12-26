@@ -292,6 +292,13 @@ export function demoFixture(): Fixture {
     ];
     runs.forEach(([team, source, passed, failed, at, ref], i) => {
       hubState[`features/${slug}/tests/run-${i + 1}.json`] = testRun(team, source as "ci" | "local", failed, at, passed, ref);
+      // The web team's tests leave a report: each test, the failed first, and TC-0001 is one of the cases.
+      if (team === "web") {
+        const names = ["TC-0001 a support agent without access sees no tasks", "a task keeps its assignee after a reload", "the badge counts unread tasks", "an empty block says so"];
+        const bad = Array.from({ length: failed }, (_, k) => ({ name: ["the notification opens the task", "two people add a task at once"][k] ?? `a slow page, case ${k + 1}`, result: "failed", message: "Expected the task to open in 2 s\nIt took 6 s" }));
+        const run = JSON.parse(hubState[`features/${slug}/tests/run-${i + 1}.json`]!) as Record<string, unknown>;
+        hubState[`features/${slug}/tests/run-${i + 1}.json`] = JSON.stringify({ ...run, tests: [...bad, ...names.slice(0, Math.min(passed, 4)).map((name) => ({ name, result: "passed" }))] }, null, 2) + "\n";
+      }
     });
     owners(slug, main, authors);
     main[`docs/features/${slug}/hub/cases/TC-0001.yaml`] = "schema_version: 1\ntitle: A support agent without access to the order sees no tasks\nac: AC-04\nsteps: |-\n  1. Sign in as a support agent\n  2. Open an order of another department\nexpect: The task block is not on the page\nrun: autotest\ntest: e2e/tasks-access.spec.ts\nfrom: BUG-0012\nby: iryna.s\nat: 2026-10-05T12:00:00Z\n";

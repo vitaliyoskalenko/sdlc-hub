@@ -38,6 +38,8 @@ export * from "./validate.ts";
 export * from "./version.ts";
 export * from "./fanout.ts";
 export * from "./waits.ts";
+export * from "./junit.ts";
+export * from "./activity.ts";
 export * from "./uninstall.ts";
 export * from "./mcp.ts";
 export * from "./adopt.ts";

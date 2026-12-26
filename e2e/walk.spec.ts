@@ -467,6 +467,39 @@ test("several teams at one step each have a row, and the diagram tells who build
   await expect(page.locator('svg.flow [data-step="specify"] [data-team-mark]')).toHaveCount(0);
 });
 
+test("the Activity tab tells who did what, by kind and by person", async ({ page }) => {
+  await page.goto("/features/tasks-issues?as=daria.l");
+  await ready(page);
+  await page.click('[data-ftab="activity"]');
+  const lines = page.locator("#activity li");
+  await expect(lines.first()).toBeVisible();
+  await expect(page.locator("#activity")).toContainText("Iryna S. returned Final check");
+  await expect(page.locator("#activity")).toContainText("BUG-0012 reproduces on all three clients");
+  await page.click('[data-akind="test"]');
+  await expect(page.locator('#activity li:not([data-activity="test"])')).toHaveCount(0);
+  await expect(lines.first()).toBeVisible();
+  await page.click('[data-akind="all"]');
+  await page.selectOption("#activity-who", "maksym.d");
+  await expect(lines.first()).toContainText("Maksym D.");
+  await expect(page.locator("#activity")).not.toContainText("Iryna S. ");
+});
+
+test("the test report lists each test for everyone; a case shows its test's result", async ({ page }) => {
+  await page.goto("/features/tasks-issues/qa?as=daria.l");
+  await ready(page);
+  const web = page.locator('[data-report="web:ci"]');
+  await expect(web).toContainText("31 passed");
+  await web.locator("summary").click();
+  await expect(web.locator('[data-test="passed"]').first()).toContainText("TC-0001");
+  await expect(page.locator('[data-case="TC-0001"]')).toContainText("Autotest passed");
+  // A designer reads the report; QA and developers run the tests.
+  await expect(page.locator("#run-here")).toHaveCount(0);
+  await page.goto("/features/tasks-issues/qa?as=iryna.s");
+  await ready(page);
+  await page.click("#run-here");
+  await expect(page.locator("#run-dialog")).toContainText("No test command yet");
+});
+
 test("open bugs draw the way back from Check to the team that fixes them", async ({ page }) => {
   await page.goto("/features/tasks-issues?as=iryna.s");
   await ready(page);

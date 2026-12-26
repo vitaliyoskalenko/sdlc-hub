@@ -11,11 +11,11 @@ function GroupDialog({ was, sent, close }: { was?: QaGroup; sent: (repo: boolean
   const { project } = useApp();
   const { run, busy, problem } = useAction();
   const ns = `${project.project.namespace}/`;
-  const short = (g: QaGroup) => ({ id: g.id, name: g.name, checks: g.checks, ...(g.repo ? { repo: g.repo.startsWith(ns) ? g.repo.slice(ns.length) : g.repo } : {}), ...(g.people?.length ? { people: g.people } : {}) });
+  const short = (g: QaGroup) => ({ id: g.id, name: g.name, checks: g.checks, ...(g.repo ? { repo: g.repo.startsWith(ns) ? g.repo.slice(ns.length) : g.repo } : {}), ...(g.test ? { test: g.test } : {}), ...(g.people?.length ? { people: g.people } : {}) });
   const testers = project.people.filter((p) => p.roles.includes("qa"));
   const all = (project.qaGroups ?? []).map(short);
-  const [f, setF] = useState(was ? { ...short(was), repo: short(was).repo ?? "", people: was.people ?? [], own: !!was.repo } : { id: "", name: "", checks: [] as string[], repo: "", people: [] as string[], own: false });
-  const row = { id: was?.id ?? idOf(f.name), name: f.name.trim(), checks: f.checks, ...(f.own ? { repo: f.repo.trim() } : {}), ...(f.people.length ? { people: f.people } : {}) };
+  const [f, setF] = useState(was ? { ...short(was), repo: short(was).repo ?? "", test: was.test ?? "", people: was.people ?? [], own: !!was.repo } : { id: "", name: "", checks: [] as string[], repo: "", test: "", people: [] as string[], own: false });
+  const row = { id: was?.id ?? idOf(f.name), name: f.name.trim(), checks: f.checks, ...(f.own ? { repo: f.repo.trim(), ...(f.test.trim() ? { test: f.test.trim() } : {}) } : {}), ...(f.people.length ? { people: f.people } : {}) };
   const why = !f.name.trim() ? "Write the name." : !f.checks.length ? "Choose what it checks." : f.own && !f.repo.trim() ? "Write the repository." : "";
   const save = (qa: typeof all) => void run("settings", { edit: { qa } }).then((ok) => ok && (sent(!!row.repo && row.repo !== was?.repo?.slice(ns.length)), close()));
   return (
@@ -59,6 +59,10 @@ function GroupDialog({ was, sent, close }: { was?: QaGroup; sent: (repo: boolean
         <label class="fld full">
           <span>Repository in {project.project.namespace}</span>
           <input type="text" id="qg-repo" value={f.repo} placeholder="qa-api" onInput={(e) => setF({ ...f, repo: e.currentTarget.value })} />
+          <span>
+            Test command <Info label="What it is for">QA runs it on their own computer with one click, on the QA tab of a feature.</Info>
+          </span>
+          <input type="text" id="qg-test" maxLength={300} value={f.test} placeholder="npm test" onInput={(e) => setF({ ...f, test: e.currentTarget.value })} />
         </label>
       ) : (
         <span class="muted">Good when QA sits with the team. Choose its own when QA is a separate department, or a test needs several systems.</span>

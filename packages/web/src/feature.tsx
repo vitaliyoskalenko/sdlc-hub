@@ -1,5 +1,6 @@
 // One feature: the Now strip and the Flow, Documents and Tasks tabs.
 
+import { ActivityTab } from "./activity.tsx";
 import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { api, type DelegatedTask, type FeatureDetail, type FlowStep, type StepState, type Summary } from "./api.ts";
@@ -39,6 +40,7 @@ const TABS: [string, string][] = [
   ["qa", "QA"],
   ["release", "Release"],
   ["costs", "Costs"],
+  ["activity", "Activity"],
 ];
 
 const SOURCE: Record<string, string> = { specs: "main of product-specs", "hub-state": "the hub-state branch", "local-clone": "your local copy of the team repository" };
@@ -204,6 +206,8 @@ export function Feature({ slug, tab, params }: { slug: string; tab: string; para
         <Release detail={d} />
       ) : tab === "costs" ? (
         <Costs detail={d} />
+      ) : tab === "activity" ? (
+        <ActivityTab detail={d} />
       ) : (
         <Flow detail={d} params={params} />
       )}

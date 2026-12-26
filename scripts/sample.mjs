@@ -49,6 +49,7 @@ try {
     const s = encodeURIComponent(slug);
     const detail = await record(`/api/features/${s}`);
     for (const d of detail.documents) await record(`/api/features/${s}/file?path=${encodeURIComponent(d.path)}`, "text");
+    await record(`/api/features/${s}/activity`);
     await record(`/api/features/${s}/costs`);
     for (const u of people) await record(`/api/features/${s}/costs${q(u)}`);
   }

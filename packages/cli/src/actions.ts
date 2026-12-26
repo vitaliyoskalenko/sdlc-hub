@@ -28,6 +28,8 @@ export interface ActionOptions {
   stale?: () => string | undefined;
   /** A read-only run of the person's assistant, for validation; only when the admin enabled headless runs. */
   headless?: HeadlessRun;
+  /** The tests of a team or a QA group, from their clone on this computer, recorded as a local run. */
+  runTests?: (run: { slug: string; team: string; server?: string }) => Promise<{ ok: boolean; text: string }>;
   /** Fetches main and hub-state and catches the checkout up; a page asks for it when it opens. */
   pull?: () => Promise<{ result: string }>;
 }
@@ -39,6 +41,7 @@ export function actionHandler(o: ActionOptions): ActionHandler {
   const now = o.now ?? (() => new Date());
   /** The saves this site saw waiting to merge, to catch the checkout up once they merge. */
   const waiting = new Set<string>();
+  let testing = false;
   const saver = (user: string) => createSaver({ root: o.root, identity: o.identity(user), now, ...(o.pushOptions ? { pushOptions: o.pushOptions } : {}), ...(o.propose ? { propose: o.propose } : {}), ...(o.close ? { close: o.close } : {}), ...(o.nudge ? { nudge: o.nudge } : {}) });
 
   /** A read-only validation run, for the PO and the feature's leads, when the admin turned headless runs on. Saves nothing. */
@@ -110,6 +113,25 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         if (!person?.roles.includes("dev") || !repo) return { status: 403, body: { error: "Only a developer of a team pushes its repository" } };
         const r = await pushFeatureBranch(teamCloneDir(o.root, repo), slug);
         return r.ok ? { status: 200, body: { text: r.text } } : { status: 409, body: { error: r.error } };
+      }
+      // The person's own tests, with the command the admin set in Settings: nothing from the page reaches a shell.
+      if (method === "POST" && path === "/run-tests") {
+        const { slug, team, server } = b0;
+        const person = ctx.project.roles.people.find((p) => p.user === user);
+        const place = typeof team === "string" ? (ctx.project.config.teams.find((t) => t.id === team) ?? ctx.project.config.qa?.find((g) => g.id === team && g.repo)) : undefined;
+        if (typeof slug !== "string" || !ctx.state(slug) || !place || (server !== undefined && !ctx.project.config.servers?.some((x) => x.id === server))) return { status: 400, body: { error: "Name the feature, whose tests to run and a server of the project" } };
+        if (!person?.roles.some((r) => r === "qa" || r === "dev" || r === "admin")) return { status: 403, body: { error: "QA and developers run the tests" } };
+        if (!o.runTests) return { status: 409, body: { error: "This site cannot run tests" } };
+        if (testing) return { status: 409, body: { error: "Tests are running already on this computer" } };
+        testing = true;
+        try {
+          const r = await o.runTests({ slug, team: place.id, ...(typeof server === "string" ? { server } : {}) });
+          await o.pull?.();
+          ctx.emit("changed");
+          return { status: 200, body: r };
+        } finally {
+          testing = false;
+        }
       }
       // What an edit of a document would do, judged on this checkout. It saves nothing, so it runs in any state.
       if (method === "POST" && path === "/edit-check") {

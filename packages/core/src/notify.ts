@@ -60,7 +60,7 @@ const STEP: Record<string, string> = {
   tasks: "Tasks", sprint: "Sprint", "plan-tests": "Test plan", implement: "Build", review: "Review", ship: "Merge", staging: "Staging", verify: "Check",
   autotests: "Autotests", "qa-final": "Final check", accept: "Accept", release: "Release",
 };
-const stepName = (id: string) => STEP[id] ?? id;
+export const stepName = (id: string) => STEP[id] ?? id;
 const oneLine = (s: string, max = 160) => {
   const t = s.replace(/\s+/g, " ").trim();
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;

@@ -215,6 +215,11 @@ export const testRunSchema = z
     at: isoTime,
     url: z.string().optional(),
     ref: z.string().optional(),
+    skipped: z.number().int().min(0).optional(),
+    /** Each test, from the run's report file when it has one: the failed first. */
+    tests: z.array(z.strictObject({ name: z.string(), result: z.enum(["passed", "failed", "skipped"]), message: z.string().optional(), ms: z.number().int().min(0).optional() })).optional(),
+    /** The server a local run tested (Settings, Servers). */
+    server: z.string().optional(),
     /** Who ran a local run. */
     user: z.string().optional(),
   })

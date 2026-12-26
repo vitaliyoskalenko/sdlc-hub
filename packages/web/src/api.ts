@@ -107,6 +107,8 @@ export interface QaGroup {
   name: string;
   checks: string[];
   repo?: string;
+  /** How its tests run on a person's computer. */
+  test?: string;
   /** Its people; every QA when absent. */
   people?: string[];
 }
@@ -305,10 +307,27 @@ export interface TestRun {
   result: "passed" | "failed";
   passed?: number;
   failed?: number;
+  skipped?: number;
+  /** Each test when the run left a report, the failed first. */
+  tests?: { name: string; result: "passed" | "failed" | "skipped"; message?: string; ms?: number }[];
   at: string;
   url?: string;
   ref?: string;
   user?: string;
+  /** The server a local run tested. */
+  server?: string;
+}
+
+/** One line of a feature's activity. */
+export interface Activity {
+  at: string;
+  kind: "decision" | "work" | "test" | "release";
+  user?: string;
+  team?: string;
+  text: string;
+  more?: string;
+  url?: string;
+  tone?: "ok" | "bad";
 }
 
 export interface FeatureState {
@@ -623,6 +642,17 @@ export const api = {
     const data = (await r.json().catch(() => ({}))) as { text?: string; error?: string };
     return { ok: r.ok, text: data.text ?? data.error ?? `The server answered ${r.status}` };
   },
+  /** Runs the tests of a team or a QA group from the clone on this computer; it answers when they end. */
+  async runTests(as: string | undefined, body: { slug: string; team: string; server?: string }): Promise<{ ok: boolean; text: string }> {
+    if (SAMPLE) return { ok: false, text: SAMPLE_WHY };
+    try {
+      const r = await fetch(`/api/actions/run-tests${asQuery(as)}`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const data = (await r.json().catch(() => ({}))) as { ok?: boolean; text?: string; error?: string };
+      return { ok: r.ok && data.ok === true, text: data.text ?? data.error ?? `The server answered ${r.status}` };
+    } catch {
+      return { ok: false, text: "The hub did not answer. Is it still running?" };
+    }
+  },
   /** Asks the server to fetch main and hub-state and catch the checkout up; what changed arrives as a change event. */
   async pull(): Promise<string> {
     if (SAMPLE) return "off";
@@ -682,6 +712,7 @@ export const api = {
     const data = (await r.json().catch(() => ({}))) as { error?: string };
     return r.ok ? { ok: true } : { ok: false, error: data.error ?? `The server answered ${r.status}` };
   },
+  activity: (slug: string) => get<{ activity: Activity[]; now: string }>(`/api/features/${encodeURIComponent(slug)}/activity`),
   costs: (slug: string, as?: string) => get<Costs>(`/api/features/${encodeURIComponent(slug)}/costs${as ? `?as=${encodeURIComponent(as)}` : ""}`),
   script: (user: string, shell: "bash" | "powershell", as?: string) =>
     get<{ name: string; text: string; release: string }>(`/api/script?user=${encodeURIComponent(user)}&shell=${shell}${as ? `&as=${encodeURIComponent(as)}` : ""}`),

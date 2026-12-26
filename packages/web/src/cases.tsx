@@ -121,6 +121,14 @@ export function Cases({ detail }: { detail: FeatureDetail }) {
   const [asking, setAsking] = useState(false);
   const pending = usePending(slug, "case");
   const cases = detail.cases ?? [];
+  // A test whose name has the case's number gives the case its result, from the latest CI run of each repository.
+  const newest = new Map<string, FeatureDetail["state"]["testRuns"][number]>();
+  for (const r of detail.state.testRuns) if (r.source === "ci" && !(newest.get(r.team)?.at! > r.at)) newest.set(r.team, r);
+  const tests = [...newest.values()].flatMap((r) => r.tests ?? []);
+  const resultOf = (id: string) => {
+    const mine = tests.filter((t) => new RegExp(`\\b${id}\\b`).test(t.name));
+    return mine.some((t) => t.result === "failed") ? "failed" : mine.some((t) => t.result === "passed") ? "passed" : undefined;
+  };
   const qa = me.roles.includes("qa") || me.roles.includes("admin");
   const bare = detail.qa.matrix.criteria.filter((c) => !cases.some((x) => x.ac === c.id));
   return (
@@ -159,7 +167,7 @@ export function Cases({ detail }: { detail: FeatureDetail }) {
             {c.from && <code>{c.from}</code>}
             {c.ac ? <code>{c.ac}</code> : <span class="muted">no criterion</span>}
             <span class="muted">{c.on?.join(", ") ?? "everywhere"}</span>
-            {c.run === "person" ? <Pill kind="mute">By hand</Pill> : c.test ? <Pill kind="ok">Autotest</Pill> : <Pill kind="warn">To write</Pill>}
+            {c.run === "person" ? <Pill kind="mute">By hand</Pill> : resultOf(c.id) ? <Pill kind={resultOf(c.id) === "failed" ? "bad" : "ok"}>{`Autotest ${resultOf(c.id)}`}</Pill> : c.test ? <Pill kind="ok">Autotest</Pill> : <Pill kind="warn">To write</Pill>}
           </span>
         </div>
       ))}

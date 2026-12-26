@@ -64,7 +64,7 @@ const HELP = `SDLC Hub
   hub setup --user <username> --roles <role ...> [--assistant claude|codex|cursor] [--release <hash>]
       Run by your setup script: confirms your roles on main and sets up this checkout and your assistant.
 
-  hub test <slug> [--team <id>]
+  hub test <slug> [--team <id>] [--server <name>]
       Runs your team's autotests (teams[].test in .hub/config.yaml) in your clone and records a local run.
 
   hub sync
@@ -188,7 +188,7 @@ async function serve(f: Record<string, string>) {
   };
   if (pulls && every > 0) setInterval(() => void pulls.pull().then(moveSaves).catch(() => undefined), every * 60_000).unref();
   // Headless validation starts the person's own Claude Code, read-only; only when the admin turned it on.
-  const actions = hasRemote ? actionHandler({ root, ...(pulls ? { pull: () => pulls.pull(), stale: () => pulls.stale() } : {}), identity: () => gitIdentity(root), headless: claudeHeadless(), hubBehind: () => hubBehind(root), members: membersOf(first.project.config), checklist: checklistOf(first.project.config), ...hostSaves(first.project.config) }) : undefined;
+  const actions = hasRemote ? actionHandler({ root, runTests: testsHere(root), ...(pulls ? { pull: () => pulls.pull(), stale: () => pulls.stale() } : {}), identity: () => gitIdentity(root), headless: claudeHeadless(), hubBehind: () => hubBehind(root), members: membersOf(first.project.config), checklist: checklistOf(first.project.config), ...hostSaves(first.project.config) }) : undefined;
   // The per-person costs the admin and the PM may see are decrypted with this machine's usage key.
   const usageKey = () => {
     try {
@@ -245,6 +245,7 @@ async function demo(f: Record<string, string>) {
   const clock = () => new Date(Date.parse(fixture.now) + (Date.now() - started));
   const actions = actionHandler({
     root,
+    runTests: testsHere(root),
     identity: (u) => ({ name: opened.project?.roles.people.find((p) => p.user === u)?.name ?? u, email: `${u}@example.com` }),
     pushOptions: () => [],
     now: clock,
@@ -720,11 +721,25 @@ async function toolsCommand(f: Record<string, string>) {
   console.log(f["json"] ? JSON.stringify(r, null, 2) : print(r.checks.map((c) => ({ ok: c.ok === true, blocking: c.blocks === "all", text: `${c.label}: ${c.text}${c.ok ? "" : c.fix ? ` (fix: node hub/cli.js tools --fix ${c.id})` : c.copy ? ` (${c.copy})` : ""}` }))));
 }
 
+/** The site's "Run on this computer": `hub test` in a process of its own, so that the site goes on answering. */
+function testsHere(root: string) {
+  return (o: { slug: string; team: string; server?: string }) =>
+    new Promise<{ ok: boolean; text: string }>((done) => {
+      const args = [...process.execArgv, fileURLToPath(import.meta.url), "test", o.slug, "--team", o.team, ...(o.server ? ["--server", o.server] : [])];
+      const child = execFile(process.execPath, args, { cwd: root, timeout: 30 * 60_000, maxBuffer: 64 * 1024 * 1024 }, (e, out, err) => {
+        // The end of the output: the tests' own last lines, then what the hub recorded.
+        const text = `${out}\n${err}`.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").trim().split("\n").slice(-40).join("\n");
+        done({ ok: !e && !/^\S* *\S+: failed/m.test(text), text: text || (e ? "The tests did not start" : "Done") });
+      });
+      child.stdin?.end();
+    });
+}
+
 async function testCommand(f: Record<string, string>, slug: string | undefined) {
   const root = topLevel(process.cwd());
   if (!root) throw new Error("Run hub test in your clone of product-specs.");
-  if (!slug || slug.startsWith("--")) throw new Error("Name the feature: hub test <slug> [--team <id>]");
-  const r = localTests({ root, slug, ...(f["team"] ? { team: f["team"] } : {}) });
+  if (!slug || slug.startsWith("--")) throw new Error("Name the feature: hub test <slug> [--team <id>] [--server <name>]");
+  const r = localTests({ root, slug, ...(f["team"] ? { team: f["team"] } : {}), ...(f["server"] ? { server: f["server"] } : {}) });
   console.log(print(r.lines));
   if (!r.ok) process.exit(1);
 }

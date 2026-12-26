@@ -7,6 +7,7 @@ import { SignoffBox, PendingList, useAction, usePending } from "./saves.tsx";
 import { passWhyOf } from "./feature.tsx";
 import { Cases } from "./cases.tsx";
 import { WhereToTest } from "./servers.tsx";
+import { RunHere, TestReport } from "./testreport.tsx";
 import { RunResult } from "./task.tsx";
 import { Info, Pill, StatusPill, teamName, useApp } from "./ui.tsx";
 
@@ -92,9 +93,12 @@ export function QA({ detail }: { detail: FeatureDetail }) {
       <Bugs detail={detail} />
 
       <section>
-        <h2>
-          Test runs <Info label="Which runs count">The autotests step counts only the latest CI run of each repository. A run on somebody's machine is shown as local.</Info>
-        </h2>
+        <div class="row sp">
+          <h2>
+            Test report <Info label="Which runs count">The autotests step counts only the latest CI run of each repository. A run on somebody's machine is shown as local.</Info>
+          </h2>
+          <RunHere detail={detail} />
+        </div>
         <div class="row">
           {latestCi.map(({ team, run }) => (
             <span class="row" key={team}>
@@ -102,6 +106,7 @@ export function QA({ detail }: { detail: FeatureDetail }) {
             </span>
           ))}
         </div>
+        <TestReport runs={latestRuns} nameOf={nameOf} />
         <div class="scroll">
           <table id="runs">
             <thead>

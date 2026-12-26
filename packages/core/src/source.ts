@@ -14,6 +14,17 @@ export interface FileSource {
   author?(path: string): string | undefined;
   /** How the files got here, when the source is a branch with history: for documents built on an older version. */
   history?: FileHistory;
+  /** The commits that changed any of these files or folders, newest first, without the merges. */
+  commits?(paths: string[]): Commit[];
+  /** Each text the files under a folder had, oldest first. */
+  versions?(prefix: string): { path: string; at: string; user: string; text: string }[];
+}
+
+export interface Commit {
+  at: string;
+  user: string;
+  subject: string;
+  files: string[];
 }
 
 /** The history of a branch, along its first parents: the times its merges landed. */

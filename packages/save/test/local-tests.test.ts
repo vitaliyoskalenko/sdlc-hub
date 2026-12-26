@@ -46,7 +46,32 @@ describe("hub test", () => {
   it("says what is missing: a team with no test command, a team with no clone here", () => {
     const { root } = setup("true");
     const r = localTests({ root, slug: "bulk-order-export", team: "backend", quiet: true });
-    expect(r.lines[0]!.text).toMatch(/backend has no test command: the admin sets teams\[\]\.test in \.hub\/config\.yaml/);
+    expect(r.lines[0]!.text).toMatch(/backend has no test command: the admin adds it in Settings/);
     expect(localTests({ root, slug: "nope", quiet: true }).lines[0]!.text).toMatch(/There is no feature nope/);
+  });
+  it("runs a QA group's own tests against a chosen server, and records each test", () => {
+    const { root, remote } = setup("true");
+    const dir = join(root, "..");
+    mkdirSync(join(dir, "qa-api/reports"), { recursive: true });
+    git(join(dir, "qa-api"), "init", "-q", "-b", "main");
+    git(join(dir, "qa-api"), "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "--allow-empty", "-m", "start");
+    writeFileSync(join(dir, "qa-api/run.sh"), `printf '<testsuite><testcase name="TC-0001 on %s"/><testcase name="bad"><failure message="200 !== 404"/></testcase></testsuite>' "$HUB_TEST_URL" > reports/junit.xml; exit 1\n`);
+    const config = join(root, ".hub/config.yaml");
+    writeFileSync(config, readFileSync(config, "utf8").replace("qa:\n", 'qa:\n  - { id: qa-api, name: API, checks: [backend], repo: shop/qa-api, test: "sh run.sh" }\n'));
+    git(root, "config", "hub.user", "iryna.s");
+    // QA's own group is what `hub test` runs for QA.
+    const r = localTests({ root, slug: "tasks-issues", server: "staging", now: () => new Date("2026-10-08T10:00:00Z"), quiet: true });
+    expect(r.lines.map((l) => l.text)).toContain("qa-api: failed, 1 passed, 1 failed");
+    const file = git(remote, "ls-tree", "-r", "--name-only", "hub-state", "features/tasks-issues/tests").split("\n").find((f) => f.includes("local-qa-api"))!;
+    expect(parseTestRun(git(remote, "show", `hub-state:${file}`), "t").value).toMatchObject({
+      source: "local", team: "qa-api", result: "failed", user: "iryna.s", server: "staging", passed: 1, failed: 1, skipped: 0,
+      tests: [{ name: "bad", result: "failed", message: "200 !== 404" }, { name: "TC-0001 on https://staging.shop.example", result: "passed" }],
+    });
+    // A report of an earlier run is not this run's.
+    writeFileSync(join(dir, "qa-api/run.sh"), "exit 0\n");
+    execFileSync("touch", ["-t", "202001010000", join(dir, "qa-api/reports/junit.xml")]);
+    expect(localTests({ root, slug: "tasks-issues", team: "qa-api", quiet: true }).lines.map((l) => l.text)).toContain("qa-api: passed");
+    expect(localTests({ root, slug: "tasks-issues", server: "production", quiet: true }).lines[0]!.text).toMatch(/production server: tests do not run against it/);
+    expect(localTests({ root, slug: "tasks-issues", server: "nope", quiet: true }).ok).toBe(false);
   });
 });

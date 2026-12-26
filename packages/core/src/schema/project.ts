@@ -131,6 +131,8 @@ export const configSchema = z
           /** The teams it checks. */
           checks: z.array(kebab).min(1, "Choose what the group checks"),
           repo: z.string().regex(/^[^/\s]+(\/[^/\s]+)+$/, "Write the repository as group/name").optional(),
+          /** How its tests run on a person's computer, in its own repository. */
+          test: z.string().min(1).max(300).optional(),
           /** Its people: what these teams need from QA waits for them. Every QA when left out. */
           people: z.array(z.string().min(1)).optional(),
         }),

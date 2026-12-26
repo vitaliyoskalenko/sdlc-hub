@@ -27,7 +27,7 @@ export interface SettingsEdit {
   /** MCP servers by id: set one (the whole entry), or null to remove it. */
   mcp?: Record<string, McpEdit | null>;
   /** The whole list of QA groups. */
-  qa?: { id: string; name: string; checks: string[]; repo?: string; people?: string[] }[];
+  qa?: { id: string; name: string; checks: string[]; repo?: string; test?: string; people?: string[] }[];
   /** The whole list of servers, and what frees a held one. */
   servers?: { id: string; url: string; kind: (typeof SERVER_KINDS)[number]; team?: string; hold?: boolean }[];
   hold_until?: "verify" | "qa-final";
@@ -71,8 +71,9 @@ export function settingsEdit(x: unknown): SettingsEdit | string {
       if (!isObj(g) || typeof g["id"] !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(g["id"]) || typeof g["name"] !== "string" || !g["name"].trim()) return "A QA group needs a name";
       if (!Array.isArray(g["checks"]) || !g["checks"].length || !g["checks"].every((t) => typeof t === "string")) return `Choose what ${g["name"]} checks`;
       if (g["repo"] !== undefined && (typeof g["repo"] !== "string" || !/^[A-Za-z0-9._-]+$/.test(g["repo"].trim()))) return "The repository is its name in the group, such as qa-api";
+      if (g["test"] !== undefined && (typeof g["test"] !== "string" || !g["test"].trim() || /[\r\n]/.test(g["test"]) || g["test"].length > 300)) return `The test command of ${g["name"]} is one line`;
       if (g["people"] !== undefined && (!Array.isArray(g["people"]) || !g["people"].every((u) => typeof u === "string"))) return `The people of ${g["name"]} are a list of names`;
-      for (const k of Object.keys(g)) if (!["id", "name", "checks", "repo", "people"].includes(k)) return `A QA group has no ${k}`;
+      for (const k of Object.keys(g)) if (!["id", "name", "checks", "repo", "people", "test"].includes(k)) return `A QA group has no ${k}`;
     }
   }
   if (x["servers"] !== undefined) {
@@ -197,7 +198,7 @@ export function settingsChange(base: string, edit: SettingsEdit): Change | strin
   }
   if (edit.qa) {
     if (edit.qa.length) {
-      const node = doc.createNode(edit.qa.map((g) => ({ id: g.id, name: g.name.trim(), checks: g.checks, ...(g.repo?.trim() ? { repo: `${before.git.namespace}/${g.repo.trim()}` } : {}), ...(g.people?.length ? { people: g.people } : {}) })));
+      const node = doc.createNode(edit.qa.map((g) => ({ id: g.id, name: g.name.trim(), checks: g.checks, ...(g.repo?.trim() ? { repo: `${before.git.namespace}/${g.repo.trim()}` } : {}), ...(g.repo?.trim() && g.test?.trim() ? { test: g.test.trim() } : {}), ...(g.people?.length ? { people: g.people } : {}) })));
       if (isSeq(node)) for (const item of node.items) if (isMap(item)) item.flow = true;
       doc.set("qa", node);
     } else doc.delete("qa");

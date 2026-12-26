@@ -147,6 +147,18 @@ describe("hub report --tests", () => {
     const run = parseTestRun(git(specs, "show", "hub-state:features/bulk-order-export/tests/ci-web-77.json"), "t");
     expect(run.value).toEqual({ source: "ci", team: "web", result: "failed", at: "2026-10-08T10:00:00Z", url: "https://gl/shop/web-admin/-/pipelines/77", ref: "feat/bulk-order-export@abc1234" });
   });
+  it("carries each test of the report file the tests left, and nothing from outside the repository", () => {
+    const { specs, team } = repos();
+    const env = { CI_COMMIT_REF_NAME: "feat/bulk-order-export", CI_COMMIT_SHA: "abc1234def" };
+    mkdirSync(join(team, "test-results"), { recursive: true });
+    writeFileSync(join(team, "test-results/junit.xml"), '<testsuites><testcase name="b" time="0.5"/><testcase name="a"><failure message="no"/></testcase></testsuites>');
+    const of = (id: string, more: Record<string, string> = {}) => {
+      reportTests({ team: "web", cwd: team, specsUrl: specs, result: "failed", env: { ...env, ...more, CI_PIPELINE_ID: id }, now: "2026-10-08T10:00:00Z" });
+      return parseTestRun(git(specs, "show", `hub-state:features/bulk-order-export/tests/ci-web-${id}.json`), "t").value!;
+    };
+    expect(of("80")).toMatchObject({ passed: 1, failed: 1, tests: [{ name: "a", result: "failed", message: "no" }, { name: "b", result: "passed", ms: 500 }] });
+    expect(of("81", { HUB_TEST_REPORT: "../other" }).tests).toBeUndefined();
+  });
   it("a QA group's repository has no documents: its branch, or HUB_FEATURE after a deploy, names the feature", () => {
     const { specs, team } = repos();
     let id = 5;
