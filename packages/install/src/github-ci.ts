@@ -171,7 +171,7 @@ jobs:
 /**
  * The team repository's job: after each of the team's workflows completes, publish the snapshot and the result to
  * hub-state of product-specs, through a deploy key of product-specs kept as the secret HUB_STATE_KEY. A repository
- * with no workflows of its own reports on every push, as passed.
+ * with no workflows of its own reports on every push, as passed; a QA group's, whose only news is its tests, reports none.
  */
 export function hubReportWorkflow(opts: { specs: string; team: string; workflows: string[]; host?: string; qa?: boolean }): string {
   const host = opts.host ?? "github.com";
@@ -221,6 +221,6 @@ jobs:
           install -m 600 /dev/null /tmp/hub-key && printf '%s\\n' "$HUB_STATE_KEY" > /tmp/hub-key
           export GIT_SSH_COMMAND="ssh -i /tmp/hub-key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
           git clone --quiet --depth 1 --branch main "git@${host}:${opts.specs}.git" /tmp/hub-specs
-          node /tmp/hub-specs/hub/cli.js report --team ${JSON.stringify(opts.team)} --specs-url "git@${host}:${opts.specs}.git" --push${opts.qa ? " --qa" : ""} --tests ${result}
+          node /tmp/hub-specs/hub/cli.js report --team ${JSON.stringify(opts.team)} --specs-url "git@${host}:${opts.specs}.git" --push${opts.qa ? " --qa" : ""}${opts.qa && !opts.workflows.length ? '\n          echo "No tests here yet. After you add a workflow with tests, run hub connect-teams again: it reports their result."' : ` --tests ${result}`}
 `;
 }

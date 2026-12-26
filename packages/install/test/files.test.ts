@@ -190,6 +190,8 @@ describe("the MCP servers in config.yaml at install", () => {
     const ns = c.git.namespace;
     expect(answersOf({ ...c, qa: [{ id: "qa-api", name: "API", checks: [c.teams[0]!.id], repo: `${ns}/qa-api` }, { id: "qa-ui", name: "UI", checks: [c.teams[0]!.id] }] }).qa).toEqual([{ id: "qa-api", name: "API", repo: "qa-api" }]);
     expect(hubReportJob({ specs: "shop/product-specs", team: "qa-api", stage: ".post", qa: true })).toContain("--push --qa --tests passed");
+    // Without tests of its own yet: its result runs only after tests, so nothing is ever published as passed for free.
+    for (const ci of [null, "include:\n  - local: ci/hub-report.gitlab-ci.yml\n", "api:\n  script: [npm test]\n"]) expect(reportStage(ci, true)).toBe(".post");
   });
 
   it("are the ones chosen, those that fit the host only, and none when none", () => {

@@ -352,7 +352,7 @@ export async function install(a: SetupAnswers, gl: GitLab, opts: InstallOptions)
       const ci = await gl.file(proj.id, ".gitlab-ci.yml", target);
       const current = await gl.file(proj.id, HUB_REPORT_FILE, target);
       // A team that merged an earlier version of the job gets the new one; a team that has this one is done.
-      const job = hubReportJob({ specs: specsPath, team: id, stage: reportStage(ci), ...(t.qa ? { qa: true } : {}) });
+      const job = hubReportJob({ specs: specsPath, team: id, stage: reportStage(ci, t.qa), ...(t.qa ? { qa: true } : {}) });
       if (current === job && ci !== null && withInclude(ci) === ci) return { state: "skip" as const, text: `${path} already has the hub-report job` };
       if (open[0]) {
         opened.push(`${t.repo.trim()} ${w.sign}${open[0].iid}`);

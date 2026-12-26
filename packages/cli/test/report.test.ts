@@ -155,6 +155,11 @@ describe("hub report --tests", () => {
     expect(run({ CI_COMMIT_REF_NAME: "main", HUB_FEATURE: "order-notes" })).toEqual(["order-notes"]);
     expect(run({ CI_COMMIT_REF_NAME: "main", HUB_FEATURE: "../x" })).toEqual([]);
     expect(run({ CI_COMMIT_REF_NAME: "main" })).toEqual([]);
+    // A name with a mistake in it says so in the job, instead of a result nobody finds.
+    const known = (env: Record<string, string>) => reportTests({ team: "qa-api", qa: true, known: ["order-notes"], cwd: team, specsUrl: specs, result: "failed", env: { CI_PIPELINE_ID: String(id++), ...env }, now: "2026-10-08T10:00:00Z" }).slugs;
+    expect(known({ CI_COMMIT_REF_NAME: "feat/order-notes" })).toEqual(["order-notes"]);
+    expect(() => known({ CI_COMMIT_REF_NAME: "main", HUB_FEATURE: "order-note" })).toThrow("There is no feature order-note in product-specs. Check HUB_FEATURE");
+    expect(() => known({ CI_COMMIT_REF_NAME: "feat/order-note" })).toThrow("Name the branch feat/<slug>");
     // A team's repository still answers for its own branch only.
     expect(run({ CI_COMMIT_REF_NAME: "main", HUB_FEATURE: "bulk-order-export" }, false)).toEqual([]);
   });

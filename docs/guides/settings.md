@@ -168,9 +168,9 @@ On **Teams**, under **QA groups**. A small team needs none. Add groups when one 
 
 - **Checks:** the teams whose work the group checks. A group that checks the backend gives it a column among the criteria.
 - **People:** what these teams need from QA waits for the people you tick. Tick nobody and it waits for every QA. Any QA may still sign.
-- **Keeps its tests in:** the repository it checks, or its own. After you add one with its own repository, run `node hub/cli.js connect-teams` when the change has merged. It opens the `hub-report` merge request there, and someone of QA merges it.
+- **Keeps its tests in:** the repository it checks, or its own. After you add one with its own repository, run `node hub/cli.js connect-teams` when the change has merged. It opens the `hub-report` merge request there, and someone of QA merges it. On GitLab the result is published after your tests, so a repository without tests publishes nothing. On GitHub, run `connect-teams` again after you add the first workflow with tests.
 
-The hub learns the feature from the branch, `feat/<slug>`. For tests that run after a deploy, set the CI variable `HUB_FEATURE` to the feature's slug. A red run stops the autotests step.
+The hub learns the feature from the branch, `feat/<slug>`. For tests that run after a deploy, set the CI variable `HUB_FEATURE` to the feature's slug. A name that is no feature is not recorded: the `hub-tests` job turns orange and says so. A red run stops the autotests step.
 
 ## Add a team after install
 

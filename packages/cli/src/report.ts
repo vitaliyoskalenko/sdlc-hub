@@ -145,6 +145,8 @@ export interface TestsOptions {
   team: string;
   /** The team is a QA group: its repository has no docs/features, and a run after a deploy names the feature in HUB_FEATURE. */
   qa?: boolean;
+  /** The features of product-specs, when its clone is at hand: a QA run for another name is refused, not lost in silence. */
+  known?: string[];
   cwd: string;
   specsUrl: string;
   result: "passed" | "failed";
@@ -163,6 +165,7 @@ export function reportTests(o: TestsOptions): { slugs: string[]; pushed: boolean
   const feature = named ?? featureOf(o.env.CI_COMMIT_REF_NAME);
   const slugs = feature && (o.qa || existsSync(join(o.cwd, "docs/features", feature))) ? [feature] : [];
   if (!slugs.length) return { slugs, pushed: false };
+  if (o.qa && o.known && !o.known.includes(slugs[0]!)) throw new Error(`There is no feature ${slugs[0]} in product-specs. ${named ? "Check HUB_FEATURE" : "Name the branch feat/<slug>"}: this test result was not recorded.`);
   const id = o.env.CI_PIPELINE_ID ?? o.now.replace(/\D/g, "");
   const branch = o.env.CI_COMMIT_REF_NAME;
   const sha = o.env.CI_COMMIT_SHA?.slice(0, 7);

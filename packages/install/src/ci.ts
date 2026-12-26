@@ -68,9 +68,11 @@ const CI_KEYWORDS = new Set(["include", "stages", "variables", "default", "workf
 /**
  * The layout of the hub job: .post when the repository has CI jobs of its own, test when it has none (a file that
  * only includes the hub, or sets up stages and defaults, has none). It is worked out again on every install run, so
- * a team that adds tests later gets the end-of-pipeline jobs through a merge request.
+ * a team that adds tests later gets the end-of-pipeline jobs through a merge request. A QA group's repository always
+ * reports after its tests: with none, GitLab makes no pipeline, and nothing counts as passed.
  */
-export function reportStage(existingCi: string | null): ".post" | "test" {
+export function reportStage(existingCi: string | null, qa = false): ".post" | "test" {
+  if (qa) return ".post";
   if (!existingCi?.trim()) return "test";
   let doc: unknown;
   try {

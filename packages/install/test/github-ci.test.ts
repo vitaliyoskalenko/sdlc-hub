@@ -40,6 +40,8 @@ describe("the hub-report workflow in a team repository", () => {
     const last = qa.jobs["hub-report"].steps.at(-1);
     expect(last.run).toContain("--push --qa --tests");
     expect(last.env.HUB_FEATURE).toBe("${{ vars.HUB_FEATURE }}");
+    // Without a workflow of its own no test ran: nothing is published as passed.
+    expect(hubReportWorkflow({ specs: "shop/product-specs", team: "qa-api", workflows: [], qa: true })).not.toContain("--tests");
     const text = hubReportWorkflow({ specs: "shop/product-specs", team: "web", workflows: ["CI"] });
     const w = parse(text);
     expect(w.jobs["hub-report"].if).toBeUndefined();

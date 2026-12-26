@@ -48,7 +48,7 @@ describe("QA groups", () => {
   it("a red run of the group's own repository stops the autotests; a missing one does not", () => {
     expect(auto(state()).status).toBe("done");
     expect(auto(state("passed")).status).toBe("done");
-    expect(auto(state("failed"))).toMatchObject({ status: "blocked", reason: expect.stringMatching(/red in qa-api/), waitingOn: ["iryna.s"] });
+    expect(auto(state("failed"))).toMatchObject({ status: "blocked", reason: expect.stringMatching(/red in QA API/), waitingOn: ["iryna.s"] });
   });
   it("its people have what waits for QA, and any QA may still sign", () => {
     const two = (people: string) => {

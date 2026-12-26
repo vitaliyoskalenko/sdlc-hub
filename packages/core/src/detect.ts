@@ -572,7 +572,7 @@ export function detectFeature(project: Project, view: ProjectView, slug: string)
         const red = latest.flatMap((r, i) => (r?.result === "failed" ? [teamIds[i]!] : []));
         // A QA group's own tests of these teams: a red run stops the gate; a group that did not run them yet does not.
         for (const g of qaRepos) if (testRuns.filter((r) => r.team === g.id && r.source === "ci").sort(byTime).at(-1)?.result === "failed") red.push(g.id);
-        if (red.length) return { level: "partial", blocked: `The latest CI run is red in ${red.join(", ")}` };
+        if (red.length) return { level: "partial", blocked: `The latest CI run is red in ${listed(red.map((id) => (qaRepos.some((g) => g.id === id) ? `QA ${qaRepos.find((g) => g.id === id)!.name}` : teamNamed(id))))}` };
         const green = latest.filter((r) => r?.result === "passed").length;
         return { level: green === teamIds.length ? "full" : green ? "partial" : "none" };
       }
