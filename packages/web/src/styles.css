@@ -464,7 +464,6 @@ label.check{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:po
 kbd{font:500 .8rem var(--f-mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--surface)}
 .crit{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:80ch;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .crit.full{display:block}
-.verdict-bar{position:sticky;bottom:12px;z-index:2;margin-top:10px}
 .crit .kind{font:500 .72rem/1 var(--f-mono);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 7px;margin-right:2px;white-space:nowrap}
 .calm{display:flex;gap:8px;align-items:flex-start;color:var(--muted);margin:4px 0 0}
 .rule{font:500 .8rem/1.4 var(--f-mono);background:var(--sunk);border-radius:6px;padding:2px 7px}
@@ -755,7 +754,7 @@ p.limit-row{display:block} .limit-rules{display:flex;flex-direction:column;gap:8
 .cardhead+.srv{border-top:0}
 .srv-name,.srv-who{display:flex;flex-direction:column;gap:2px;min-width:0} .srv-do{justify-self:end;text-align:right}
 .srv>.problem{grid-column:1/-1}
-.wt-line{display:grid;grid-template-columns:8.6em minmax(0,1fr);gap:4px 12px;align-items:baseline;padding:4px 0}
+.wheretest{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 16px} .wt-line{white-space:nowrap} .wheretest details{flex-basis:100%}
 @media (max-width:720px){.srv{grid-template-columns:minmax(0,1fr) auto} .srv-who{grid-column:1/-1;grid-row:2} .srv-do{grid-column:1/-1;justify-self:start;text-align:left}}
 .card.flush>.scroll,.card.flush>.scroll table{border:0;border-radius:0}
 #set-hold .fld{align-self:flex-start}
@@ -783,4 +782,34 @@ p.limit-row{display:block} .limit-rules{display:flex;flex-direction:column;gap:8
 .tests pre,#run-answer pre{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.82rem;max-height:220px;overflow:auto}
 .fixsteps{list-style:none;display:flex;flex-wrap:wrap;gap:6px 22px;margin:4px 0 10px;padding:0;color:var(--muted)}
 .fixsteps li{display:flex;align-items:center;gap:8px} .fixsteps li>span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px solid currentColor;font-size:.8rem}
-.fixsteps .done{color:var(--ok)} .fixsteps .now{color:var(--warn);font-weight:600} .fixsteps .bad{color:var(--bad);font-weight:600}
+.fixsteps .done{color:var(--ok)} .fixsteps .on-now{color:var(--warn);font-weight:600} .fixsteps .bad{color:var(--bad);font-weight:600}
+
+/* QA: one table, one bar, the rest folded. */
+h2.big{font-size:1.25rem} .btn.big{min-height:44px;padding:0 18px;font-weight:600} .ok-text{color:var(--ok);font-weight:600} .tested{white-space:nowrap}
+#matrix td{vertical-align:middle;padding:14px 12px} #matrix tr.has-more>td{border-bottom:0;padding-bottom:8px} #matrix .ac-more>td{padding-top:0}
+#matrix .crit{-webkit-line-clamp:4} .crit-when{display:block} .crit-id{font:500 .74rem/1 var(--f-mono);color:var(--muted);margin-left:4px} .crit b{font-size:1.02rem}
+.vpick{display:inline-flex;gap:6px} .vpick button{min-height:40px;padding:0 13px;border:1.5px solid var(--line);border-radius:9px;background:var(--surface);font-weight:600;font-size:.9rem;cursor:pointer}
+.vpick button:hover:not(:disabled){border-color:var(--ink)} .vpick button:disabled{cursor:not-allowed;opacity:.6}
+.vpick [aria-pressed="true"]{color:var(--on)} .vpick [data-verdict="pass"][aria-pressed="true"]{background:var(--ok);border-color:var(--ok)} .vpick [data-verdict="fail"][aria-pressed="true"]{background:var(--bad);border-color:var(--bad)} .vpick [data-verdict="na"][aria-pressed="true"]{background:var(--muted);border-color:var(--muted)}
+.vpick.unsaved [aria-pressed="true"]{outline:2px dashed var(--ink);outline-offset:2px}
+.bugline{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:8px 12px;border-radius:9px;background:var(--sunk)} .bugline>b{color:var(--bad)} .bugline.again{background:color-mix(in srgb,var(--warn) 14%,var(--surface))} .bugline.again>b{color:var(--warn)}
+.failform{display:flex;flex-wrap:wrap;gap:12px;padding:12px;border-radius:9px;background:color-mix(in srgb,var(--bad) 9%,var(--surface))} .failform .seen{flex:1 1 260px} .failform :is(select,input){min-height:40px}
+.qabar{border:2px solid var(--ink)} .qabar.sticky{position:sticky;bottom:12px;z-index:2}
+.qabar-in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px} .qabar-say{display:flex;flex-direction:column} .qabar-say>b{font-size:1.1rem} .qabar .returnform{min-width:min(420px,100%)}
+.folds{display:flex;flex-direction:column;gap:8px} .qafold{background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0} .qafold>summary{padding:13px 16px;cursor:pointer;color:var(--ink)} .qafold>summary .muted,.qafold>summary .bad-text{margin-left:8px;font-weight:400} .qafold>.stack{padding:4px 16px 16px}
+.qafold>.stack>.card.flush{border:0;border-radius:0;margin:0 -16px}
+/* Release: the way to production. */
+.rsteps{list-style:none;margin:0;padding:0;max-width:900px;display:flex;flex-direction:column}
+.rstep{position:relative;display:flex;gap:16px;padding-bottom:10px} .rstep:not(:last-child)::before{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:var(--line)}
+.rnum{position:relative;flex:none;width:34px;height:34px;margin-top:3px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--wire);color:var(--muted);background:var(--bg);font-weight:600} .rstep.is-done .rnum{background:var(--ok);border-color:var(--ok);color:var(--on)} .rstep.is-now .rnum{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.rbox{flex:1;min-width:0;border-radius:12px;border:2px solid transparent} .rbox.open{background:var(--surface);border-color:var(--line)} .is-now .rbox.open{border-color:var(--ink)}
+.rhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 16px;width:100%;min-height:40px;padding:7px 12px;border:0;background:none;text-align:left;cursor:pointer;border-radius:10px} .rhead:hover{background:var(--sunk)} .rtitle{font-weight:500} .is-later .rtitle{color:var(--muted)} .is-now .rtitle{font-weight:700;font-size:1.18rem}
+.rwho{display:flex;gap:14px;color:var(--muted);font-size:.9rem} .rbody{padding:4px 12px 14px}
+.stages{display:flex;flex-wrap:wrap;gap:8px} .stages .btn{flex:1 1 64px} .stages [aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg);opacity:1}
+#versions{display:flex;flex-wrap:wrap;gap:10px 24px} #versions label{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-weight:600} #versions input{width:170px;min-height:40px;font-family:var(--f-mono)}
+@media (max-width:640px){.vpick button{padding:0 10px} .rstep{gap:10px}}
+@media (max-width:760px){
+  /* Each criterion is a block: what must happen, the tests, then a line per platform. */
+  #matrix,#matrix tbody{display:block} #matrix thead{display:none} #matrix tr{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:14px 12px} #matrix tr+tr{border-top:1px solid var(--line)} #matrix tr.has-more{padding-bottom:0} #matrix tr.ac-more{border-top:0;padding-top:10px}
+  #matrix td{display:block;border:0;padding:0;min-width:0} #matrix td.wide,#matrix .ac-more td{flex:1 0 100%;width:100%;max-width:none} #matrix td[data-cell]{flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;gap:12px} #matrix td[data-cell]::before{content:attr(data-name);color:var(--muted);font-size:.9rem} #matrix .vpick button{min-height:44px;padding:0 14px}
+}

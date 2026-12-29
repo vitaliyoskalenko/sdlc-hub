@@ -1,7 +1,7 @@
 // A sign-off or a return of a gate, saved: checked with the same guard that runs at merge, on main as it is on the
 // remote, and only then pushed. The site's action and the plugin's hub_signoff and hub_return both use this.
 
-import { fileBytes, isBinaryPath, adoptChanges, answerQuestionChange, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, caseAddChanges, caseEditChange, type CaseInput, teamReleaseChange, teamReleaseId, type TeamReleaseEdit, buildChange, holdChange, limitFiles, limitsChange, LIMIT_DO, type LimitRule, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, type VerdictInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
+import { fileBytes, isBinaryPath, adoptChanges, answerQuestionChange, approvedFile, assignmentChange, passBlocker, taskCheckChange, type TaskCheckAction, contentHash, parseSignoffs, adoptSchema, designSystemChange, readAdoptions, ADOPT_SOURCES, type AdoptSource, awaitsSignoff, blocks, bugChange, featureDetailsChange, LINK_KINDS, caseAddChanges, caseEditChange, type CaseInput, teamReleaseChange, teamReleaseId, type TeamReleaseEdit, buildChange, holdChange, limitFiles, limitsChange, LIMIT_DO, type LimitRule, settingsChange, settingsEdit, bugEditChange, estimateChange, guard, guardSettings, validationChange, loadProject, peopleChange, platformsOf, releaseChange, signoffChange, verdictChange, verificationMatrix, type BugEdit, type BugInput, type FeatureDetailsEdit, type PeopleEdit, type ReleaseEdit, checkChanges, type CheckInput, type Change, type FeatureState, type FileSource, type Finding, type Project, type SignoffAction } from "@sdlc-hub/core";
 import { Pending, Unchanged, type Save, type Saver } from "./index.ts";
 
 export type SaveOutcome =
@@ -363,14 +363,17 @@ export function feature(i: Pick<FeatureSaveInput, "slug" | "state">): { slug: st
 export const isOutcome = (x: unknown): x is SaveOutcome => typeof x === "object" && x !== null && "ok" in x;
 
 /** QA's verdicts at verify, appended to hub/verification.yaml. */
-export async function saveVerdicts(i: FeatureSaveInput & { verdicts: unknown }): Promise<SaveOutcome> {
+export async function saveVerdicts(i: FeatureSaveInput & { verdicts: unknown; /** From the site: a pass closes a fixed bug, a fail files or opens one again. */ withBugs?: boolean }): Promise<SaveOutcome> {
   const f = feature(i);
   if (isOutcome(f)) return f;
   if (!Array.isArray(i.verdicts) || !i.verdicts.every((v) => v && typeof v === "object")) return { ok: false, code: "bad-input", error: "Give the verdicts" };
-  const verdicts = i.verdicts as VerdictInput[];
+  const verdicts = i.verdicts as CheckInput[];
   const platforms = platformsOf(i.project.config, f.state);
+  const foundIn = ["verify", "autotests", "qa-final"].includes(f.state.current) ? f.state.current : undefined;
+  if (i.withBugs && verdicts.some((v) => v.newBug !== undefined && (typeof v.newBug !== "object" || !v.newBug || !(["title", "severity", "team"] as const).every((k) => typeof v.newBug![k] === "string")))) return { ok: false, code: "bad-input", error: "A new bug needs what you saw, how bad it is and its team" };
   try {
-    verdictChange(i.local, f.slug, platforms, verdicts, i.user, i.at, { bugs: false });
+    if (i.withBugs) for (const v of verdicts) if (v.newBug) bugChange({ read: () => undefined, list: () => [] }, f.slug, { title: v.newBug.title, severity: v.newBug.severity, team: v.newBug.team }, i.user, foundIn, i.project.config.teams.map((t) => t.id));
+    verdictChange(i.local, f.slug, platforms, i.withBugs ? verdicts.map(({ newBug, ...v }) => (newBug && v.verdict === "fail" ? { ...v, bugs: ["BUG-0000"] } : v)) : verdicts, i.user, i.at, { bugs: false });
   } catch (e) {
     return { ok: false, code: "bad-input", error: (e as Error).message };
   }
@@ -378,7 +381,7 @@ export async function saveVerdicts(i: FeatureSaveInput & { verdicts: unknown }):
     label: `verdicts-${f.slug}`,
     title: `Verdicts for ${f.slug}: ${verdicts.map((v) => `${v.ac} ${v.platform} ${v.verdict}`).join(", ")}`.slice(0, 200),
     meta: { kind: "verdicts", slug: f.slug },
-    build: (main) => verdictChange(main, f.slug, platforms, verdicts, i.user, i.at),
+    build: (main, p) => (i.withBugs ? checkChanges(main, p.config, f.slug, platforms, verdicts.map(({ ac, platform, verdict, bugs, newBug }) => ({ ac, platform, verdict, ...(bugs ? { bugs } : {}), ...(newBug ? { newBug: { title: newBug.title, severity: newBug.severity, team: newBug.team } } : {}) })), i.user, i.at, foundIn) : verdictChange(main, f.slug, platforms, verdicts, i.user, i.at)),
     fallback: i.project,
   });
 }

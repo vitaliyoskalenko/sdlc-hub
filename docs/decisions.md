@@ -2,6 +2,23 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-12-29: Revision 110, simpler QA and Release pages
+
+### One table and one bar on the QA page
+- **Decision:** Each criterion is one row with its tests, its bug and QA's check. One bar shows the next step. Bugs, cases, runs and decisions are folded.
+- **Why:** The owner found the page overcomplicated. Three designs were drawn with the Delivery cost feature, and the owner chose the first.
+- **By:** Owner.
+
+### A check and its bug are one save
+- **Decision:** On the site, a Fail files the new bug or moves a bug in retest back to open. A Pass closes a bug in retest when every platform it is about passes. The assistant's command is unchanged.
+- **Why:** QA had to say the same thing twice: once for the criterion and once for the bug.
+- **By:** Proposed with the design, the owner approved.
+
+### The Release page is the way to production
+- **Decision:** Seven steps in order, with the person who does each. Only the step that is on now is open.
+- **Why:** The page showed every control of every role at once. The owner chose this design from three.
+- **By:** Owner.
+
 ## 2026-12-29: Revision 109, QA's tests run after a deploy
 
 ### The admin ties a server to QA's tests, and the team's pipeline starts them

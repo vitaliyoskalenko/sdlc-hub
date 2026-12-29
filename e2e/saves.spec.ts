@@ -531,6 +531,7 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator('#tr-stages [data-stage="10"]')).toBeDisabled();
     await expect(page.locator("#tr-out")).toContainText("not ready");
     await page.goto(`${DEMO}/features/tasks-issues/release?as=bohdan.r`);
+    await page.locator('[data-step="out"] .rhead').click();
     await expect(page.locator('[data-feature-team="android"]')).toContainText("2.32.0");
     await expect(page.locator('[data-feature-team="ios"]')).toContainText("in no release yet");
     await expect(page.locator("#rollout")).toHaveCount(0);
@@ -546,8 +547,33 @@ test.describe.serial("saves from the site", () => {
     await expect(page).toHaveURL(/\/releases\?/, { timeout: 20_000 });
   });
 
+  test("QA fails a criterion: the check and its new bug are saved together, and a pass closes the bug that was fixed", async ({ page }) => {
+    await page.goto(`${DEMO}/features/tasks-issues/qa?as=iryna.s`);
+    await page.click('[data-cell="AC-02|web"] [data-verdict="fail"]');
+    await expect(page.locator("#qa-bar")).toContainText("Write what you saw for AC-02");
+    await expect(page.locator("#vf-save")).toBeDisabled();
+    await page.selectOption('[data-fail="AC-02|web"] [data-verdict-bug]', "new");
+    await page.fill('[data-fail="AC-02|web"] [data-seen]', "The due date is lost");
+    await expect(page.locator("#qa-bar")).toContainText("Files a bug too");
+    await page.click("#vf-save");
+    const filed = page.locator("[data-strip]", { hasText: "The due date is lost" });
+    await expect(filed).toContainText("Web fixes it", { timeout: 20_000 });
+    await expect(page.locator('[data-cell="AC-02|web"] [data-verdict="fail"]')).toHaveAttribute("aria-pressed", "true");
+    const id = (await filed.getAttribute("data-strip"))!;
+    // The team fixed it; QA passes the row and the bug closes with it.
+    await page.click("#fold-bugs > summary");
+    const status = page.locator("#bugs tr", { hasText: id }).locator("select");
+    await status.selectOption("retest");
+    await expect(filed).toContainText("Pass closes it", { timeout: 20_000 });
+    await page.click('[data-cell="AC-02|web"] [data-verdict="pass"]');
+    await page.click("#vf-save");
+    await expect(filed).toHaveCount(0, { timeout: 20_000 });
+    await expect(status).toHaveValue("closed", { timeout: 20_000 });
+  });
+
   test("QA adds a test case, changes it and removes it; the admin adds a QA group with its own repository", async ({ page }) => {
     await page.goto(`${DEMO}/features/tasks-issues/qa?as=iryna.s`);
+    await page.click("#fold-cases > summary");
     await expect(page.locator("#cases-bare")).toContainText("AC-03");
     await page.click("#cases-ask");
     await expect(page.locator("#cases-command")).toContainText("/hub:cases tasks-issues");
@@ -570,6 +596,7 @@ test.describe.serial("saves from the site", () => {
     await expect(added).toHaveCount(0, { timeout: 20_000 });
     // A developer reads a case and changes nothing.
     await page.goto(`${DEMO}/features/tasks-issues/qa?as=petro.v`);
+    await page.click("#fold-cases > summary");
     await expect(page.locator("#case-add")).toHaveCount(0);
     await page.locator('[data-case="TC-0001"] button').click();
     await expect(page.locator("#tc-title")).toBeDisabled();
@@ -586,7 +613,7 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator('[data-qa-group="qa-api"]')).toContainText("shop/qa-api", { timeout: 20_000 });
     // The group that checks the backend gives it a column, and its repository a line among the runs.
     await page.goto(`${DEMO}/features/tasks-issues/qa?as=iryna.s`);
-    await expect(page.locator("#matrix th").last()).toHaveText("backend");
+    await expect(page.locator("#matrix th").last()).toHaveText("Backend");
     await expect(page.locator("#qa")).toContainText("QA API");
     await page.goto(`${DEMO}/settings?tab=teams&as=nazar.t`);
     // A server names the group: its tests run after a deploy, by lines the page gives the team.

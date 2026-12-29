@@ -11,7 +11,7 @@ import { isoTime } from "./schema/common.ts";
 import { parseSignoffs } from "./files.ts";
 import type { BugFront, Signoff } from "./schema/feature.ts";
 import type { Config } from "./schema/project.ts";
-import { bugsOf } from "./signoff.ts";
+import { bugChange, bugEditChange, bugsOf } from "./signoff.ts";
 import { readCriteria } from "./sdd.ts";
 import type { FileSource } from "./source.ts";
 
@@ -117,4 +117,48 @@ export function verdictChange(specs: FileSource, slug: string, platforms: string
   const check = parseVerification(next, path);
   if (!check.value) throw new Error(check.issues.map((i) => i.message).join("; "));
   return { path, ...(base !== undefined ? { base } : {}), next };
+}
+
+/** A verdict from the QA page: a fail may bring the bug to file, with what QA saw as its title. */
+export interface CheckInput extends VerdictInput {
+  newBug?: { title: string; severity: string; team: string };
+}
+
+/**
+ * What QA checked, with its bugs, as one save: a fail files its new bug, or opens a fixed one again; a pass closes a
+ * fixed bug once every platform the bug is about passes or does not apply.
+ */
+export function checkChanges(specs: FileSource, config: Config, slug: string, platforms: string[], input: CheckInput[], user: string, at: string, foundIn?: string): Change[] {
+  const changes = new Map<string, Change>();
+  // Later parts see what the earlier ones wrote: two new bugs get two numbers.
+  const view: FileSource = {
+    read: (p) => (changes.has(p) ? changes.get(p)!.next : specs.read(p)),
+    list: (prefix) => [...new Set([...specs.list(prefix), ...[...changes.keys()].filter((p) => p.startsWith(`${prefix}/`))])].sort(),
+  };
+  const put = (c: Change) => {
+    const was = changes.get(c.path);
+    const { base: _written, ...rest } = c;
+    changes.set(c.path, was ? { ...rest, ...(was.base !== undefined ? { base: was.base } : {}) } : c);
+  };
+  const teams = config.teams.map((t) => t.id);
+  const verdicts = input.map(({ newBug, ...v }) => {
+    if (v.verdict !== "fail" || !newBug) return v;
+    const c = bugChange(view, slug, { ...newBug, ac: v.ac, platforms: [v.platform] }, user, foundIn, teams, at);
+    put(c);
+    return { ...v, bugs: [...(v.bugs ?? []), /(BUG-\d+)\.md$/.exec(c.path)![1]!] };
+  });
+  put(verdictChange(view, slug, platforms, verdicts, user, at));
+  const { open } = verificationMatrix(view, slug, platforms);
+  for (const b of bugsOf(view, slug)) {
+    if (b.status !== "retest") continue;
+    if (verdicts.some((v) => v.verdict === "fail" && v.bugs?.includes(b.id))) {
+      put(bugEditChange(view, slug, b.id, { status: "open" }, teams));
+      continue;
+    }
+    const kind = config.teams.find((t) => t.id === b.team)?.kind;
+    const about = platforms.filter((p) => (b.platforms?.length ? b.platforms.includes(p) : kind && platforms.includes(kind) ? p === kind : true));
+    const passedNow = verdicts.some((v) => v.verdict === "pass" && v.ac === b.ac && about.includes(v.platform));
+    if (passedNow && about.every((p) => !open.some((o) => o.startsWith(`${b.ac} on ${p}: `)))) put(bugEditChange(view, slug, b.id, { status: "closed" }, teams));
+  }
+  return [...changes.values()];
 }

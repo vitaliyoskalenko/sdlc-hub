@@ -7,7 +7,7 @@ import type { ActionResult } from "./api.ts";
 import { api, type FeatureDetail, type Finding, type Save } from "./api.ts";
 import { SignoffReview } from "./review.tsx";
 import { roleOf } from "./text.ts";
-import { Pill, useApp } from "./ui.tsx";
+import { Info, Pill, useApp } from "./ui.tsx";
 
 const STATE: Record<Save["state"], [string, string]> = { queued: ["warn", "queued: offline"], pending: ["warn", "waiting to merge"], merged: ["ok", "merged"], refused: ["bad", "refused"], conflict: ["bad", "conflicts"] };
 
@@ -111,7 +111,8 @@ function Findings({ findings }: { findings: Finding[] }) {
 /** Sign off or return a gate that waits for me; then its save until it merges. */
 /** passWhy: why Sign off is not possible yet; Return stays open. */
 /** detail: the feature, to review what the sign-off approves in a dialog before it is saved. */
-export function SignoffBox({ slug, step, passWhy, detail }: { slug: string; step: string; passWhy?: string | undefined; detail?: FeatureDetail }) {
+/** plain: inside another box, with what each answer does behind an "i". An empty passWhy closes Sign off without a line of its own. */
+export function SignoffBox({ slug, step, passWhy, detail, plain }: { slug: string; step: string; passWhy?: string | undefined; detail?: FeatureDetail; plain?: boolean }) {
   const { me, session, saves, savesEnabled, savesWhy, addSave, project } = useApp();
   // What each answer does, in the flow's own words: what a sign-off approves, what starts next, where a return goes.
   const steps = project.flow.steps;
@@ -131,7 +132,7 @@ export function SignoffBox({ slug, step, passWhy, detail }: { slug: string; step
 
   if (pending)
     return (
-      <div class="card savebox" data-save="pending">
+      <div class={`savebox${plain ? "" : " card"}`} data-save="pending">
         <span class="k">Your {pending.meta?.["decision"] === "return" ? "return" : "sign-off"}</span>
         <SaveState save={pending} />
         <SaveNote save={pending} />
@@ -155,8 +156,12 @@ export function SignoffBox({ slug, step, passWhy, detail }: { slug: string; step
     setProblem({ error: r.error, ...(r.findings ? { findings: r.findings } : {}) });
   };
 
+  const choices = [
+    `approve it.${gate?.text ? ` ${gate.text.replace(/\.$/, "")}.` : ""}${next ? ` Then ${next.id} can start.` : ""}`,
+    `it is not ready. It goes back to ${backTo} with what has to change.`,
+  ];
   return (
-    <div class="card savebox">
+    <div class={`savebox${plain ? "" : " card"}`}>
       {reviewing && detail && <SignoffReview detail={detail} step={step} busy={busy} onConfirm={() => void send("pass")} onClose={() => setReviewing(false)} />}
       {refused && (
         <div data-save="refused">
@@ -168,12 +173,22 @@ export function SignoffBox({ slug, step, passWhy, detail }: { slug: string; step
         </div>
       )}
       <div class="row">
-        <button type="button" class="btn pri" id="signoff" disabled={!savesEnabled || busy || !!passWhy} onClick={() => (detail ? setReviewing(true) : void send("pass"))}>
+        <button type="button" class={`btn pri${plain ? " big" : ""}`} id="signoff" disabled={!savesEnabled || busy || passWhy !== undefined} onClick={() => (detail ? setReviewing(true) : void send("pass"))}>
           Sign off
         </button>
-        <button type="button" class="btn" id="return" disabled={!savesEnabled || busy} aria-expanded={returning} onClick={() => setReturning(!returning)}>
+        <button type="button" class={`btn${plain ? " big" : ""}`} id="return" disabled={!savesEnabled || busy} aria-expanded={returning} onClick={() => setReturning(!returning)}>
           Return…
         </button>
+        {plain && (
+          <Info label="What each answer does">
+            <span>
+              <b>Sign off</b>: {choices[0]}
+            </span>
+            <span>
+              <b>Return</b>: {choices[1]}
+            </span>
+          </Info>
+        )}
         {!savesEnabled && <span class="reason">{savesWhy ?? "This checkout has no remote to save to."}</span>}
         {savesEnabled && passWhy && <span class="reason">{passWhy}</span>}
         {busy && <span class="reason">Saving…</span>}
@@ -198,15 +213,19 @@ export function SignoffBox({ slug, step, passWhy, detail }: { slug: string; step
           {problem.findings && <Findings findings={problem.findings} />}
         </div>
       )}
-      <ul class="choices" id="signoff-choices">
-        <li>
-          <b>Sign off</b>: approve it.{gate?.text ? ` ${gate.text.replace(/\.$/, "")}.` : ""}{next ? ` Then ${next.id} can start.` : ""}
-        </li>
-        <li>
-          <b>Return</b>: it is not ready. It goes back to {backTo} with what has to change.
-        </li>
-      </ul>
-      <p class="muted small">Either one is saved in signoffs.yaml through a merge request in your name, and merges by itself when hub-guard passes.</p>
+      {!plain && (
+        <>
+          <ul class="choices" id="signoff-choices">
+            <li>
+              <b>Sign off</b>: {choices[0]}
+            </li>
+            <li>
+              <b>Return</b>: {choices[1]}
+            </li>
+          </ul>
+          <p class="muted small">Either one is saved in signoffs.yaml through a merge request in your name, and merges by itself when hub-guard passes.</p>
+        </>
+      )}
     </div>
   );
 }

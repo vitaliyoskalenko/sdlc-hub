@@ -9,10 +9,18 @@ import { Cmd, Dialog, Info, personName, Pill, useApp } from "./ui.tsx";
 type Draft = { title: string; ac: string; on: string[]; steps: string; expect: string; run: "person" | "autotest"; test: string; from: string };
 const draftOf = (c?: TestCase): Draft => ({ title: c?.title ?? "", ac: c?.ac ?? "", on: c?.on ?? [], steps: c?.steps ?? "", expect: c?.expect ?? "", run: c?.run ?? "person", test: c?.test ?? "", from: c?.from ?? "" });
 
-function CaseDialog({ detail, was, close }: { detail: FeatureDetail; was?: TestCase; close: () => void }) {
+/** The tests of the latest CI run of each repository that name one of these numbers (TC-0001 or AC-01), each once. */
+export function testsOf(detail: FeatureDetail, ids: string[]) {
+  const newest = new Map<string, FeatureDetail["state"]["testRuns"][number]>();
+  for (const r of detail.state.testRuns) if (r.source === "ci" && !(newest.get(r.team)?.at! > r.at)) newest.set(r.team, r);
+  const names = ids.map((id) => new RegExp(`\\b${id}\\b`));
+  return [...newest.values()].flatMap((r) => r.tests ?? []).filter((t) => names.some((n) => n.test(t.name)));
+}
+
+export function CaseDialog({ detail, was, ac, close }: { detail: FeatureDetail; was?: TestCase; /** The criterion of a new case. */ ac?: string; close: () => void }) {
   const { me, project, savesEnabled } = useApp();
   const { run, busy, problem } = useAction();
-  const [f, setF] = useState(draftOf(was));
+  const [f, setF] = useState<Draft>(was || !ac ? draftOf(was) : { ...draftOf(), ac });
   const slug = detail.state.slug;
   const { matrix } = detail.qa;
   const qa = me.roles.includes("qa") || me.roles.includes("admin");
@@ -121,12 +129,9 @@ export function Cases({ detail }: { detail: FeatureDetail }) {
   const [asking, setAsking] = useState(false);
   const pending = usePending(slug, "case");
   const cases = detail.cases ?? [];
-  // A test whose name has the case's number gives the case its result, from the latest CI run of each repository.
-  const newest = new Map<string, FeatureDetail["state"]["testRuns"][number]>();
-  for (const r of detail.state.testRuns) if (r.source === "ci" && !(newest.get(r.team)?.at! > r.at)) newest.set(r.team, r);
-  const tests = [...newest.values()].flatMap((r) => r.tests ?? []);
+  // A test whose name has the case's number gives the case its result.
   const resultOf = (id: string) => {
-    const mine = tests.filter((t) => new RegExp(`\\b${id}\\b`).test(t.name));
+    const mine = testsOf(detail, [id]);
     return mine.some((t) => t.result === "failed") ? "failed" : mine.some((t) => t.result === "passed") ? "passed" : undefined;
   };
   const qa = me.roles.includes("qa") || me.roles.includes("admin");
@@ -134,13 +139,13 @@ export function Cases({ detail }: { detail: FeatureDetail }) {
   return (
     <section class="card flush" id="cases">
       <div class="row sp cardhead">
-        <h2>
-          Test cases{" "}
+        <span class="muted">
+          What QA checks for each criterion{" "}
           <Info label="About test cases">
-            <span>What QA checks for each criterion, by hand or with an autotest. The verdicts are in the table above.</span>
+            <span>By hand or with an autotest. Your check of each criterion is in the table above.</span>
             <span>Each case is a small file in the feature's folder, so it has a history.</span>
           </Info>
-        </h2>
+        </span>
         {qa && (
           <span class="row">
             <button type="button" class="btn sm" id="cases-ask" aria-expanded={asking} onClick={() => setAsking(!asking)}>

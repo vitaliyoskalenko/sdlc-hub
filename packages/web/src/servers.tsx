@@ -495,46 +495,38 @@ export function WhereToTest({ detail }: { detail: FeatureDetail }) {
   const gives = detail.state.teams.map((t) => t.id).filter((id) => me.roles.includes("ops") || me.roles.includes("admin") || (me.roles.includes("dev") && me.team === id));
   const sent = [...pending.filter((s) => s.title.includes(slug)), ...saves.filter((s) => s.meta?.["kind"] === "build" && s.meta?.["slug"] === slug && s.state !== "merged")];
   const line = (key: string, name: ComponentChildren, what: ComponentChildren) => (
-    <div class="wt-line" key={key} data-where={key}>
-      <b>{name}</b>
-      <span>{what}</span>
-    </div>
+    <span class="wt-line" key={key} data-where={key}>
+      {name} {what}
+    </span>
   );
   return (
-    <section class="card" id="where-to-test">
-      <div class="row sp">
-        <h2>Where to test</h2>
-        <span class="row">
-          {mayHold && servers.some((s) => s.hold && !s.held) && (
-            <button type="button" class="btn sm" id="wt-hold" disabled={!!off} title={off} onClick={() => setOpen("hold")}>
-              Hold a server
-            </button>
-          )}
-          {gives.length > 0 && (
-            <button type="button" class="btn sm" id="wt-build" disabled={!!off} title={off} onClick={() => setOpen("build")}>
-              Give QA a build
-            </button>
-          )}
-        </span>
-      </div>
-      {mine.map((s) => line(s.id, s.team ? teamName(project, s.team) : KIND[s.kind], <><Address s={s} /> <Pill kind="ok">held for this feature</Pill></>))}
+    <section class="wheretest" id="where-to-test" aria-label="Where to test">
+      {(mine.length > 0 || last.length > 0 || staging.length > 0) && <b>Test on</b>}
+      {mine.map((s) => line(s.id, <Address s={s} />, <span class="muted">held for this feature</span>))}
       {last.map((b) =>
         line(
           `build-${b.team}`,
           teamName(project, b.team),
           <>
-            <a href={b.url} target="_blank" rel="noopener noreferrer">
+            <a href={b.url} title={`${day(b.at)}, ${personName(project, b.by)}`} target="_blank" rel="noopener noreferrer">
               {b.version} ↗
-            </a>{" "}
-            <span class="muted">
-              {day(b.at)}, {personName(project, b.by)}
-              {b.fixes?.length ? ` · fixes ${b.fixes.join(", ")}` : ""}
-            </span>
+            </a>
+            {b.fixes?.length ? <span class="muted"> fixes {b.fixes.join(", ")}</span> : null}
           </>,
         ),
       )}
-      {staging.map((s) => line(s.id, KIND[s.kind], <><Address s={s} /> <span class="muted">shared</span></>))}
-      {!mine.length && !last.length && !staging.length && <p class="muted">No server or build is named yet.</p>}
+      {staging.map((s) => line(s.id, <Address s={s} />, null))}
+      {!mine.length && !last.length && !staging.length && <span class="muted">No server or build is named yet.</span>}
+      {mayHold && servers.some((s) => s.hold && !s.held) && (
+        <button type="button" class="linkish" id="wt-hold" disabled={!!off} title={off} onClick={() => setOpen("hold")}>
+          Hold a server
+        </button>
+      )}
+      {gives.length > 0 && (
+        <button type="button" class="linkish" id="wt-build" disabled={!!off} title={off} onClick={() => setOpen("build")}>
+          Give QA a build
+        </button>
+      )}
       {earlier.length > 0 && (
         <details class="more">
           <summary>Earlier builds ({earlier.length})</summary>

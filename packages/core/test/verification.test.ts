@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixtures, type Files } from "@sdlc-hub/fixtures";
-import { detectFeature, guard, loadProject, memorySource, platformsOf, readCriteria, verdictChange, verificationMatrix, type FileSource } from "../src/index.ts";
+import { checkChanges, detectFeature, guard, loadProject, memorySource, parseBugFile, platformsOf, readCriteria, verdictChange, verificationMatrix, type FileSource } from "../src/index.ts";
 
 const f = fixtures["demo"]!;
 const clones = new Map<string, FileSource>(Object.entries(f.teams ?? {}).map(([id, files]: [string, Files]) => [id, memorySource(files)]));
@@ -93,5 +93,35 @@ describe("QA's verdicts", () => {
     const ctx = { config: project.config, roles: project.roles, flow: project.flow, feature: () => undefined };
     expect(guard({ author: "iryna.s", pushers: [], changes: [c] }, ctx).ok).toBe(true);
     expect(guard({ author: "petro.v", pushers: [], changes: [c] }, ctx).ok).toBe(false);
+  });
+});
+
+describe("one save of what QA checked, with its bugs", () => {
+  const B = (id: string) => `docs/features/${slug}/hub/bugs/${id}.md`;
+  const check = (main: Files, input: Parameters<typeof checkChanges>[4]) => Object.fromEntries(checkChanges(memorySource(main), project.config, slug, platforms, input, "iryna.s", at, "verify").map((c) => [c.path, c]));
+  const status = (text: string) => parseBugFile(text, "b").value!.front.status;
+  const pass = (platform: string) => ({ ac: "AC-04", platform, verdict: "pass" as const });
+  it("a pass closes a fixed bug only when every platform of the bug passes", () => {
+    const some = check(f.main, [pass("web")]);
+    expect(Object.keys(some)).toEqual([`docs/features/${slug}/hub/verification.yaml`]);
+    const all = check(f.main, [pass("web"), pass("android"), { ...pass("ios"), verdict: "na" as never }]);
+    expect(status(all[B("BUG-0012")]!.next!)).toBe("closed");
+    expect(all[B("BUG-0012")]!.base).toBe(f.main[B("BUG-0012")]);
+    // BUG-0014 is on the same criterion, and its team still fixes it.
+    expect(all[B("BUG-0014")]).toBeUndefined();
+  });
+  it("a fail opens a fixed bug again", () => {
+    const c = check(f.main, [{ ac: "AC-04", platform: "web", verdict: "fail", bugs: ["BUG-0012"] }]);
+    expect(status(c[B("BUG-0012")]!.next!)).toBe("open");
+  });
+  it("a fail files its new bug, each with its own number", () => {
+    const newBug = { title: "The list is empty", severity: "high", team: "web" };
+    const c = check(f.main, [{ ac: "AC-01", platform: "web", verdict: "fail", newBug }, { ac: "AC-03", platform: "android", verdict: "fail", newBug: { ...newBug, team: "android" } }]);
+    const filed = Object.keys(c).filter((p) => p.includes("/bugs/"));
+    expect(filed).toHaveLength(2);
+    expect(parseBugFile(c[filed[0]!]!.next!, "b").value!.front).toMatchObject({ title: "The list is empty", ac: "AC-01", platforms: ["web"], found_in: "verify", status: "open" });
+    const id = /BUG-\d+/.exec(filed[0]!)![0];
+    expect(c[`docs/features/${slug}/hub/verification.yaml`]!.next).toContain(`ac: AC-01, platform: web, verdict: fail, bugs: [${id}]`);
+    expect(guard({ author: "iryna.s", pushers: ["iryna.s"], changes: Object.values(c) }, { ...project, feature: (s) => f.main[`docs/features/${s}/hub/feature.yaml`], main: memorySource(f.main) }).findings).toEqual([]);
   });
 });

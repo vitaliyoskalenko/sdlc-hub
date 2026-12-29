@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Dec 29, 2026 · @Vitaliy · revision 109
+Dec 29, 2026 · @Vitaliy · revision 110
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -526,8 +526,8 @@ There is one site for everyone; the role decides the home page and which buttons
 | Feature: Documents | Rendered documents with "needs validation" and "changed since sign-off" badges | Light edits by whoever keeps the document, checked as they are typed (see "Light edits of a document"); start a validation |
 | Feature: Questions | The spec's open questions and the open items of each team's `sad.md`, grouped by where they are settled, each with its owner and the step it must be settled before; the answered ones folded. The tab's label counts the open ones, red once one is overdue | The PO answers a spec question; a developer of the team settles one of its `sad.md` items, pushed to `feat/<slug>` |
 | Feature: Tasks | Dependency graph and list per team, with cross-team waits from the `<team-id>:<task-id>` references. An unknown reference shows as a warning | Filter by team, open the task file |
-| Feature: QA | Where to test (held servers, the last build of each app), criterion by platform matrix, test cases, bugs, the test report (each test of the latest runs, the failed first), the final decision | Hold a server, add a test case or a bug, change its status, record the decision |
-| Feature: Release | Go or no-go, ordered checklist, then the release of each team, or one rollout and its watch period when no team release names the feature | Tick checklist items, record the rollout stage |
+| Feature: QA | One row per criterion: what must happen, its autotests, its open bug, and Pass, Fail or N/A per platform. One bar with the next step: save, sign off, or pass to release. Where to test stands above. Bugs, test cases, test runs and decisions are folded under it | Mark and save the checks. A Fail files its bug or reopens the fixed one; a Pass closes a fixed bug once every platform it is about passes. Hold a server, add a test case or a bug, change its status, record the decision |
+| Feature: Release | Seven steps from top to bottom, each with who does it: staging works, QA, the product owner, the PM's go, production (versions and checklist), the rollout or each team's release, the watch period. The step that is on now is open, any other opens with a click | Record the smoke check, accept, give the go or no-go, tick checklist items, record the rollout stage |
 | Feature: Costs | Tokens and API-equivalent cost by step, role, model and assistant, against the estimate | Per-person view for admin and PM |
 | Feature: Activity | Who did what, newest first: sign-offs and returns, stages, tasks, reviews, merges, bugs, verdicts, test results, releases. Read from git: the commits of `main`, the stage events, the team snapshots and the test runs on `hub-state`. A pipeline that repeats its last result is left out | Filter by kind and by person |
 | Releases | The releases of each team, what is ready but in no release, and the features on their way out. A second tab has the servers: free or held, by which feature | Make a release, edit its notes, record its rollout, hold or free a server |

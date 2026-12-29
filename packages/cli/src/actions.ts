@@ -252,7 +252,7 @@ export function actionHandler(o: ActionOptions): ActionHandler & { /** Sends the
         "/team-release": () => saveTeamRelease({ saver: s, project: ctx.project, user, id: b["id"], edit: b["edit"], at }),
         "/cases": () => saveCases({ saver: s, project: ctx.project, user, slug: b["slug"], add: b["add"], ...(b["id"] !== undefined ? { id: b["id"], edit: b["edit"] } : {}), at }),
         "/build": () => saveBuild({ ...feature, build: b["build"] }),
-        "/verdicts": () => saveVerdicts({ ...feature, verdicts: b["verdicts"] }),
+        "/verdicts": () => saveVerdicts({ ...feature, verdicts: b["verdicts"], withBugs: b["with_bugs"] === true }),
         "/bug": () => {
           const state = typeof b["slug"] === "string" ? ctx.state(b["slug"]) : undefined;
           const foundIn = state && ["verify", "autotests", "qa-final"].includes(state.current) ? state.current : undefined;

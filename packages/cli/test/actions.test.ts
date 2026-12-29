@@ -259,6 +259,14 @@ describe("QA and release from the site", () => {
     const r = await post("/verdicts", "iryna.s", { slug: "tasks-issues", verdicts: [{ ac: "AC-04", platform: "ios", verdict: "fail", bugs: ["BUG-0012"] }] });
     expect(git(r.remote, "show", `${saved(r)}:docs/features/tasks-issues/hub/verification.yaml`)).toContain("{ ac: AC-04, platform: ios, verdict: fail, bugs: [BUG-0012]");
   });
+  it("files the new bug of a failed criterion in the same save", async () => {
+    const r = await post("/verdicts", "iryna.s", { slug: "tasks-issues", with_bugs: true, verdicts: [{ ac: "AC-02", platform: "web", verdict: "fail", newBug: { title: "The due date is lost", severity: "high", team: "web" } }] });
+    const branch = saved(r);
+    const changed = git(r.remote, "diff", "--name-only", "main", branch).trim().split("\n");
+    const bug = changed.find((f) => f.includes("/hub/bugs/"))!;
+    expect(git(r.remote, "show", `${branch}:${bug}`)).toContain("The due date is lost");
+    expect(git(r.remote, "show", `${branch}:docs/features/tasks-issues/hub/verification.yaml`)).toContain(`bugs: [${bug.match(/BUG-\d+/)![0]}]`);
+  });
   it("refuses QA's sign-off of verify while a criterion has no passing verdict", async () => {
     const r = await post("/signoff", "iryna.s", { slug: "tasks-issues", step: "verify", decision: "pass" });
     expect(r.status).toBe(409);

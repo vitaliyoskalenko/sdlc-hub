@@ -29,7 +29,7 @@ function FixProgress({ sent, step, github, repo, request }: { sent: NonNullable<
     <div data-fix-sent={step}>
       <ol class="fixsteps" aria-label="Where the fix is">
         {names.map((n, i) => (
-          <li key={i} class={i < at ? "done" : i === at ? (step === "failed" ? "bad" : "now") : ""} aria-current={i === at ? "step" : undefined}>
+          <li key={i} class={i < at ? "done" : i === at ? (step === "failed" ? "bad" : "on-now") : ""} aria-current={i === at ? "step" : undefined}>
             <span aria-hidden="true">{i < at ? "✓" : i === at && step === "failed" ? "✕" : i + 1}</span>
             {n}
           </li>

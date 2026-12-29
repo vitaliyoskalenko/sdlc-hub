@@ -167,7 +167,9 @@ for (const vp of VIEWPORTS) {
         await expect(page.locator("#matrix")).toBeVisible();
         await check(`${person} ${slug} qa`);
         await page.click('.tab[data-ftab="release"]');
-        await expect(page.locator("#checklist")).toBeVisible();
+        await expect(page.locator("#release .rstep")).toHaveCount(7);
+        // Every step opens, also the ones that are not on now.
+        await page.evaluate(() => document.querySelectorAll<HTMLElement>('.rhead[aria-expanded="false"]').forEach((b) => b.click()));
         await check(`${person} ${slug} release`);
         await page.click('.tab[data-ftab="costs"]');
         await expect(page.locator("#costs")).toBeVisible();
@@ -405,6 +407,7 @@ test("on a phone, the flow is a list of steps that opens each one", async ({ pag
 test("a released feature's checklist is a record and no longer changes", async ({ page }) => {
   await page.goto("/features/staff-permissions/release?as=bohdan.r");
   await ready(page);
+  await page.click('[data-step="prod"] .rhead');
   await expect(page.locator("#checklist-locked")).toBeVisible();
   await expect(page.locator("#checklist input").first()).toBeDisabled();
   await expect(page.locator("#new-item")).toHaveCount(0);
@@ -487,6 +490,8 @@ test("the Activity tab tells who did what, by kind and by person", async ({ page
 test("the test report lists each test for everyone; a case shows its test's result", async ({ page }) => {
   await page.goto("/features/tasks-issues/qa?as=daria.l");
   await ready(page);
+  await page.click("#fold-runs > summary");
+  await page.click("#fold-cases > summary");
   const web = page.locator('[data-report="web:ci"]');
   await expect(web).toContainText("31 passed");
   await web.locator("summary").click();
@@ -496,6 +501,7 @@ test("the test report lists each test for everyone; a case shows its test's resu
   await expect(page.locator("#run-here")).toHaveCount(0);
   await page.goto("/features/tasks-issues/qa?as=iryna.s");
   await ready(page);
+  await page.click("#fold-runs > summary");
   await page.click("#run-here");
   await expect(page.locator("#run-dialog")).toContainText("No test command yet");
 });
@@ -902,6 +908,7 @@ test("a developer sends the fix of a bug from the site; it moves to retest when 
   // QA has nothing to send.
   await page.goto("/features/tasks-issues/qa?as=iryna.s");
   await ready(page);
+  await page.click("#fold-bugs > summary");
   await expect(page.locator("#bugs")).toBeVisible();
   await expect(page.locator("[data-send-fix]")).toHaveCount(0);
 });
