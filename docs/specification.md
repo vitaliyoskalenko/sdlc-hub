@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Dec 25, 2026 · @Vitaliy · revision 107
+Dec 29, 2026 · @Vitaliy · revision 108
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -496,6 +496,8 @@ The site names the person on a running or finished step from git: the author of 
 &#91;embedded content: QA and release flow · 6 steps, 1 decision, 1 fix loop\]
 
 Bugs found during verification and a "return" at the final check both go to the team that owns the bug, and the feature comes back for a retest. The lead of that team sees each open bug on Home, and QA sees each one that is fixed and waits for a retest. When every criterion has a verdict and only failures with open bugs are left, verify waits for the lead who fixes.
+
+A developer of the owning team sends the fix from the site (Send the fix, on the QA tab and on the bug's task page). They choose the bugs, the changed files of their own clone and a one-line message; a new file is never chosen for them. The hub commits those files on `feat/<slug>`, pushes without force and opens the merge request in their name. It merges when the pipeline passes, unless they untick that. When the team's `main` has the fix, squashed or not, the hub saves each bug as `retest` in the name of the person who sent it. That person's site does it, so it happens while their hub runs. A bug that someone moved on meanwhile stays as it is.
 
 | Stage | Who | Recorded in | Moves on when |
 | --- | --- | --- | --- |

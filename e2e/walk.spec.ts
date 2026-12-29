@@ -870,3 +870,37 @@ test("a designer is asked to connect Figma where she works, and one button adds 
   await page.click("#console-close");
   await expect(page.locator("header #consolebtn")).toHaveCount(0);
 });
+
+test("a developer sends the fix of a bug from the site; it moves to retest when it merges", async ({ page }) => {
+  // The demo has no clone of the team's repository: the server's answers are played here.
+  const files = [{ path: "src/form.js", isNew: false }, { path: "notes.txt", isNew: true }];
+  let sent: Record<string, unknown> | undefined;
+  await page.route("**/api/fix?*", (r) => r.fulfill({ json: { repo: "web-admin", files: sent ? [] : files, commits: sent ? ["x"] : [], newer: false, ...(sent ? { sent } : {}) } }));
+  let body: Record<string, unknown> = {};
+  await page.route("**/api/actions/fix*", (r) => {
+    body = r.request().postDataJSON() as Record<string, unknown>;
+    sent = { bugs: ["BUG-0014"], title: "t", merge: true, mr: { iid: 7, url: "https://gitlab.example.com/shop/web-admin/-/merge_requests/7" }, state: "pending" };
+    return r.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/features/tasks-issues/qa?as=petro.v");
+  await ready(page);
+  const card = page.locator("[data-send-fix]");
+  await expect(card).toContainText("2 changed files in web-admin");
+  await card.locator("[data-fix-open]").click();
+  const dialog = page.locator("#fix-dialog");
+  await expect(dialog.locator("#fix-message")).toHaveValue("fix: Task form has no state for a 403 response (BUG-0014)");
+  await expect(dialog.locator('[data-fix-file="src/form.js"]')).toBeChecked();
+  // A new file is never sent unless the person ticks it.
+  await expect(dialog.locator('[data-fix-file="notes.txt"]')).not.toBeChecked();
+  await dialog.locator("#fix-send").click();
+  await expect(dialog).toHaveCount(0);
+  expect(body).toMatchObject({ slug: "tasks-issues", files: ["src/form.js"], bugs: ["BUG-0014"], merge: true });
+  await expect(card).toHaveAttribute("data-send-fix", "pending");
+  await expect(card).toContainText("BUG-0014 moves to retest when it merges.");
+  await expect(card.locator("a")).toContainText("!7");
+  // QA has nothing to send.
+  await page.goto("/features/tasks-issues/qa?as=iryna.s");
+  await ready(page);
+  await expect(page.locator("#bugs")).toBeVisible();
+  await expect(page.locator("[data-send-fix]")).toHaveCount(0);
+});

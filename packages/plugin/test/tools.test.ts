@@ -104,7 +104,7 @@ describe("hub_next", () => {
   it("hands the web lead the fix of his team's bug, in his repository", () => {
     const r = hubNext(demo("petro.v").ctx, "tasks-issues", "fix");
     expect(r.text).toContain("/sdd:fix tasks-issues");
-    expect(r.text).toContain("Run it in your team's repository, for BUG-0014; then set its status to retest");
+    expect(r.text).toContain("Run it in your team's repository, for BUG-0014; then press Send the fix");
     // The shared files first: they reach the branch from main, and main's copy wins where two copies of one file meet.
     expect(r.text).toMatch(/First bring feat\/tasks-issues of that repository up to date: call hub_update_branch\..*hub-fanout.*tracker\.md.*does not push/s);
     expect(r.text.indexOf("First bring feat/tasks-issues")).toBeLessThan(r.text.indexOf("/sdd:fix"));

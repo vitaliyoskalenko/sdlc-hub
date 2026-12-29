@@ -1,8 +1,9 @@
 // The site's actions: a sign-off or a return of a gate, through the same save the plugin uses.
 
-import { catchUpMain, checkEdit, contractDrift, createSaver, editTeamFile, saveContract, saveDocumentEdit, pushFeatureBranch, teamCloneDir, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveBuild, saveCases, saveHold, saveTeamRelease, saveLimits, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions } from "@sdlc-hub/save";
+import { catchUpMain, checkEdit, contractDrift, createSaver, editTeamFile, fixState, sendFix, saveContract, saveDocumentEdit, pushFeatureBranch, teamCloneDir, unpushedCommits, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveBuild, saveCases, saveHold, saveTeamRelease, saveLimits, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions, type FixInput } from "@sdlc-hub/save";
 import type { ActionHandler } from "@sdlc-hub/server";
 import { settleChecklistItem, settleSadItem, type BugInput } from "@sdlc-hub/core";
+import { fixStore, settleFixes, toFix } from "./fixes.ts";
 import type { HeadlessRun } from "./headless.ts";
 
 export interface ActionOptions {
@@ -14,6 +15,8 @@ export interface ActionOptions {
   /** Opens the request after the push where the host takes no push options (GitHub). */
   propose?: SaverOptions["propose"];
   close?: SaverOptions["close"];
+  /** How a developer's fix becomes a merge request of their team's repository; GitLab's push options by default. */
+  fix?: (repo: string) => Pick<FixInput, "pushOptions" | "propose">;
   nudge?: SaverOptions["nudge"];
   now?: () => Date;
   /** Called after a push; the demo's stand-in for the git host uses it. */
@@ -37,12 +40,57 @@ export interface ActionOptions {
 const STATUS: Record<Exclude<SaveOutcome, { ok: true }>["code"], number> = { "bad-input": 400, "no-feature": 404, "not-waiting": 409, pending: 409, unchanged: 409, refused: 403, failed: 502 };
 const iso = (d: Date) => d.toISOString().replace(/\.\d+Z$/, "Z");
 
-export function actionHandler(o: ActionOptions): ActionHandler {
+export function actionHandler(o: ActionOptions): ActionHandler & { /** Sends the bugs of merged fixes to retest, also while nobody looks at the page. */ settle: () => Promise<void> } {
   const now = o.now ?? (() => new Date());
   /** The saves this site saw waiting to merge, to catch the checkout up once they merge. */
   const waiting = new Set<string>();
   let testing = false;
+  let sending = false;
+  let settling: Promise<void> | undefined;
   const saver = (user: string) => createSaver({ root: o.root, identity: o.identity(user), now, ...(o.pushOptions ? { pushOptions: o.pushOptions } : {}), ...(o.propose ? { propose: o.propose } : {}), ...(o.close ? { close: o.close } : {}), ...(o.nudge ? { nudge: o.nudge } : {}) });
+
+  /** One look at a time: two would save the same bug twice. */
+  function settleSent(user?: string, seen: () => void = () => undefined): Promise<void> {
+    if (o.hubBehind?.()) return Promise.resolve();
+    settling ??= settleFixes({ root: o.root, saver, at: () => iso(now()), ...(user ? { user } : {}), ...(o.pull ? { pull: () => o.pull!({ fresh: true }) } : {}) })
+      .then((saves) => {
+        for (const x of saves) o.afterPush?.(x);
+        if (saves.length) seen();
+      })
+      .finally(() => (settling = undefined));
+    return settling;
+  }
+
+  /** The developer of a team and their clone of its repository, or why not. */
+  function ownClone(user: string, slug: unknown, ctx: Parameters<ActionHandler["handle"]>[4]): { status: number; body: { error: string } } | { slug: string; team: { id: string; repo: string }; clone: string; bugs: string[] } {
+    const person = ctx.project.roles.people.find((p) => p.user === user);
+    const team = ctx.project.config.teams.find((t) => t.id === person?.team);
+    const state = typeof slug === "string" ? ctx.state(slug) : undefined;
+    if (typeof slug !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(slug) || !state) return { status: 404, body: { error: "There is no such feature" } };
+    if (!person?.roles.includes("dev") || !team) return { status: 403, body: { error: "A developer of the team that owns the bug sends its fix" } };
+    return { slug, team, clone: teamCloneDir(o.root, team.repo), bugs: state.bugs.filter((b) => b.team === team.id && toFix(b.status)).map((b) => b.id) };
+  }
+
+  /** Commits, pushes and proposes the fix of the person's bugs, from their clone. */
+  async function sendTheFix(user: string, b: Record<string, unknown>, ctx: Parameters<ActionHandler["handle"]>[4]) {
+    const own = ownClone(user, b["slug"], ctx);
+    if ("status" in own) return own;
+    const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((y) => typeof y === "string");
+    const { message, files, bugs, merge } = b;
+    if (typeof message !== "string" || !strings(files) || !strings(bugs) || typeof merge !== "boolean") return { status: 400, body: { error: "Give the message, the files, the bugs and whether it merges by itself" } };
+    if (!bugs.length || bugs.some((id) => !own.bugs.includes(id))) return { status: 400, body: { error: "Choose the open bugs of your team that this fixes" } };
+    if (sending) return { status: 409, body: { error: "A fix is being sent already" } };
+    sending = true;
+    try {
+      const r = await sendFix({ clone: own.clone, slug: own.slug, message, files, merge, identity: o.identity(user), ...o.fix?.(own.team.repo) });
+      if (!r.ok) return { status: 409, body: { error: r.error } };
+      fixStore(o.root).put({ slug: own.slug, team: own.team.id, user, bugs, title: message.trim(), sha: r.sha, at: iso(now()), merge, state: "pending", ...(r.mr ? { mr: r.mr } : {}) });
+      ctx.emit("changed");
+      return { status: 200, body: { ok: true } };
+    } finally {
+      sending = false;
+    }
+  }
 
   /** A read-only validation run, for the PO and the feature's leads, when the admin turned headless runs on. Saves nothing. */
   async function validate(user: string, slug: unknown, ctx: Parameters<ActionHandler["handle"]>[4]) {
@@ -87,6 +135,7 @@ export function actionHandler(o: ActionOptions): ActionHandler {
   }
 
   return {
+    settle: () => settleSent(),
     async handle(method, path, user, body, ctx) {
       const b0 = (body ?? {}) as Record<string, unknown>;
       if (method === "GET" && path === "/checklist") {
@@ -102,6 +151,15 @@ export function actionHandler(o: ActionOptions): ActionHandler {
         if (!contract || !person?.roles.includes("dev") || person.team !== contract.id) return { status: 200, body: { files: [], ahead: 0 } };
         const r = contractDrift(teamCloneDir(o.root, contract.repo), slug, ctx.specs);
         return "error" in r ? { status: 200, body: { files: [], ahead: 0, error: r.error } } : { status: 200, body: r };
+      }
+      // What the person can send of a fix, and what became of the one they sent.
+      if (method === "GET" && path === "/fix") {
+        const own = ownClone(user, b0["slug"], ctx);
+        if ("status" in own) return own;
+        await settleSent(user, () => (ctx.emit("saves"), ctx.emit("changed")));
+        const st = await fixState(own.clone, own.slug);
+        const sent = fixStore(o.root).find({ slug: own.slug, team: own.team.id, user });
+        return { status: 200, body: { ...st, newer: (unpushedCommits(own.clone, own.slug) ?? 0) > 0, ...(sent ? { sent } : {}) } };
       }
       if (method === "GET" && path === "/members") return { status: 200, body: o.members ? await o.members() : { error: "This site does not check membership" } };
       // The person's own push of a feature's branch of their team repository, from their clone, when they click it.
@@ -143,6 +201,7 @@ export function actionHandler(o: ActionOptions): ActionHandler {
       const behind = o.hubBehind?.();
       if (method === "GET" && path === "/saves" && behind) return { status: 200, body: { saves: saver(user).list().filter((x) => x.user === user), enabled: false, why: behind } };
       if (method === "POST" && behind) return { status: 409, body: { error: behind } };
+      if (method === "POST" && path === "/fix") return sendTheFix(user, b0, ctx);
       // A developer of a team settles an open item of the team's sad.md: one row, on feat/<slug> of the team's repository.
       if (method === "POST" && path === "/settle") return settle(user, b0, ctx);
       if (method === "GET" && path === "/saves") {

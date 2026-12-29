@@ -1,6 +1,7 @@
 // The task page: an action from Home, opened over the current screen. It shows the feature and its step, the
 // detail the action needs, the command to copy and the button to the place on the site (prototype: taskHTML).
 
+import { SendFix } from "./fix.tsx";
 import { BugTitle } from "./qa.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, type FeatureDetail, type TestRun } from "./api.ts";
@@ -26,7 +27,7 @@ const SITE_HINT: Record<Action["kind"], string> = {
   tasks: "Your tasks, their owners and the lead's checks are on the feature's Tasks screen.",
   push: "The step's panel on the Flow screen says where its result comes from.",
   questions: "Every open question of the feature is on its Questions tab.",
-  bugs: "It runs the engine's fix stage in your team's repository. When the fix is merged, set the bug to retest on the QA tab and QA checks it again.",
+  bugs: "It runs the engine's fix stage in your team's repository. Then press Send the fix below: when it merges, the bug moves to retest and QA checks it again.",
   red: "The feature's Now strip links to the failed run until it is green.",
   check: "Every task, its owner and its check are on the feature's Tasks screen.",
 };
@@ -307,79 +308,82 @@ function Detail({ action, detail, leave }: { action: Action; detail: FeatureDeta
     const open = detail.state.bugs.filter((b) => b.status !== "closed" && b.status !== "rejected" && (!dev || b.team === me.team));
     const runs = [...detail.state.testRuns].filter((r) => !dev || r.team === me.team).sort((a, b) => (a.at < b.at ? 1 : -1));
     return (
-      <div class="card">
-        <span class="k">{dev ? "Open bugs on your team" : "Open bugs"}</span>
-        {open.length ? (
-          <div class="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Bug</th>
-                  <th>Title</th>
-                  <th>Criterion</th>
-                  <th>Team</th>
-                  <th>Severity</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {open.map((b) => (
-                  <tr key={b.id}>
-                    <td class="nw">
-                      <code>{b.id}</code>
-                    </td>
-                    <td class="wide">
-                      <BugTitle b={b} open={open.length < 3} />
-                    </td>
-                    <td class="nw">{b.ac ?? "—"}</td>
-                    <td class="nw">{teamName(project, b.team)}</td>
-                    <td class="nw">
-                      <Pill kind={SEVERITY[b.severity] ?? "mute"}>{b.severity}</Pill>
-                    </td>
-                    <td class="nw">
-                      <Pill kind={BUG_STATUS[b.status] ?? "mute"}>{b.status}</Pill>
-                    </td>
+      <>
+        <SendFix detail={detail} />
+        <div class="card">
+          <span class="k">{dev ? "Open bugs on your team" : "Open bugs"}</span>
+          {open.length ? (
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Bug</th>
+                    <th>Title</th>
+                    <th>Criterion</th>
+                    <th>Team</th>
+                    <th>Severity</th>
+                    <th>Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p class="muted">None.</p>
-        )}
-        <span class="k">Latest test runs</span>
-        {runs.length ? (
-          <div class="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Source</th>
-                  <th>Team</th>
-                  <th>Run</th>
-                  <th>Result</th>
-                  <th>When</th>
-                </tr>
-              </thead>
-              <tbody>
-                {runs.map((r, k) => (
-                  <tr key={k}>
-                    <td class="nw">{r.source === "ci" ? "CI" : "local"}</td>
-                    <td class="nw">{teamName(project, r.team)}</td>
-                    <td>{r.ref ?? ""}</td>
-                    <td class="nw">
-                      <RunResult run={r} />
-                    </td>
-                    <td class="nw muted">{r.at.replace("T", " ").slice(0, 16)}</td>
+                </thead>
+                <tbody>
+                  {open.map((b) => (
+                    <tr key={b.id}>
+                      <td class="nw">
+                        <code>{b.id}</code>
+                      </td>
+                      <td class="wide">
+                        <BugTitle b={b} open={open.length < 3} />
+                      </td>
+                      <td class="nw">{b.ac ?? "—"}</td>
+                      <td class="nw">{teamName(project, b.team)}</td>
+                      <td class="nw">
+                        <Pill kind={SEVERITY[b.severity] ?? "mute"}>{b.severity}</Pill>
+                      </td>
+                      <td class="nw">
+                        <Pill kind={BUG_STATUS[b.status] ?? "mute"}>{b.status}</Pill>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p class="muted">None.</p>
+          )}
+          <span class="k">Latest test runs</span>
+          {runs.length ? (
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th>Team</th>
+                    <th>Run</th>
+                    <th>Result</th>
+                    <th>When</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p class="muted">No test runs yet.</p>
-        )}
-        <p class="muted">Only CI runs count for the autotest gate; local runs are shown with the label local.</p>
-      </div>
+                </thead>
+                <tbody>
+                  {runs.map((r, k) => (
+                    <tr key={k}>
+                      <td class="nw">{r.source === "ci" ? "CI" : "local"}</td>
+                      <td class="nw">{teamName(project, r.team)}</td>
+                      <td>{r.ref ?? ""}</td>
+                      <td class="nw">
+                        <RunResult run={r} />
+                      </td>
+                      <td class="nw muted">{r.at.replace("T", " ").slice(0, 16)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p class="muted">No test runs yet.</p>
+          )}
+          <p class="muted">Only CI runs count for the autotest gate; local runs are shown with the label local.</p>
+        </div>
+      </>
     );
   }
 

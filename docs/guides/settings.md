@@ -198,6 +198,14 @@ Put a case's number in the name of its test, such as `TC-0001 a paid order shows
 
 On the QA tab, **Run on this computer** runs the test command of your team or QA group in your clone and shares the result as a local run. You can choose a server: the tests read its address in `HUB_TEST_URL`. Production is not offered. A local run never opens the autotests step. The admin sets the command on Settings, **Teams**. In a terminal: `node hub/cli.js test <slug> [--team <id>] [--server <name>]`.
 
+## Send a fix
+
+When QA files a bug on your team, change the code in your copy of the repository, on `feat/<slug>`. Then press **Send the fix** on the feature's QA tab or on the bug's task page. Choose the files and say in one line what you fixed. The hub commits, pushes and opens the merge request in your name. When it merges, the bug moves to retest by itself, while your hub runs.
+
+- **A review first:** untick **Merge it when the tests pass**.
+- **The tests failed:** change the code and send it again. The same merge request takes it.
+- **On GitHub:** the pull request merges by itself only where the repository allows auto-merge. Otherwise someone merges it.
+
 ## Add a team after install
 
 On Settings, **Add a team** with its name, its repository in the group or organization, and its kind. That is a save on `config.yaml`. When it has merged, run this in your clone of `product-specs`:

@@ -605,6 +605,17 @@ export interface EditAnalysis {
   earlier: boolean;
 }
 
+/** What a developer can send of a fix from their copy, and the one they sent last. */
+export interface FixInfo {
+  repo: string;
+  files: { path: string; isNew: boolean }[];
+  commits: string[];
+  why?: string;
+  /** The copy has commits nobody else has yet. */
+  newer?: boolean;
+  sent?: { bugs: string[]; title: string; merge: boolean; mr?: { iid: number; url: string }; state: "pending" | "merged" };
+}
+
 export type EditCheck = { ok: true; analysis: EditAnalysis; offered: boolean } | { ok: false; error: string };
 
 /** In the static sample: why nothing can be saved. */
@@ -685,6 +696,26 @@ export const api = {
       return { files: d.files ?? [], ahead: d.ahead ?? 0 };
     } catch {
       return { files: [], ahead: 0 };
+    }
+  },
+  /** What the developer can send of a fix; null where the site cannot tell. */
+  async fix(as: string | undefined, slug: string): Promise<FixInfo | null> {
+    if (SAMPLE) return null;
+    try {
+      return await get<FixInfo>(`/api/fix?slug=${encodeURIComponent(slug)}${as ? `&as=${encodeURIComponent(as)}` : ""}`);
+    } catch {
+      return null;
+    }
+  },
+  /** Commits the chosen files, pushes the feature's branch and opens its request; it answers when that is done. */
+  async sendFix(as: string | undefined, body: { slug: string; message: string; files: string[]; bugs: string[]; merge: boolean }): Promise<{ ok: true } | { ok: false; error: string }> {
+    if (SAMPLE) return { ok: false, error: SAMPLE_WHY };
+    try {
+      const r = await fetch(`/api/actions/fix${asQuery(as)}`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const data = (await r.json().catch(() => ({}))) as { error?: string };
+      return r.ok ? { ok: true } : { ok: false, error: data.error ?? `The server answered ${r.status}` };
+    } catch {
+      return { ok: false, error: "The hub did not answer. Is it still running?" };
     }
   },
   /** What an edit of a document would do; saves nothing. */

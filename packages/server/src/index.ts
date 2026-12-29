@@ -389,6 +389,11 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
       return action("GET", "/contract-drift", { slug: url.searchParams.get("slug") }, url, res);
     }
 
+    if (parts[0] === "fix" && parts.length === 1) {
+      if (!opts.actions) return send(res, 200, { repo: "", files: [], commits: [], why: "This checkout has no remote to send to." });
+      return action("GET", "/fix", { slug: url.searchParams.get("slug") }, url, res);
+    }
+
     if (parts[0] === "saves" && parts.length === 1) {
       if (!opts.actions) return send(res, 200, { saves: [], enabled: false });
       return action("GET", "/saves", null, url, res);

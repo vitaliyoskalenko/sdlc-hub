@@ -6,6 +6,7 @@ import type { FeatureDetail, VerdictRecord } from "./api.ts";
 import { SignoffBox, PendingList, useAction, usePending } from "./saves.tsx";
 import { passWhyOf } from "./feature.tsx";
 import { Cases } from "./cases.tsx";
+import { SendFix } from "./fix.tsx";
 import { WhereToTest } from "./servers.tsx";
 import { RunHere, TestReport, when } from "./testreport.tsx";
 import { RunResult } from "./task.tsx";
@@ -354,6 +355,7 @@ function Bugs({ detail }: { detail: FeatureDetail }) {
       ) : (
         <p class="muted">No bugs.</p>
       )}
+      <SendFix detail={detail} />
       {rejecting && (
         <div class="card" id="bug-reject">
           <label class="field">

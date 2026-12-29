@@ -38,7 +38,7 @@ import { report, reportTests } from "./report.ts";
 import { createHubMcp, sessionContext, type ToolContext } from "@sdlc-hub/plugin";
 import { createSaver, flushEvents, puller, queueEvent, staleText, tokenEnv, writeHubState } from "@sdlc-hub/save";
 import { gitCredentials, setupHandler } from "./setup.ts";
-import { hostSaves } from "./host-saves.ts";
+import { hostFix, hostSaves } from "./host-saves.ts";
 import { WEB_ASSETS } from "./web-assets.ts";
 
 const HELP = `SDLC Hub
@@ -186,9 +186,10 @@ async function serve(f: Record<string, string>) {
     const s = createSaver({ root, identity: gitIdentity(root), ...hostSaves(config) });
     if (s.list().some((x) => x.state === "pending")) s.refresh();
   };
-  if (pulls && every > 0) setInterval(() => void pulls.pull().then(moveSaves).catch(() => undefined), every * 60_000).unref();
   // Headless validation starts the person's own Claude Code, read-only; only when the admin turned it on.
-  const actions = hasRemote ? actionHandler({ root, runTests: testsHere(root), ...(pulls ? { pull: (p) => pulls.pull(p), stale: () => pulls.stale() } : {}), identity: () => gitIdentity(root), headless: claudeHeadless(), hubBehind: () => hubBehind(root), members: membersOf(first.project.config), checklist: checklistOf(first.project.config), ...hostSaves(first.project.config) }) : undefined;
+  const actions = hasRemote ? actionHandler({ root, runTests: testsHere(root), ...(pulls ? { pull: (p) => pulls.pull(p), stale: () => pulls.stale() } : {}), identity: () => gitIdentity(root), headless: claudeHeadless(), hubBehind: () => hubBehind(root), members: membersOf(first.project.config), checklist: checklistOf(first.project.config), fix: (repo) => hostFix(first.project!.config, repo), ...hostSaves(first.project.config) }) : undefined;
+  // Fixes that merged send their bugs to retest, also while nobody looks at the page.
+  if (pulls && every > 0) setInterval(() => void pulls.pull().then(moveSaves).then(() => actions?.settle()).catch(() => undefined), every * 60_000).unref();
   // The per-person costs the admin and the PM may see are decrypted with this machine's usage key.
   const usageKey = () => {
     try {
@@ -248,6 +249,7 @@ async function demo(f: Record<string, string>) {
     runTests: testsHere(root),
     identity: (u) => ({ name: opened.project?.roles.people.find((p) => p.user === u)?.name ?? u, email: `${u}@example.com` }),
     pushOptions: () => [],
+    fix: () => ({ pushOptions: () => [] }),
     now: clock,
     afterPush: host.afterPush,
     // The demo's host, as the checklist would read it: one token close to its end.

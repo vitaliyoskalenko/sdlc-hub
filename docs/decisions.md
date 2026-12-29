@@ -2,6 +2,23 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-12-29: Revision 108, a fix is sent from the site
+
+### Send the fix
+- **Decision:** A developer commits, pushes and opens the merge request of a fix from the site, from their own clone. New files are listed but not ticked. It merges by itself when the tests pass, unless the person unticks it.
+- **Why:** The owner played QA and web developer: the bug came on the site, and the fix had to leave through a terminal. An unticked new file cannot carry a password or a note by accident.
+- **By:** Owner asked, the limits are proposed.
+
+### A merged fix moves its bug to retest
+- **Decision:** The site of the person who sent the fix watches the team's `main` and saves the status in their name, through the same merge request and `hub-guard` as a change by hand. Not when it is sent: only when it has merged.
+- **Why:** The owner asked for it. The CI of a team repository may not write to `main` of product-specs, so the person's own hub does it.
+- **By:** Owner asked, the way is proposed.
+
+### A fix that is pushed already gets one empty commit on GitLab
+- **Decision:** When everything is pushed, the hub adds an empty commit with the fix's message. Not on GitHub, which opens the pull request through its API.
+- **Why:** GitLab opens a merge request from push options only when the push brings something, and the hub keeps no API token on a person's machine.
+- **By:** Proposed.
+
 ## 2026-12-26: Revision 107, activity, the test report and QA's own repository
 
 ### A feature has an Activity tab

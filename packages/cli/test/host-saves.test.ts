@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Config } from "@sdlc-hub/core";
-import { hostSaves } from "../src/host-saves.ts";
+import { hostFix, hostSaves } from "../src/host-saves.ts";
 
 const config = (provider: "gitlab" | "github", host: string, auto_merge?: boolean) => ({ git: { provider, host, namespace: "shop", repo: "product-specs", ...(auto_merge === undefined ? {} : { auto_merge }) } }) as Config;
 
@@ -48,5 +48,19 @@ describe("how a save opens its request", () => {
     await hostSaves(config("github", "github.com"), { fill: () => "t", fetcher }).nudge!({ mr: { iid: 9, url: "" } } as never);
     expect(calls).toEqual(["GET /repos/shop/product-specs/pulls/9", "PUT /repos/shop/product-specs/pulls/9/merge"]);
     expect(hostSaves(config("github", "github.com", false)).nudge).toBeUndefined();
+  });
+
+  it("opens a fix's pull request in the team's own repository, and leaves it open where auto-merge is off", async () => {
+    expect(hostFix(config("gitlab", "gitlab.example.com"), "shop/web-admin").pushOptions!("t", "main", true)).toContain("merge_request.merge_when_pipeline_succeeds");
+    const urls: string[] = [];
+    const fetcher = (async (url: string) => {
+      urls.push(String(url).replace("https://api.github.com", ""));
+      return new Response(JSON.stringify({ number: 5, node_id: "PR_5", html_url: "https://github.com/shop/web-admin/pull/5" }), { status: String(url).endsWith("/graphql") ? 403 : 200 });
+    }) as typeof fetch;
+    const fix = hostFix(config("github", "github.com"), "shop/web-admin", { fill: () => "t", fetcher });
+    expect(fix.pushOptions!("t", "main", true)).toEqual([]);
+    expect(await fix.propose!({ branch: "feat/x", title: "t", target: "main", merge: false })).toEqual({ iid: 5, url: "https://github.com/shop/web-admin/pull/5" });
+    expect(urls).toEqual(["/repos/shop/web-admin/pulls"]);
+    expect(await fix.propose!({ branch: "feat/x", title: "t", target: "main", merge: true })).toMatchObject({ iid: 5 });
   });
 });

@@ -227,7 +227,7 @@ function planText(ctx: ToolContext, l: Loaded, s: FeatureState, plan: StepPlan):
           : plan.where === "contract"
             ? `Run it in the repository of the team that publishes the API contract${s.contractTeam ? ` (${s.contractTeam})` : ""}.`
             : plan.where === "owning-team"
-              ? `Run it in your team's repository, for ${plan.bugs?.join(", ") ?? "your team's bugs"}; then set ${plan.bugs && plan.bugs.length > 1 ? "their" : "its"} status to retest on the site's QA tab.`
+              ? `Run it in your team's repository, for ${plan.bugs?.join(", ") ?? "your team's bugs"}; then press Send the fix on the site's QA tab: it opens the merge request, and the ${plan.bugs && plan.bugs.length > 1 ? "bugs move" : "bug moves"} to retest when it merges.`
               : "Run it in each team repository of the feature.";
       const template = l.open.view.specs.read(`.hub/prompts/${plan.step}.md`);
       // The MCP servers of the person's role for this step, and the feature's links, so nobody types them in.
