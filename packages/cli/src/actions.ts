@@ -1,6 +1,6 @@
 // The site's actions: a sign-off or a return of a gate, through the same save the plugin uses.
 
-import { catchUpMain, checkEdit, contractDrift, createSaver, editTeamFile, fixState, sendFix, saveContract, saveDocumentEdit, pushFeatureBranch, teamCloneDir, unpushedCommits, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveBuild, saveCases, saveHold, saveTeamRelease, saveLimits, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions, type FixInput } from "@sdlc-hub/save";
+import { catchUpMain, checkEdit, contractDrift, createSaver, editTeamFile, fixState, pushedHead, sendFix, saveContract, saveDocumentEdit, pushFeatureBranch, teamCloneDir, unpushedCommits, saveAnswer, saveAssignment, saveDesignSystem, saveTaskCheck, saveBug, saveBugEdit, saveEstimate, saveFeatureDetails, savePeople, saveBuild, saveCases, saveHold, saveTeamRelease, saveLimits, saveSettings, saveValidation, saveRelease, saveSignoff, saveVerdicts, type Save, type SaveOutcome, type SaverOptions, type FixInput } from "@sdlc-hub/save";
 import type { ActionHandler } from "@sdlc-hub/server";
 import { settleChecklistItem, settleSadItem, type BugInput } from "@sdlc-hub/core";
 import { fixStore, settleFixes, toFix } from "./fixes.ts";
@@ -157,9 +157,13 @@ export function actionHandler(o: ActionOptions): ActionHandler & { /** Sends the
         const own = ownClone(user, b0["slug"], ctx);
         if ("status" in own) return own;
         await settleSent(user, () => (ctx.emit("saves"), ctx.emit("changed")));
+        // While one is on its way, its test result comes with hub-state.
+        if (fixStore(o.root).find({ slug: own.slug, team: own.team.id, user })?.state === "pending") void o.pull?.().catch(() => undefined);
         const st = await fixState(own.clone, own.slug);
+        // The commit CI tests: the branch as it was pushed.
+        const head = pushedHead(own.clone, own.slug);
         const sent = fixStore(o.root).find({ slug: own.slug, team: own.team.id, user });
-        return { status: 200, body: { ...st, newer: (unpushedCommits(own.clone, own.slug) ?? 0) > 0, ...(sent ? { sent } : {}) } };
+        return { status: 200, body: { ...st, ...(head ? { head } : {}), newer: (unpushedCommits(own.clone, own.slug) ?? 0) > 0, ...(sent ? { sent } : {}) } };
       }
       if (method === "GET" && path === "/members") return { status: 200, body: o.members ? await o.members() : { error: "This site does not check membership" } };
       // The person's own push of a feature's branch of their team repository, from their clone, when they click it.

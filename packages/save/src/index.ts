@@ -438,7 +438,7 @@ export { saveAdoption, saveAnswer, saveAssignment, saveDesignSystem, saveTaskChe
 export { catchUpMain, pullMain, puller, staleText, type CatchUp } from "./catch-up.ts";
 export { updateFeatureBranch, type UpdateResult } from "./update-branch.ts";
 export { pushFeatureBranch, teamCloneDir, unpushedCommits, type PushResult } from "./push.ts";
-export { fixMerged, fixState, gitlabFixOptions, sendFix, type FixInput, type FixResult, type FixState } from "./fix.ts";
+export { fixMerged, fixState, gitlabFixOptions, pushedHead, sendFix, type FixInput, type FixResult, type FixState } from "./fix.ts";
 export { readTestReport } from "./test-report.ts";
 export { editTeamFile, type TeamEdit, type TeamEditResult } from "./team-edit.ts";
 export { CONTRACT_FILES, contractDrift, saveContract } from "./contract.ts";

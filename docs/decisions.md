@@ -19,6 +19,16 @@ A dated log of what was decided about SDLC Hub and why. The newest entries come 
 - **Why:** GitLab opens a merge request from push options only when the push brings something, and the hub keeps no API token on a person's machine.
 - **By:** Proposed.
 
+### The hub's GitLab jobs use an image that has git
+- **Decision:** `node:22` instead of `node:22-alpine` plus `apk add git`. An image without git still works: the job then installs it. A project installed earlier gets it when the admin runs setup again and the leads merge the `hub-report` request.
+- **Why:** On the local GitLab two small jobs spent almost 5 minutes on downloading git, and one failed on it. The image is larger (about 380 MB against 60), but a runner that keeps its images downloads it once. Runners that start empty every time download it on each job.
+- **By:** Owner.
+
+### A sent fix shows where it is
+- **Decision:** Four stages: sent, tests, merge, retest. The hub works them out from the CI result on `hub-state` and from the team's `main`.
+- **Why:** "Waiting to merge" for five minutes did not say what happens. Asking GitLab itself would need an API token on each developer's machine.
+- **By:** Owner asked, the way is proposed.
+
 ## 2026-12-26: Revision 107, activity, the test report and QA's own repository
 
 ### A feature has an Activity tab

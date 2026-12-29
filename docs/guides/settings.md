@@ -200,7 +200,7 @@ On the QA tab, **Run on this computer** runs the test command of your team or QA
 
 ## Send a fix
 
-When QA files a bug on your team, change the code in your copy of the repository, on `feat/<slug>`. Then press **Send the fix** on the feature's QA tab or on the bug's task page. Choose the files and say in one line what you fixed. The hub commits, pushes and opens the merge request in your name. When it merges, the bug moves to retest by itself, while your hub runs.
+When QA files a bug on your team, change the code in your copy of the repository, on `feat/<slug>`. Then press **Send the fix** on the feature's QA tab or on the bug's task page. Choose the files and say in one line what you fixed. The hub commits, pushes and opens the merge request in your name. When it merges, the bug moves to retest by itself, while your hub runs. The page shows the stage: sent, tests, merge, retest.
 
 - **A review first:** untick **Merge it when the tests pass**.
 - **The tests failed:** change the code and send it again. The same merge request takes it.

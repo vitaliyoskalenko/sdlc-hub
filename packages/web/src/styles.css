@@ -781,3 +781,6 @@ p.limit-row{display:block} .limit-rules{display:flex;flex-direction:column;gap:8
 .tests li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:6px;padding:4px 0;overflow-wrap:anywhere}
 .tests li.failed>span:first-child{color:var(--bad)} .tests li.passed>span:first-child{color:var(--ok)}
 .tests pre,#run-answer pre{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.82rem;max-height:220px;overflow:auto}
+.fixsteps{list-style:none;display:flex;flex-wrap:wrap;gap:6px 22px;margin:4px 0 10px;padding:0;color:var(--muted)}
+.fixsteps li{display:flex;align-items:center;gap:8px} .fixsteps li>span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px solid currentColor;font-size:.8rem}
+.fixsteps .done{color:var(--ok)} .fixsteps .now{color:var(--warn);font-weight:600} .fixsteps .bad{color:var(--bad);font-weight:600}

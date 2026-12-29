@@ -51,7 +51,7 @@ describe("sending a fix from the site", () => {
     const r = await handler.handle("POST", "/fix", "petro.v", body, ctx);
     expect(r, JSON.stringify(r)).toMatchObject({ status: 200 });
     // On its way: the bug stays as it is.
-    expect((await handler.handle("GET", "/fix", "petro.v", { slug: "tasks-issues" }, ctx)).body).toMatchObject({ files: [], sent: { state: "pending", bugs: ["BUG-0014"], title: body.message } });
+    expect((await handler.handle("GET", "/fix", "petro.v", { slug: "tasks-issues" }, ctx)).body).toMatchObject({ files: [], head: git(clone, "rev-parse", "HEAD").slice(0, 7), sent: { state: "pending", bugs: ["BUG-0014"], title: body.message } });
     expect(git(specs, "branch", "--list", "hub/*")).toBe("");
     // The host merges it.
     git(clone, "push", "-q", "origin", "HEAD:main");

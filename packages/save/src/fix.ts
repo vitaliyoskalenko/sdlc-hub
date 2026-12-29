@@ -126,6 +126,12 @@ export async function sendFix(i: FixInput): Promise<FixResult> {
   return { ok: true, sha, ...(link ? { mr: { iid: Number(link[2]), url: link[1]! } } : {}) };
 }
 
+/** The short name of the commit feat/<slug> has on the remote, as this clone last saw it. */
+export function pushedHead(clone: string, slug: string): string | undefined {
+  if (!existsSync(join(clone, ".git"))) return undefined;
+  return git(clone, "rev-parse", "--verify", "-q", `refs/remotes/origin/feat/${slug}`).stdout.trim().slice(0, 7) || undefined;
+}
+
 /** Whether the team's main has the fix now; false while the host does not answer. */
 export async function fixMerged(clone: string, sha: string): Promise<boolean> {
   if (!existsSync(join(clone, ".git"))) return false;

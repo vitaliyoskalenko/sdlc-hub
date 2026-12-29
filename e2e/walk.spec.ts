@@ -879,7 +879,7 @@ test("a developer sends the fix of a bug from the site; it moves to retest when 
   let body: Record<string, unknown> = {};
   await page.route("**/api/actions/fix*", (r) => {
     body = r.request().postDataJSON() as Record<string, unknown>;
-    sent = { bugs: ["BUG-0014"], title: "t", merge: true, mr: { iid: 7, url: "https://gitlab.example.com/shop/web-admin/-/merge_requests/7" }, state: "pending" };
+    sent = { bugs: ["BUG-0014"], title: "t", at: "2026-10-08T10:00:00Z", merge: true, mr: { iid: 7, url: "https://gitlab.example.com/shop/web-admin/-/merge_requests/7" }, state: "pending" };
     return r.fulfill({ json: { ok: true } });
   });
   await page.goto("/features/tasks-issues/qa?as=petro.v");
@@ -896,7 +896,8 @@ test("a developer sends the fix of a bug from the site; it moves to retest when 
   await expect(dialog).toHaveCount(0);
   expect(body).toMatchObject({ slug: "tasks-issues", files: ["src/form.js"], bugs: ["BUG-0014"], merge: true });
   await expect(card).toHaveAttribute("data-send-fix", "pending");
-  await expect(card).toContainText("BUG-0014 moves to retest when it merges.");
+  await expect(card.locator("[data-fix-sent]")).toHaveAttribute("data-fix-sent", "tests");
+  await expect(card.locator(".fixsteps li")).toHaveText([/Sent/, /Tests running/, /Merge/, /Retest/]);
   await expect(card.locator("a")).toContainText("!7");
   // QA has nothing to send.
   await page.goto("/features/tasks-issues/qa?as=iryna.s");

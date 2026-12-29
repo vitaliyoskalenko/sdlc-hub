@@ -2,10 +2,54 @@
 // repository become a merge request in their name; when it merges, the bug moves to retest by itself.
 
 import { useEffect, useState } from "preact/hooks";
-import { api, type FeatureDetail, type FixInfo } from "./api.ts";
-import { Dialog, Info, listOf, Pill, useApp } from "./ui.tsx";
+import { api, type FeatureDetail, type FixInfo, type TestRun } from "./api.ts";
+import { Dialog, Info, listOf, useApp } from "./ui.tsx";
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+export type FixStep = "tests" | "failed" | "merge" | "retest";
+
+/** Where a sent fix is: by whether main has it, and by the CI run of the commit that was pushed. */
+export function fixStep(state: "pending" | "merged", runs: TestRun[], team: string, slug: string, head?: string): FixStep {
+  if (state === "merged") return "retest";
+  const run = head ? runs.filter((r) => r.source === "ci" && r.team === team && r.ref === `feat/${slug}@${head}`).sort((a, b) => (a.at < b.at ? 1 : -1))[0] : undefined;
+  return !run ? "tests" : run.result === "failed" ? "failed" : "merge";
+}
+
+function FixProgress({ sent, step, github, repo, request }: { sent: NonNullable<FixInfo["sent"]>; step: FixStep; github: boolean; repo: string; request: string }) {
+  const at = { tests: 1, failed: 1, merge: 2, retest: 3 }[step];
+  const names = ["Sent", step === "failed" ? "Tests failed" : at > 1 ? "Tests passed" : "Tests running", at > 2 ? "Merged" : "Merge", "Retest"];
+  const now = {
+    tests: `The tests of ${repo} run on ${github ? "GitHub" : "GitLab"}.`,
+    failed: "Change the code and send it again.",
+    merge: sent.merge ? "The tests passed. It merges in a moment." : `The tests passed. Someone has to merge it on ${github ? "GitHub" : "GitLab"}.`,
+    retest: `Merged. ${listOf(sent.bugs)} moves to retest in a minute or two.`,
+  }[step];
+  return (
+    <div data-fix-sent={step}>
+      <ol class="fixsteps" aria-label="Where the fix is">
+        {names.map((n, i) => (
+          <li key={i} class={i < at ? "done" : i === at ? (step === "failed" ? "bad" : "now") : ""} aria-current={i === at ? "step" : undefined}>
+            <span aria-hidden="true">{i < at ? "✓" : i === at && step === "failed" ? "✕" : i + 1}</span>
+            {n}
+          </li>
+        ))}
+      </ol>
+      <div class="row">
+        <span role="status">{now}</span>
+        {sent.mr && (
+          <a href={sent.mr.url} target="_blank" rel="noopener noreferrer">
+            {github ? "#" : "!"}
+            {sent.mr.iid} ↗
+          </a>
+        )}
+        <Info label="What happens while you wait">
+          You can leave this page. The {request} {sent.merge ? "merges by itself when the tests pass, if the repository allows it" : "waits for a person to merge it"}. Then your hub moves {listOf(sent.bugs)} to retest. If the tests fail, change the code and send it again: the same {request} takes it.
+        </Info>
+      </div>
+    </div>
+  );
+}
 
 export function SendFix({ detail }: { detail: FeatureDetail }) {
   const { me, session, project, savesEnabled, savesWhy, version } = useApp();
@@ -43,21 +87,7 @@ export function SendFix({ detail }: { detail: FeatureDetail }) {
     <div class="card" data-send-fix={sent?.state ?? "none"}>
       <span class="k">Your fix</span>
       {sent && (
-        <div class="row" data-fix-sent>
-          <Pill kind={sent.state === "merged" ? "ok" : "warn"}>{sent.state === "merged" ? "merged" : "waiting to merge"}</Pill>
-          {sent.mr && (
-            <a href={sent.mr.url} target="_blank" rel="noopener noreferrer">
-              {github ? "#" : "!"}
-              {sent.mr.iid} ↗
-            </a>
-          )}
-          <span>{sent.state === "merged" ? `${listOf(sent.bugs)} moves to retest now.` : `${listOf(sent.bugs)} moves to retest when it merges.`}</span>
-          {sent.state === "pending" && (
-            <Info label="What happens next">
-              {sent.merge ? `It merges by itself when the tests of ${info.repo} pass, if the repository allows it.` : `Someone merges it on ${github ? "GitHub" : "GitLab"}.`} If the tests fail, change the code and send it again: the same {request} takes it.
-            </Info>
-          )}
-        </div>
+        <FixProgress sent={sent} step={fixStep(sent.state, detail.state.testRuns, me.team!, slug, info.head)} github={github} repo={info.repo} request={request} />
       )}
       {more && (
         <div class="row">

@@ -9,7 +9,7 @@ For the admin who installs the hub for a team on GitLab, self-managed or gitlab.
 | GitLab | Self-managed, Free tier or higher (tested on GitLab CE 19.4.1). On gitlab.com you need Premium or Ultimate, because project access tokens are not available on gitlab.com Free. |
 | Your role | **Owner** of the group that holds the repositories. You do not need to be an instance administrator. |
 | Repositories | The specifications repository (usually `product-specs`; setup can create it) and one repository per team (backend, web, mobile and so on), all in the same group. |
-| A CI runner | At least one runner online for the group: an instance, group or project runner. Without one, no change to `product-specs` can ever merge, because every merge waits for the `hub-guard` job. |
+| A CI runner | At least one runner online for the group: an instance, group or project runner. Without one, no change to `product-specs` can ever merge, because every merge waits for the `hub-guard` job. The hub's jobs use the `node:22` image, about 380 MB: a runner that keeps its images downloads it once. |
 | On your machine | Node.js 22 or newer and git. |
 
 ## 1. Create your personal access token

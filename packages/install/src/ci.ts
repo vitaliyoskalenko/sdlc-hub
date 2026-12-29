@@ -5,6 +5,13 @@ import { isMap, isScalar, isSeq, parseDocument, YAMLSeq } from "yaml";
 export const HUB_REPORT_FILE = "ci/hub-report.gitlab-ci.yml";
 
 /**
+ * The image of the hub's jobs: the official Node image has git in it, so a job starts without downloading anything
+ * once the runner has the image. An admin who puts the smaller node:22-alpine here still gets git, on each run.
+ */
+export const JOB_IMAGE = "node:22";
+const NEEDS_GIT = "command -v git >/dev/null || apk add --no-cache git >/dev/null";
+
+/**
  * The hub job publishes the team's snapshot of each feature, and the pipeline's result, to hub-state of
  * product-specs. One hub job runs per pipeline:
  * - When the team has CI of its own (stage .post), hub-tests-passed or hub-tests-failed runs at the end, the one that
@@ -36,7 +43,7 @@ ${job("hub-report", opts.stage, "always", "passed")}`;
   return `# Added by SDLC Hub. Publishes this team's tasks, tracker, review verdict, merge request and the result of each
 # pipeline for each feature to the hub-state branch of ${opts.specs}. It changes nothing in this repository.
 .sdlc-hub:
-  image: node:22-alpine
+  image: ${JOB_IMAGE}
   allow_failure: true
   variables:
     HUB_SPECS: "${opts.specs}"
@@ -46,7 +53,7 @@ ${job("hub-report", opts.stage, "always", "passed")}`;
   # One literal block: a line such as "Authorization: Basic" would otherwise be read as a YAML key.
   before_script:
     - |
-      apk add --no-cache git >/dev/null
+      ${NEEDS_GIT}
       export HUB_GIT_BASE="\${HUB_GIT_URL:-$CI_SERVER_URL}"
       export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'hub-report:%s' "$HUB_STATE_TOKEN" | base64 | tr -d '\\n')"
       git clone --quiet --depth 1 --branch main "$HUB_GIT_BASE/$HUB_SPECS.git" /tmp/hub-specs
@@ -122,7 +129,7 @@ workflow:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 hub-guard:
-  image: node:22-alpine
+  image: ${JOB_IMAGE}
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   variables:
@@ -133,7 +140,7 @@ hub-guard:
   # that reach GitLab under another name.
   script:
     - |
-      apk add --no-cache git >/dev/null
+      ${NEEDS_GIT}
       git fetch --quiet origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
       mkdir -p /tmp/hub && git show FETCH_HEAD:hub/cli.js > /tmp/hub/cli.mjs
       node /tmp/hub/cli.mjs guard --rules FETCH_HEAD
@@ -141,7 +148,7 @@ hub-guard:
 # On main, after .hub/ changed: open merge requests run hub-guard again under the new rules. HUB_RECHECK_TOKEN (api)
 # is a protected variable, so only pipelines on main see it; merge request pipelines never do.
 hub-recheck:
-  image: node:22-alpine
+  image: ${JOB_IMAGE}
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "schedule"
       changes: [".hub/**/*"]
@@ -152,20 +159,20 @@ hub-recheck:
 # On main: the shared files of each feature go to the repositories of its teams, as a merge request on hub/fanout
 # that the team lead merges. Each team's token is the masked variable HUB_FANOUT_TOKEN_<TEAM>.
 hub-fanout:
-  image: node:22-alpine
+  image: ${JOB_IMAGE}
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   allow_failure: true
   script:
     - |
-      apk add --no-cache git >/dev/null
+      ${NEEDS_GIT}
       node hub/cli.js fanout --server-url "\${HUB_GIT_URL:-$CI_SERVER_URL}"
 
 # On main, and in a pipeline schedule when the project has one: what changed since the last run goes to the team's
 # messenger, when Settings names one. Its webhook address is a protected, masked variable (HUB_SLACK_WEBHOOK,
 # HUB_DISCORD_WEBHOOK or HUB_ROCKETCHAT_WEBHOOK). One run at a time, on main as it is now, so nothing is said twice.
 hub-notify:
-  image: node:22-alpine
+  image: ${JOB_IMAGE}
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   allow_failure: true
@@ -175,7 +182,7 @@ hub-notify:
   script:
     - |
       grep -q '^notify:' .hub/config.yaml || { echo "No messenger is chosen on Settings"; exit 0; }
-      apk add --no-cache git >/dev/null
+      ${NEEDS_GIT}
       git fetch --quiet origin "+refs/heads/$CI_DEFAULT_BRANCH:refs/remotes/origin/$CI_DEFAULT_BRANCH" "+refs/heads/hub-state:refs/remotes/origin/hub-state"
       git checkout --quiet --detach "origin/$CI_DEFAULT_BRANCH"
       node hub/cli.js notify --server-url "\${HUB_GIT_URL:-$CI_SERVER_URL}"

@@ -613,7 +613,9 @@ export interface FixInfo {
   why?: string;
   /** The copy has commits nobody else has yet. */
   newer?: boolean;
-  sent?: { bugs: string[]; title: string; merge: boolean; mr?: { iid: number; url: string }; state: "pending" | "merged" };
+  /** The commit CI tests, short. */
+  head?: string;
+  sent?: { bugs: string[]; title: string; at: string; merge: boolean; mr?: { iid: number; url: string }; state: "pending" | "merged" };
 }
 
 export type EditCheck = { ok: true; analysis: EditAnalysis; offered: boolean } | { ok: false; error: string };
