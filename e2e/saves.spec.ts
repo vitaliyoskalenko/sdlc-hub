@@ -589,6 +589,19 @@ test.describe.serial("saves from the site", () => {
     await expect(page.locator("#matrix th").last()).toHaveText("backend");
     await expect(page.locator("#qa")).toContainText("QA API");
     await page.goto(`${DEMO}/settings?tab=teams&as=nazar.t`);
+    // A server names the group: its tests run after a deploy, by lines the page gives the team.
+    await page.goto(`${DEMO}/settings?tab=servers&as=nazar.t`);
+    await page.click('[data-edit-server="api-dev-1"]');
+    await expect(page.locator("#sv-tests")).not.toContainText("Clients");
+    await page.check('[data-sv-tests="qa-api"]');
+    await page.click("#sv-save");
+    await expect(page.locator('[data-server-row="api-dev-1"]')).toContainText("QA API", { timeout: 20_000 });
+    await page.click("#deploy-lines summary");
+    await page.selectOption("#dl-server", "api-dev-1");
+    await expect(page.locator("#deploy-lines pre")).toContainText("qa-api-on-api-dev-1:");
+    await expect(page.locator("#deploy-lines pre")).toContainText("/qa-api, branch: $CI_COMMIT_REF_NAME }");
+    // A group that goes takes its tests off the server.
+    await page.goto(`${DEMO}/settings?tab=teams&as=nazar.t`);
     await page.click('[data-edit-qa="qa-api"]');
     await page.click("#qg-remove");
     await expect(page.locator('[data-qa-group="qa-api"]')).toHaveCount(0, { timeout: 20_000 });

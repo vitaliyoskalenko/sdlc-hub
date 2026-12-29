@@ -29,7 +29,7 @@ export interface SettingsEdit {
   /** The whole list of QA groups. */
   qa?: { id: string; name: string; checks: string[]; repo?: string; test?: string; people?: string[] }[];
   /** The whole list of servers, and what frees a held one. */
-  servers?: { id: string; url: string; kind: (typeof SERVER_KINDS)[number]; team?: string; hold?: boolean }[];
+  servers?: { id: string; url: string; kind: (typeof SERVER_KINDS)[number]; team?: string; hold?: boolean; tests?: string[] }[];
   hold_until?: "verify" | "qa-final";
   /** The messenger, or null to turn the messages off. Its address never comes through here. */
   notify?: { to: (typeof MESSENGERS)[number]; channel?: string; send?: (typeof NOTIFY_SEND)[number]; quiet?: { from: string; to: string; zone: string; weekends?: boolean }; remind_days?: number } | null;
@@ -82,7 +82,8 @@ export function settingsEdit(x: unknown): SettingsEdit | string {
       if (!isObj(s) || typeof s["id"] !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s["id"])) return "A server's name is lower-case words joined by hyphens, such as dev-1";
       if (typeof s["url"] !== "string" || !/^https?:\/\/[^\s@]+$/.test(s["url"])) return `The address of ${s["id"]} must start with https:// or http://, with no user or password in it`;
       if (!(SERVER_KINDS as readonly unknown[]).includes(s["kind"])) return `${s["id"]} is a dev, a staging or a production server`;
-      for (const k of Object.keys(s)) if (!["id", "url", "kind", "team", "hold"].includes(k)) return `A server has no ${k}`;
+      for (const k of Object.keys(s)) if (!["id", "url", "kind", "team", "hold", "tests"].includes(k)) return `A server has no ${k}`;
+      if (s["tests"] !== undefined && (!Array.isArray(s["tests"]) || !s["tests"].every((t) => typeof t === "string"))) return `The tests of ${s["id"]} are a list of QA groups`;
     }
   }
   if (x["notify"] !== undefined && x["notify"] !== null) {
@@ -205,7 +206,7 @@ export function settingsChange(base: string, edit: SettingsEdit): Change | strin
   }
   if (edit.servers) {
     if (edit.servers.length) {
-      const node = doc.createNode(edit.servers.map((s) => ({ id: s.id, url: s.url, kind: s.kind, ...(s.team ? { team: s.team } : {}), ...(s.hold ? { hold: true } : {}) })));
+      const node = doc.createNode(edit.servers.map((s) => ({ id: s.id, url: s.url, kind: s.kind, ...(s.team ? { team: s.team } : {}), ...(s.hold ? { hold: true } : {}), ...(s.tests?.length ? { tests: s.tests } : {}) })));
       if (isSeq(node)) for (const item of node.items) if (isMap(item)) item.flow = true;
       doc.set("servers", node);
     } else doc.delete("servers");
@@ -280,6 +281,18 @@ export function settingsChange(base: string, edit: SettingsEdit): Change | strin
       if (isMap(teams.items[0]) && teams.items[0].flow && isMap(team)) team.flow = true;
       teams.add(team);
     }
+  }
+  // A QA group that went, or gave up its own repository, runs no tests after a deploy.
+  if (edit.qa || edit.removeTeam) {
+    const qa = doc.get("qa"), servers = doc.get("servers");
+    const left = new Set(isSeq(qa) ? qa.items.filter(isMap).filter((g) => g.has("repo")).map((g) => String(g.get("id"))) : []);
+    if (isSeq(servers))
+      for (const s of servers.items) {
+        const tests = isMap(s) ? s.get("tests") : undefined;
+        if (!isMap(s) || !isSeq(tests)) continue;
+        tests.items = tests.items.filter((x) => left.has(String((x as { value?: unknown }).value ?? x)));
+        if (!tests.items.length) s.delete("tests");
+      }
   }
   const next = doc.toString({ lineWidth: 0 });
   const after = parseConfig(next, PATH);

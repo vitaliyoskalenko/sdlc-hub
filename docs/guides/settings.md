@@ -110,11 +110,25 @@ Where people test and where the product runs. Only addresses: no password goes h
 
 1. Add each server: its name, address, kind (dev, staging, production) and team.
 2. Tick **One feature at a time** for a dev server. Leave it off for a shared one, such as staging.
-3. Ask each team to add the check to its deploy job. The page shows the lines to copy, under **How a held server refuses a deploy**. On GitLab the check and the deploy are one job: it asks the hub first, then deploys.
+3. Ask each team to add the check to its deploy job. The page shows the lines to copy for each server, under **Lines for the deploy job**. On GitLab the check and the deploy are one job: it asks the hub first, then deploys.
 
 On **Releases, Servers** everyone sees which servers are free and who holds the others. QA, a developer, Ops or the PM holds a free one for a feature. It is free again when QA signs the check, or the final check if you choose that. Until then the holder, the tester, the lead of the server's team or the admin can free it. Whoever needs a held server presses **Wait for it**: the first in line gets it by itself.
 
 The check knows the feature from the branch, `feat/<slug>`. A deploy by hand, past the pipeline, is not stopped.
+
+### Run QA's tests after a deploy
+
+On GitLab, for a QA group that keeps its tests in its own repository. The hub gives the lines; the team's pipeline starts the tests.
+
+1. Edit the server and tick the group under **After a deploy, run the tests of**.
+2. The team copies the new lines from **Lines for the deploy job** into its `.gitlab-ci.yml`, once. Change `deploy-<server>` when its deploy job has another name.
+3. QA keeps the feature's tests on a branch of the same name, `feat/<slug>`.
+
+After each deploy GitLab starts QA's pipeline as the person who deployed, and the result shows on the feature's QA tab. No token is needed. That person must be a Developer or higher in QA's repository.
+
+- **The test job is orange.** QA has no branch of that name, or QA's project lets only maintainers set pipeline variables. For the second, set **Settings, CI/CD, Variables, Minimum role to use pipeline variables** to Developer there, or delete the `variables:` line; the tests then use their own address. The team's pipeline stays green either way.
+- **The address.** The tests read the server's address in `HUB_TEST_URL`, as on a person's computer.
+- **On GitHub** this is not offered yet: a workflow needs a token of yours to start one in another repository.
 
 On GitLab, a team repository set up before this version gets the `.hub-server-check` job when setup runs again.
 

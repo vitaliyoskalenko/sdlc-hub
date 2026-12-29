@@ -149,6 +149,8 @@ export const configSchema = z
           team: kebab.optional(),
           /** One feature holds it while it is tested, and a deploy of another is refused. */
           hold: z.boolean().optional(),
+          /** The QA groups whose tests run after a deploy to it, each in its own repository. */
+          tests: z.array(kebab).min(1).optional(),
         }),
       )
       .optional(),
@@ -196,6 +198,12 @@ export const configSchema = z
       servers.add(s.id);
       if (s.team && !c.teams.some((t) => t.id === s.team)) ctx.addIssue({ code: "custom", path: ["servers", i, "team"], message: `${s.id} is for the team ${s.team}, which is not listed` });
       if (s.hold && s.kind === "production") ctx.addIssue({ code: "custom", path: ["servers", i, "hold"], message: "No feature holds production" });
+      for (const id of s.tests ?? []) {
+        const g = c.qa?.find((x) => x.id === id);
+        if (s.kind === "production") ctx.addIssue({ code: "custom", path: ["servers", i, "tests"], message: "QA's tests never run on production" });
+        else if (!g) ctx.addIssue({ code: "custom", path: ["servers", i, "tests"], message: `${s.id} runs the tests of ${id}, which is not a QA group` });
+        else if (!g.repo) ctx.addIssue({ code: "custom", path: ["servers", i, "tests"], message: `${g.name} has no repository of its own: its tests run in the team's pipeline already` });
+      }
     });
     const contract = c.teams.flatMap((t, i) => (t.api_contract ? [i] : []));
     for (const i of contract.slice(1))

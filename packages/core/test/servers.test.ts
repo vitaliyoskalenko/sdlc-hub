@@ -99,3 +99,32 @@ describe("the list of servers on Settings", () => {
     expect(settingsChange(base()[".hub/config.yaml"]!, { servers: [{ ...servers[0]!, kind: "production" }] })).toMatch(/No feature holds production/);
   });
 });
+
+describe("QA's tests after a deploy to a server", () => {
+  const config = base()[".hub/config.yaml"]! + `qa:
+  - { id: qa-web, name: Web, checks: [ web ], repo: shop/qa-web }
+  - { id: qa-api, name: API, checks: [ backend ] }
+`;
+  const server = { id: "dev-2", url: "https://dev-2.example", kind: "dev" as const, team: "web", hold: true, tests: ["qa-web"] };
+  const change = (from: string, edit: Parameters<typeof settingsChange>[1]) => {
+    const c = settingsChange(from, edit);
+    if (typeof c === "string") throw new Error(c);
+    return c.next!;
+  };
+  it("a server names the QA groups whose tests run after a deploy", () => {
+    expect(settingsEdit({ servers: [server] })).toEqual({ servers: [server] });
+    expect(change(config, { servers: [server] })).toMatch(/dev-2.example, kind: dev, team: web, hold: true, tests: \[ qa-web \] \}$/m);
+    expect(settingsEdit({ servers: [{ ...server, tests: "qa-web" }] })).toMatch(/list/);
+  });
+  it("refuses a group that is not listed, one with no repository of its own, and production", () => {
+    expect(settingsChange(config, { servers: [{ ...server, tests: ["qa-x"] }] })).toMatch(/qa-x, which is not a QA group/);
+    expect(settingsChange(config, { servers: [{ ...server, tests: ["qa-api"] }] })).toMatch(/API has no repository of its own/);
+    expect(settingsChange(config, { servers: [{ id: "live", url: "https://shop.example", kind: "production", tests: ["qa-web"] }] })).toMatch(/never run on production/);
+  });
+  it("a group that goes, or gives up its repository, leaves the servers", () => {
+    const from = change(config, { servers: [server] });
+    expect(change(from, { qa: [{ id: "qa-api", name: "API", checks: ["backend"] }] })).not.toMatch(/tests:/);
+    expect(change(from, { qa: [{ id: "qa-web", name: "Web", checks: ["web"] }] })).not.toMatch(/tests:/);
+    expect(change(from, { removeTeam: "web" })).not.toMatch(/tests:/);
+  });
+});

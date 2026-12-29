@@ -160,3 +160,7 @@ The prototypes are the UI reference and were not updated to revision 51. Where t
 - Team rows have no `id`.
 - A team repository row on the phone has labels, but the preset buttons replace rows without asking.
 - The GitHub Free state is reachable only through a prototype toggle.
+
+## QA's tests after a deploy (revision 109)
+
+- **GitHub is not offered.** It needs a personal token or a GitHub App that may start a workflow in QA's repository; neither was tried.

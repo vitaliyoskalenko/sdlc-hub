@@ -1,6 +1,6 @@
 # SDLC Hub Specification
 
-Dec 29, 2026 · @Vitaliy · revision 108
+Dec 29, 2026 · @Vitaliy · revision 109
 
 This file in the repository is the source of truth. The published copy is a snapshot. Every decision that changed it is logged with its date and reason in `docs/decisions.md`.
 
@@ -908,7 +908,7 @@ rollout: { stage: 10, at: 2026-12-26T09:00:00Z, by: bohdan.r }
 ```yaml
 # .hub/config.yaml, the admin's
 servers:
-  - { id: dev-1, url: https://dev-1.shop.example, kind: dev, team: web, hold: true }
+  - { id: dev-1, url: https://dev-1.shop.example, kind: dev, team: web, hold: true, tests: [qa-web] }
   - { id: staging, url: https://staging.shop.example, kind: staging }
 hold_until: verify            # or qa-final
 
@@ -923,6 +923,7 @@ hold_until: verify            # or qa-final
 - **When it ends.** At QA's pass of the step in `hold_until` made after the hold, or when the feature is gone. This is computed, never written.
 - **The line.** Whoever needs a held server takes a place in `next`, in their own name. When the hold ends, or is freed, the first in line holds it. Only the person who asked, or the admin, gives a place up.
 - **The deploy.** `hub server-check <server>` runs at the start of the team's deploy job (`.hub-server-check` on GitLab) and fails when another feature holds the server. The feature is the branch's, `feat/<slug>`; any other branch counts as another feature. A deploy past the pipeline is not stopped. The check and the deploy are one job: a check job of its own would hold up the pipeline while it waits to be started, or stop nothing once it may fail.
+- **QA's tests after a deploy.** `tests` names the QA groups whose tests run after a deploy to the server. A group must have its own repository; production takes none. On GitLab, Settings gives the team a `trigger` job that follows its deploy job and starts the group's pipeline on the branch of the same name, with the server's address in `HUB_TEST_URL`. It runs as the person who deployed, with no stored token, and may fail without turning the pipeline red. The hub starts nothing itself. When a group goes, or gives up its repository, the servers forget it. GitHub: not offered yet, because the built-in token of a workflow does not reach another repository.
 - **Builds.** A developer of the team or Ops adds an https link. The QA tab shows the last build of each team, the servers the feature holds and staging.
 
 ## Integrations

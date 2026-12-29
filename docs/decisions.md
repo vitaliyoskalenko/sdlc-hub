@@ -2,6 +2,18 @@
 
 A dated log of what was decided about SDLC Hub and why. The newest entries come first. The specification shows the result; this file keeps the reason. "Owner" means the product owner decided. "Proposed" means Claude proposed it in the phase 1 plan, which the owner approved.
 
+## 2026-12-29: Revision 109, QA's tests run after a deploy
+
+### The admin ties a server to QA's tests, and the team's pipeline starts them
+- **Decision:** A server names the QA groups whose tests run after a deploy to it. Settings gives the lines: a GitLab `trigger` job after the deploy job, on QA's branch of the same name. The hub starts nothing itself.
+- **Why:** The owner fixed a bug and asked whether the tests run again by themselves. They do not when QA keeps them in its own repository. Tried on GitLab CE 19.4.1: a developer's `trigger` job needs no token. Calling the trigger API with the job's own token was refused until QA's project allowed it, and starting on QA's `main` was refused for a developer.
+- **By:** Owner.
+
+### Not on GitHub yet
+- **Decision:** The choice is hidden for a project on GitHub.
+- **Why:** A workflow needs a personal token or a GitHub App to start one in another repository. That is a secret the team would have to keep.
+- **By:** Proposed.
+
 ## 2026-12-29: Revision 108, a fix is sent from the site
 
 ### Send the fix

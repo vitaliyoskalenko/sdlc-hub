@@ -133,6 +133,8 @@ export interface ServerInfo {
   kind: "dev" | "staging" | "production";
   team?: string;
   hold?: boolean;
+  /** The QA groups whose tests run after a deploy to it. */
+  tests?: string[];
   held: { feature: string; title: string; by: string; tester?: string; at: string; /** Who waits for it, first come first. */ next?: { feature: string; title: string; by: string; tester?: string; at: string }[] } | null;
 }
 

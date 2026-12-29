@@ -4,6 +4,7 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { FeatureDetail, ServerInfo } from "./api.ts";
+import { gitlabDeployLines } from "./deploylines.ts";
 import { PendingList, useAction } from "./saves.tsx";
 import { Dialog, Info, Link, personName, Pill, teamName, useApp } from "./ui.tsx";
 
@@ -209,14 +210,17 @@ export function ServersPage() {
 }
 
 type Row = Omit<ServerInfo, "held">;
-const bare = ({ id, url, kind, team, hold }: ServerInfo): Row => ({ id, url, kind, ...(team ? { team } : {}), ...(hold ? { hold } : {}) });
+const bare = ({ id, url, kind, team, hold, tests }: ServerInfo): Row => ({ id, url, kind, ...(team ? { team } : {}), ...(hold ? { hold } : {}), ...(tests?.length ? { tests } : {}) });
 
 function ServerForm({ was, close, sent }: { was?: ServerInfo; close: () => void; sent: () => void }) {
   const { project } = useApp();
   const { run, busy, problem, off } = useServers();
   const all = (project.servers ?? []).map(bare);
+  // A group that keeps its tests with the code runs them in the team's pipeline already.
+  const groups = (project.qaGroups ?? []).filter((g) => g.repo);
+  const gitlab = project.project.provider === "gitlab";
   const [f, setF] = useState<Row>(was ? bare(was) : { id: "", url: "https://", kind: "dev", hold: true });
-  const row: Row = { id: f.id.trim(), url: f.url.trim(), kind: f.kind, ...(f.team ? { team: f.team } : {}), ...(f.hold && f.kind !== "production" ? { hold: true } : {}) };
+  const row: Row = { id: f.id.trim(), url: f.url.trim(), kind: f.kind, ...(f.team ? { team: f.team } : {}), ...(f.hold && f.kind !== "production" ? { hold: true } : {}), ...(f.tests?.length && f.kind !== "production" ? { tests: f.tests } : {}) };
   const why = !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(row.id) ? "Write a name such as dev-1." : !was && all.some((s) => s.id === row.id) ? "This name is taken." : !/^https?:\/\/[^\s@]+$/.test(row.url) ? "Write the address, with no password in it." : off;
   const save = (servers: Row[]) => void run("settings", { edit: { servers } }).then((ok) => ok && (sent(), close()));
   return (
@@ -256,6 +260,26 @@ function ServerForm({ was, close, sent }: { was?: ServerInfo; close: () => void;
         <label class="switch">
           <input type="checkbox" id="sv-hold" checked={!!f.hold} onChange={(e) => setF({ ...f, hold: e.currentTarget.checked })} /> One feature at a time <Info label="When to switch it off">Off for a server everybody shares, like staging.</Info>
         </label>
+      )}
+      {f.kind !== "production" && gitlab && groups.length > 0 && (
+        <fieldset class="fld full" id="sv-tests">
+          <span>
+            After a deploy, run the tests of <Info label="How the tests start">The team's pipeline starts QA's, on the branch of the same name. Add the lines from “Lines for the deploy job” once.</Info>
+          </span>
+          <div class="checks">
+            {groups.map((g) => (
+              <label key={g.id}>
+                <input
+                  type="checkbox"
+                  data-sv-tests={g.id}
+                  checked={!!f.tests?.includes(g.id)}
+                  onChange={(e) => setF({ ...f, tests: e.currentTarget.checked ? [...(f.tests ?? []), g.id] : (f.tests ?? []).filter((x) => x !== g.id) })}
+                />{" "}
+                QA {g.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
       )}
       <div class="row">
         <button type="button" class="btn pri" id="sv-save" disabled={!!why || busy} onClick={() => save(was ? all.map((s) => (s.id === was.id ? row : s)) : [...all, row])}>
@@ -306,6 +330,7 @@ export function ServerSettings({ waiting, host }: { waiting: boolean; host: { cr
                   <th>For</th>
                   <th>Kind</th>
                   <th>One feature at a time</th>
+                  <th>Tests after a deploy</th>
                   <th />
                 </tr>
               </thead>
@@ -318,6 +343,7 @@ export function ServerSettings({ waiting, host }: { waiting: boolean; host: { cr
                     <td>{s.team ? teamName(project, s.team) : "All teams"}</td>
                     <td>{KIND[s.kind]}</td>
                     <td>{s.hold ? "Yes" : <span class="muted">No, shared</span>}</td>
+                    <td>{s.tests?.length ? s.tests.map((id) => `QA ${project.qaGroups?.find((g) => g.id === id)?.name ?? id}`).join(", ") : <span class="muted">None</span>}</td>
                     <td class="nw">
                       {admin && (
                         <button type="button" class="btn sm" data-edit-server={s.id} disabled={dis} onClick={() => setOpen(s)}>
@@ -342,15 +368,7 @@ export function ServerSettings({ waiting, host }: { waiting: boolean; host: { cr
             <option value="qa-final">the final check</option>
           </select>
         </label>
-        <details class="more">
-          <summary>How a held server refuses a deploy</summary>
-          <div>
-            <p>
-              The team's pipeline asks the hub before it deploys. Add this to the team's {project.project.provider === "github" ? "deploy workflow" : <code>.gitlab-ci.yml</code>}; a deploy by hand, past the pipeline, is not stopped.
-            </p>
-            <pre class="cmdbox">{project.project.provider === "github" ? GITHUB_CHECK(`${project.project.host}:${project.project.namespace}/${project.project.repo}`) : GITLAB_CHECK}</pre>
-          </div>
-        </details>
+        <DeployLines all={all} />
         {problem}
       </section>
       {waiting && <p class="note">The list can change again when the {host.cr} merges.</p>}
@@ -359,28 +377,54 @@ export function ServerSettings({ waiting, host }: { waiting: boolean; host: { cr
   );
 }
 
-// One job, not a check job and a deploy job that needs it: a manual check job that must pass holds up the pipeline, so
-// the hub never hears that the tests passed, and one that may fail no longer stops the deploy.
-const GITLAB_CHECK = `deploy-dev-1:
-  extends: .hub-server-check
-  stage: deploy
-  variables: { HUB_SERVER: dev-1 }
-  script:
-    - !reference [.hub-server-check, script]
-    - ./your-deploy.sh
-  rules:
-    - if: $CI_COMMIT_BRANCH =~ /^feat\\//
-      when: manual
-      allow_failure: true`;
-const GITHUB_CHECK = (repo: string) => `- uses: actions/setup-node@v4
+/** What a team adds to its pipeline once, for the server chosen: the check before a deploy and QA's tests after it. */
+function DeployLines({ all }: { all: ServerInfo[] }) {
+  const { project } = useApp();
+  const github = project.project.provider === "github";
+  const useful = all.filter((s) => s.hold || (!github && s.tests?.length));
+  const [id, setId] = useState("");
+  const s = useful.find((x) => x.id === id) ?? useful[0];
+  if (!s) return null;
+  const what = [s.hold && "The team's pipeline asks the hub before it deploys.", !github && s.tests?.length && "QA's tests start after it."].filter(Boolean).join(" ");
+  return (
+    <details class="more" id="deploy-lines">
+      <summary>Lines for the deploy job</summary>
+      <div>
+        {useful.length > 1 && (
+          <label class="fld">
+            <span>Server</span>
+            <select id="dl-server" value={s.id} onChange={(e) => setId(e.currentTarget.value)}>
+              {useful.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.id}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <p>
+          {what} Add this once to the team's {github ? "deploy workflow" : <code>.gitlab-ci.yml</code>}.{" "}
+          <Info label="Good to know">
+            <span>A deploy by hand, past the pipeline, is not stopped and starts no tests.</span>
+            {!github && !!s.tests?.length && <span>QA needs a branch of the same name, such as feat/delivery-cost. Without it only the test job turns orange.</span>}
+            {!github && !!s.tests?.length && <span>The tests read the server's address in HUB_TEST_URL.</span>}
+          </Info>
+        </p>
+        <pre class="cmdbox">{github ? GITHUB_CHECK(`${project.project.host}:${project.project.namespace}/${project.project.repo}`, s.id) : gitlabDeployLines(s, project.qaGroups ?? [])}</pre>
+      </div>
+    </details>
+  );
+}
+
+const GITHUB_CHECK = (repo: string, server: string) => `- uses: actions/setup-node@v4
   with: { node-version: 22 }
-- name: Is dev-1 free for this feature?
+- name: Is ${server} free for this feature?
   env: { HUB_STATE_KEY: "\${{ secrets.HUB_STATE_KEY }}" }
   run: |
     install -m 600 /dev/null /tmp/hub-key && printf '%s\\n' "$HUB_STATE_KEY" > /tmp/hub-key
     export GIT_SSH_COMMAND="ssh -i /tmp/hub-key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
     git clone --quiet --depth 1 --branch main git@${repo}.git /tmp/hub-specs
-    node /tmp/hub-specs/hub/cli.js server-check dev-1`;
+    node /tmp/hub-specs/hub/cli.js server-check ${server}`;
 
 function BuildDialog({ detail, teams, close }: { detail: FeatureDetail; teams: string[]; close: () => void }) {
   const { project } = useApp();
